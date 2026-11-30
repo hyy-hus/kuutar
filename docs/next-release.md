@@ -6,6 +6,4 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Korjattua
 
-- iPhonen Safari näyttää nyt välilehdellä Kuutarin kuvakkeen harmaan ruudukon sijaan. (#162)
-
 ## Huomioitavaa päivitettäessä
