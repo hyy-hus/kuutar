@@ -18,7 +18,7 @@ export default defineConfig({
 		// The source already has its own full-bleed background, so no padding.
 		transparent: {
 			sizes: [64, 192, 512],
-			favicons: [[48, "favicon.ico"]],
+			favicons: [[32, "favicon.ico"]],
 			padding: 0,
 		},
 		maskable: { sizes: [512], ...padded },
