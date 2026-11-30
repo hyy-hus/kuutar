@@ -47,7 +47,7 @@ Read `docs/style-guide.md` before UI work: tokens, page anatomy (list, detail, f
 
 ## Client icons
 
-`icon/favicon.svg` (tab icon, adapts to dark mode) and `icon/app-icon.svg` (source for every raster icon) are made by hand in Inkscape from `icon/kuutar-icon.svg`. `pnpm icons` in `client/` copies them to `client/public/` and runs `@vite-pwa/assets-generator` (config `client/pwa-assets.config.ts`), which generates `favicon.ico`, `pwa-*.png`, `maskable-icon-512x512.png` and `apple-touch-icon-180x180.png` next to it. Commit the output and never edit it by hand. `public/manifest.webmanifest` and the head links in `index.html` are hand-written; keep them in step if file names change. The deploy uploads these files with a one-day cache instead of the immutable one, so keep their names in the `deploy.yml` patterns.
+`icon/favicon.svg` (tab icon, adapts to dark mode) and `icon/app-icon.svg` (source for every raster icon) are made by hand in Inkscape from `icon/kuutar-icon.svg`. `pnpm icons` in `client/` copies them to `client/public/` and runs `@vite-pwa/assets-generator` (config `client/pwa-assets.config.ts`), which generates `favicon.ico`, `pwa-*.png`, `maskable-icon-512x512.png` and `apple-touch-icon-180x180.png` next to it. Commit the output and never edit it by hand. `public/manifest.webmanifest` and the head links in `index.html` are hand-written; keep them in step if file names change. Do not add a `<link>` for `favicon.ico`: Chrome then prefers it over the SVG and shows the dark square in the tab. The deploy uploads these files with a one-day cache instead of the immutable one, so keep their names in the `deploy.yml` patterns.
 
 ## Client i18n
 
