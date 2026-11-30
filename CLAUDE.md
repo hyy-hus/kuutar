@@ -45,6 +45,10 @@ New or changed logic in `client/src/utils/` gets a `*.test.ts` next to it. Compo
 
 Read `docs/style-guide.md` before UI work: tokens, page anatomy (list, detail, form), and which component to use for what. New pages must follow it. When a change introduces a new reusable pattern or component, update the guide in the same PR.
 
+## Client icons
+
+`icon/favicon.svg` (tab icon, adapts to dark mode) and `icon/app-icon.svg` (source for every raster icon) are made by hand in Inkscape from `icon/kuutar-icon.svg`. `pnpm icons` in `client/` copies them to `client/public/` and runs `@vite-pwa/assets-generator` (config `client/pwa-assets.config.ts`), which generates `favicon.ico`, `pwa-*.png`, `maskable-icon-512x512.png` and `apple-touch-icon-180x180.png` next to it. Commit the output and never edit it by hand. `public/manifest.webmanifest` and the head links in `index.html` are hand-written; keep them in step if file names change. Do not add a `<link>` for `favicon.ico`: Chrome then prefers it over the SVG and shows the dark square in the tab. The deploy uploads these files with a one-day cache instead of the immutable one, so keep their names in the `deploy.yml` patterns.
+
 ## Client i18n
 
 UI strings live in `client/messages/` (`fi.json`, `sv.json`, `en.json`). Draft new strings in Finnish, but a feature is not mergeable until Finnish, Swedish and English are all present. Add all three, and flag any translation you are unsure of.

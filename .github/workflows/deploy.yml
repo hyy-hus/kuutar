@@ -141,7 +141,26 @@ jobs:
             --delete \
             --acl public-read \
             --cache-control "public, max-age=31536000, immutable" \
-            --exclude "index.html"
+            --exclude "index.html" \
+            --exclude "favicon.*" \
+            --exclude "app-icon.svg" \
+            --exclude "pwa-*.png" \
+            --exclude "maskable-icon-*.png" \
+            --exclude "apple-touch-icon-*.png" \
+            --exclude "manifest.webmanifest"
+
+          # Icons and the manifest keep fixed (unhashed) names, so a one-year
+          # immutable cache would keep a changed icon stale; cache them for a day
+          aws s3 sync client/dist "s3://${BUCKET}" \
+            --acl public-read \
+            --cache-control "public, max-age=86400" \
+            --exclude "*" \
+            --include "favicon.*" \
+            --include "app-icon.svg" \
+            --include "pwa-*.png" \
+            --include "maskable-icon-*.png" \
+            --include "apple-touch-icon-*.png" \
+            --include "manifest.webmanifest"
 
           # index.html: always revalidate, so users get the new version immediately
           aws s3 cp client/dist/index.html "s3://${BUCKET}/index.html" \

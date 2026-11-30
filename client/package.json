@@ -21,7 +21,8 @@
     "screenshots": "playwright test -c playwright.screenshots.config.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "generate:api": "openapi-typescript http://127.0.0.1:3000/api-docs/openapi.json -o src/api/schema.d.ts"
+    "generate:api": "openapi-typescript http://127.0.0.1:3000/api-docs/openapi.json -o src/api/schema.d.ts",
+    "icons": "cp ../icon/favicon.svg ../icon/app-icon.svg public/ && pwa-assets-generator"
   },
   "dependencies": {
     "@faker-js/faker": "^10.3.0",
@@ -79,6 +80,7 @@
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
+    "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/browser-playwright": "latest",
     "@vitest/coverage-v8": "latest",
