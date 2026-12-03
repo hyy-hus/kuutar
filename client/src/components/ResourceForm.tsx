@@ -13,6 +13,7 @@ import { useCollections } from "#/hooks/useCollections";
 import { getLocalizedText, useContracts } from "#/hooks/useContracts";
 import { useGroups } from "#/hooks/useGroups";
 import type { CreateResource } from "#/hooks/useResorces";
+import { useBookingSettings } from "#/hooks/useSettings";
 import { cn } from "#/utils/cn";
 import { formatYYYYMMDD } from "#/utils/date";
 import { summarizeResourceAccess } from "#/utils/resourceAccess";
@@ -25,6 +26,7 @@ import {
 	compactLocalizedRichText,
 	toLocalizedRichText,
 } from "#/utils/richText";
+import { BookingWindowFields, WindowSummary } from "./BookingWindowFields";
 import { Button } from "./Button";
 import { Input } from "./Input";
 import { Select } from "./Select";
@@ -70,6 +72,7 @@ export function ResourceForm({
 	onCancel,
 }: ResourceFormProps) {
 	const { t, i18n } = useTranslation();
+	const { data: bookingSettings } = useBookingSettings();
 	const { data: collections, isLoading: loadingCollections } = useCollections();
 	const { data: contracts, isLoading: loadingContracts } = useContracts({
 		active_only: true,
@@ -98,6 +101,7 @@ export function ResourceForm({
 			color: defaultValues?.color ?? "",
 			outlook_email: defaultValues?.outlook_email ?? "",
 			reservable_until: toDateInputValue(defaultValues?.reservable_until),
+			booking_window: defaultValues?.booking_window ?? { type: "default" },
 			contract_ids: defaultValues?.contract_ids ?? [],
 		},
 		onSubmit: async ({ value }) => {
@@ -578,6 +582,33 @@ export function ResourceForm({
 						"Rajat koskevat muita kuin ylläpitäjiä.",
 					)}
 				>
+					{/* How far ahead users can reserve */}
+					<form.Field name="booking_window">
+						{(field) => (
+							<div className="space-y-1">
+								<span className="text-sm font-medium text-stone-900 dark:text-stone-100">
+									{t("varausikkuna", "Varausikkuna")}
+								</span>
+								<BookingWindowFields
+									allowDefault
+									value={field.state.value ?? { type: "default" }}
+									onChange={(rule) => field.handleChange(rule)}
+									defaultSummary={
+										<>
+											{t(
+												"ikkunaOletusKuvaus",
+												"Seuraa varausasetusten oletusta.",
+											)}{" "}
+											<WindowSummary
+												state={bookingSettings?.booking_window_state}
+											/>
+										</>
+									}
+								/>
+							</div>
+						)}
+					</form.Field>
+
 					{/* Reservable Until Cutoff Date */}
 					<form.Field name="reservable_until">
 						{(field) => (

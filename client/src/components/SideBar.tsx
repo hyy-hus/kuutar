@@ -17,6 +17,7 @@ import {
 	Repeat,
 	Shield,
 	ShieldAlert,
+	SlidersHorizontal,
 	User,
 	Users,
 } from "lucide-react";
@@ -175,6 +176,12 @@ export function SideBar({
 					to: "/admin/outlook",
 					label: t("outlookSynkronointi", "Outlook-synkronointi"),
 					icon: CalendarSync,
+					access: "admin",
+				},
+				{
+					to: "/admin/settings",
+					label: t("varausasetukset", "Varausasetukset"),
+					icon: SlidersHorizontal,
 					access: "admin",
 				},
 			],

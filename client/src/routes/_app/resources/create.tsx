@@ -42,6 +42,7 @@ function CreateResourcePage() {
 			color: values.color || undefined,
 			outlook_email: values.outlook_email || undefined,
 			reservable_until: values.reservable_until,
+			booking_window: values.booking_window ?? { type: "default" },
 			contract_ids: values.contract_ids,
 		});
 		navigate({ to: "/resources/$id", params: { id: created.id } });

@@ -20,6 +20,7 @@ import { Route as AppAdminEmailTemplatesRouteImport } from './routes/_app/admin/
 import { Route as AppAdminOutlookRouteImport } from './routes/_app/admin/outlook'
 import { Route as AppAdminReservationsRouteImport } from './routes/_app/admin/reservations'
 import { Route as AppAdminScheduleRouteImport } from './routes/_app/admin/schedule'
+import { Route as AppAdminSettingsRouteImport } from './routes/_app/admin/settings'
 import { Route as AppCalendarIndexRouteImport } from './routes/_app/calendar/index'
 import { Route as AppCollectionsIndexRouteImport } from './routes/_app/collections/index'
 import { Route as AppCollectionsIdRouteImport } from './routes/_app/collections/$id'
@@ -115,6 +116,11 @@ const AppAdminReservationsRoute = AppAdminReservationsRouteImport.update({
 const AppAdminScheduleRoute = AppAdminScheduleRouteImport.update({
   id: '/schedule',
   path: '/schedule',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminSettingsRoute = AppAdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => AppAdminRoute,
 } as any)
 const AppCalendarIndexRoute = AppCalendarIndexRouteImport.update({
@@ -342,6 +348,7 @@ export interface FileRoutesByFullPath {
   '/admin/outlook': typeof AppAdminOutlookRoute
   '/admin/reservations': typeof AppAdminReservationsRoute
   '/admin/schedule': typeof AppAdminScheduleRoute
+  '/admin/settings': typeof AppAdminSettingsRoute
   '/collections/$id': typeof AppCollectionsIdRoute
   '/collections/create': typeof AppCollectionsCreateRoute
   '/news/$id': typeof AppNewsIdRoute
@@ -395,6 +402,7 @@ export interface FileRoutesByTo {
   '/admin/outlook': typeof AppAdminOutlookRoute
   '/admin/reservations': typeof AppAdminReservationsRoute
   '/admin/schedule': typeof AppAdminScheduleRoute
+  '/admin/settings': typeof AppAdminSettingsRoute
   '/collections/$id': typeof AppCollectionsIdRoute
   '/collections/create': typeof AppCollectionsCreateRoute
   '/news/$id': typeof AppNewsIdRoute
@@ -451,6 +459,7 @@ export interface FileRoutesById {
   '/_app/admin/outlook': typeof AppAdminOutlookRoute
   '/_app/admin/reservations': typeof AppAdminReservationsRoute
   '/_app/admin/schedule': typeof AppAdminScheduleRoute
+  '/_app/admin/settings': typeof AppAdminSettingsRoute
   '/_app/collections/$id': typeof AppCollectionsIdRoute
   '/_app/collections/create': typeof AppCollectionsCreateRoute
   '/_app/news/$id': typeof AppNewsIdRoute
@@ -507,6 +516,7 @@ export interface FileRouteTypes {
     | '/admin/outlook'
     | '/admin/reservations'
     | '/admin/schedule'
+    | '/admin/settings'
     | '/collections/$id'
     | '/collections/create'
     | '/news/$id'
@@ -560,6 +570,7 @@ export interface FileRouteTypes {
     | '/admin/outlook'
     | '/admin/reservations'
     | '/admin/schedule'
+    | '/admin/settings'
     | '/collections/$id'
     | '/collections/create'
     | '/news/$id'
@@ -615,6 +626,7 @@ export interface FileRouteTypes {
     | '/_app/admin/outlook'
     | '/_app/admin/reservations'
     | '/_app/admin/schedule'
+    | '/_app/admin/settings'
     | '/_app/collections/$id'
     | '/_app/collections/create'
     | '/_app/news/$id'
@@ -742,6 +754,13 @@ declare module '@tanstack/react-router' {
       path: '/schedule'
       fullPath: '/admin/schedule'
       preLoaderRoute: typeof AppAdminScheduleRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/settings': {
+      id: '/_app/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AppAdminSettingsRouteImport
       parentRoute: typeof AppAdminRoute
     }
     '/_app/calendar/': {
@@ -1046,6 +1065,7 @@ interface AppAdminRouteChildren {
   AppAdminOutlookRoute: typeof AppAdminOutlookRoute
   AppAdminReservationsRoute: typeof AppAdminReservationsRoute
   AppAdminScheduleRoute: typeof AppAdminScheduleRoute
+  AppAdminSettingsRoute: typeof AppAdminSettingsRoute
   AppAdminIndexRoute: typeof AppAdminIndexRoute
   AppAdminGroupsIdRoute: typeof AppAdminGroupsIdRoute
   AppAdminGroupsCreateRoute: typeof AppAdminGroupsCreateRoute
@@ -1068,6 +1088,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminOutlookRoute: AppAdminOutlookRoute,
   AppAdminReservationsRoute: AppAdminReservationsRoute,
   AppAdminScheduleRoute: AppAdminScheduleRoute,
+  AppAdminSettingsRoute: AppAdminSettingsRoute,
   AppAdminIndexRoute: AppAdminIndexRoute,
   AppAdminGroupsIdRoute: AppAdminGroupsIdRoute,
   AppAdminGroupsCreateRoute: AppAdminGroupsCreateRoute,

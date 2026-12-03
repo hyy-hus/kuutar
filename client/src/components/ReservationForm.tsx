@@ -44,6 +44,11 @@ import { useRestrictions } from "#/hooks/useRestrictions";
 import type { Round } from "#/hooks/useRounds";
 import { useUsers } from "#/hooks/useUsers";
 import {
+	lastReservableDay,
+	startsAfterWindow,
+	type WindowState,
+} from "#/utils/bookingWindow";
+import {
 	addDays,
 	formatDateTimeLocal,
 	localDayRangeISO,
@@ -128,7 +133,25 @@ export function ReservationForm({
 	rounds = [],
 }: ReservationFormProps) {
 	const { t } = useTranslation();
-	const { formatDate, formatRange, formatDateTime } = useDateFormatter();
+	const { formatDate, formatRange, formatDateTime, formatDateOnly } =
+		useDateFormatter();
+
+	/** Why a time past the resource's booking window cannot be reserved, and when more opens */
+	const windowMessage = (res: {
+		name: string;
+		booking_window_state?: WindowState | null;
+	}) => {
+		const last = lastReservableDay(res.booking_window_state);
+		const opens = res.booking_window_state?.next_opens_at;
+		const base = t(
+			"resurssiVarattavissaIkkunaAsti",
+			"Resurssia '{{name}}' voi tällä hetkellä varata vain {{date}} asti.",
+			{ name: res.name, date: last ? formatDateOnly(last) : "" },
+		);
+		return opens
+			? `${base} ${t("seuraavatAjatAvautuvat", "Seuraavat ajat avautuvat {{date}}.", { date: formatDateTime(opens) })}`
+			: base;
+	};
 	const { data: resources, isLoading: loadingResources } = useResources();
 	const { data: collections } = useCollections();
 	const { data: activeContracts, isLoading: loadingContracts } = useContracts({
@@ -297,13 +320,34 @@ export function ReservationForm({
 			}))
 			.filter((opt) => !opt.reserved || opt.selected)
 			.filter((opt) => {
-				// Mirror the server's reservable_until limit for non-admins
-				const limit = resources?.find(
-					(r) => r.id === blocksOnlyResourceId,
-				)?.reservable_until;
-				return !limit || opt.end.getTime() <= new Date(limit).getTime();
+				// Mirror the server's reservable_until limit and booking window for non-admins;
+				// blocks inside an open round can still be applied for
+				const resource = resources?.find((r) => r.id === blocksOnlyResourceId);
+				const limit = resource?.reservable_until;
+				if (limit && opt.end.getTime() > new Date(limit).getTime())
+					return false;
+				const inRound =
+					blocksOnlyResourceId !== undefined &&
+					roundForSlot(rounds, {
+						resource_id: blocksOnlyResourceId,
+						start_time: opt.start.toISOString(),
+						end_time: opt.end.toISOString(),
+					});
+				return (
+					isAdmin ||
+					Boolean(inRound) ||
+					!startsAfterWindow(opt.start, resource?.booking_window_state)
+				);
 			});
-	}, [blocks, startTime, endTime, resources, blocksOnlyResourceId]);
+	}, [
+		blocks,
+		startTime,
+		endTime,
+		resources,
+		blocksOnlyResourceId,
+		rounds,
+		isAdmin,
+	]);
 
 	const hasSelectedBlock = blockOptions.some((opt) => opt.selected);
 	const adminOutsideBlocks =
@@ -750,6 +794,23 @@ export function ReservationForm({
 															},
 														);
 													}
+												}
+												// The booking window, as the server checks it; a slot that
+												// becomes a round application is not limited by it
+												const roundSlot =
+													isCreate &&
+													selectedResourceIds.length === 1 &&
+													roundForSlot(rounds, {
+														resource_id: rId,
+														start_time: startTime,
+														end_time: value,
+													});
+												if (
+													res &&
+													!roundSlot &&
+													startsAfterWindow(startTime, res.booking_window_state)
+												) {
+													return windowMessage(res);
 												}
 											}
 

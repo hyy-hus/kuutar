@@ -26,6 +26,8 @@ export function makeResource(overrides: Partial<Resource> = {}): Resource {
 		auto_confirm: false,
 		auto_confirm_group_ids: [],
 		blocks_only: false,
+		booking_window: { type: "default" },
+		booking_window_state: {},
 		can_reserve: true,
 		is_public: true,
 		reservation_restricted: false,
