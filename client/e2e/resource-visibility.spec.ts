@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("admin limits a resource's visibility to selected groups", async ({
 	page,

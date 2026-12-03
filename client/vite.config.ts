@@ -7,6 +7,7 @@ import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import viteReact, { reactCompilerPreset } from "@vitejs/plugin-react";
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vite";
+import { cspPlugin } from "./csp.ts";
 
 const config = defineConfig({
 	resolve: {
@@ -32,6 +33,7 @@ const config = defineConfig({
 		babel({
 			presets: [reactCompilerPreset()],
 		}),
+		cspPlugin(),
 	],
 	test: {
 		projects: [

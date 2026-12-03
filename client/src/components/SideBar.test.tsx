@@ -27,7 +27,7 @@ vi.mock("#/api/client", () => ({
 }));
 
 function signIn(unread: number) {
-	localStorage.setItem("access_token", "test-token");
+	localStorage.setItem("refresh_token", "test-refresh-token");
 	responses["/users/me"] = {
 		id: "u1",
 		email: "user@example.test",
