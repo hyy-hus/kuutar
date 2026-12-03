@@ -3935,6 +3935,11 @@ export interface operations {
                  *     with no end date. The approval queue uses this, so a request is never outside the window.
                  */
                 upcoming?: boolean | null;
+                /**
+                 * @description Admins only, with `status=pending` and no dates: requests whose every occurrence has
+                 *     already ended, so they can be cleaned up from the approval queue.
+                 */
+                ended?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -4112,6 +4117,11 @@ export interface operations {
                  *     with no end date. The approval queue uses this, so a request is never outside the window.
                  */
                 upcoming?: boolean | null;
+                /**
+                 * @description Admins only, with `status=pending` and no dates: requests whose every occurrence has
+                 *     already ended, so they can be cleaned up from the approval queue.
+                 */
+                ended?: boolean | null;
             };
             header?: never;
             path?: never;

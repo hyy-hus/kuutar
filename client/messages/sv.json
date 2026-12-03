@@ -1043,5 +1043,9 @@
 	"tulostamattaMaara": "{{count}} / {{total}} avtal ej utskrivna",
 	"eiVahvistettujaVarauksiaJaksolla": "Inga bekräftade bokningar {{start}}–{{end}}",
 	"eiOdottaviaJaksolla": "Inga väntande bokningar under perioden.",
-	"kasitteleHyvaksynnoissa": "Behandla under godkännanden"
+	"kasitteleHyvaksynnoissa": "Behandla under godkännanden",
+	"mennyttaPyyntoaKasittelematta_one": "{{count}} tidigare förfrågan obehandlad",
+	"mennyttaPyyntoaKasittelematta_other": "{{count}} tidigare förfrågningar obehandlade",
+	"mennyttaPyyntoaKuvaus": "Tiden för de här förfrågningarna har redan passerat. Avslå dem så att bokarna får besked.",
+	"hylkaaKaikkiMaara": "Avslå alla ({{count}})"
 }

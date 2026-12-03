@@ -1043,5 +1043,9 @@
 	"tulostamattaMaara": "{{count}} / {{total}} sopimusta tulostamatta",
 	"eiVahvistettujaVarauksiaJaksolla": "Ei vahvistettuja varauksia {{start}}–{{end}}",
 	"eiOdottaviaJaksolla": "Ei odottavia varauksia tällä jaksolla.",
-	"kasitteleHyvaksynnoissa": "Käsittele hyväksynnöissä"
+	"kasitteleHyvaksynnoissa": "Käsittele hyväksynnöissä",
+	"mennyttaPyyntoaKasittelematta_one": "{{count}} mennyt pyyntö käsittelemättä",
+	"mennyttaPyyntoaKasittelematta_other": "{{count}} mennyttä pyyntöä käsittelemättä",
+	"mennyttaPyyntoaKuvaus": "Näiden pyyntöjen aika on jo mennyt. Hylkää ne, niin varaajat saavat tiedon.",
+	"hylkaaKaikkiMaara": "Hylkää kaikki ({{count}})"
 }

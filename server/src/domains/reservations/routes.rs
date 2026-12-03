@@ -3,6 +3,7 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
 };
+use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use uuid::Uuid;
 use validator::Validate;
@@ -103,7 +104,7 @@ fn sanitize_reservation_for_role(
     responses(
         (status = 200, description = "Public calendar reservations", body = [ReservationWithOccurrences]),
         (status = 400, description = "Invalid date window or range exceeds maximum limit"),
-        (status = 403, description = "A non-admin asked for pending or cancelled reservations, or for `upcoming`"),
+        (status = 403, description = "A non-admin asked for pending or cancelled reservations, or for `upcoming` or `ended`"),
         (status = 422, description = "Validation error")
     )
 )]
@@ -121,6 +122,46 @@ pub async fn list_reservations(
         .map(|u| u.role == Role::Admin)
         .unwrap_or(false);
     let upcoming = query.upcoming.unwrap_or(false);
+    let ended = query.ended.unwrap_or(false);
+
+    if ended {
+        if !is_admin {
+            return Err(AppError::Forbidden(
+                "Only admins can list ended requests.".to_string(),
+            ));
+        }
+        if upcoming
+            || query.status != Some(ReservationStatus::Pending)
+            || query.start_date.is_some()
+            || query.end_date.is_some()
+        {
+            return Err(AppError::BadRequest(
+                "ended requires status=pending and no dates.".to_string(),
+            ));
+        }
+        let now = chrono::Utc::now();
+        let listed = db::list_filtered(
+            &auth_state.pool,
+            DateTime::<Utc>::UNIX_EPOCH,
+            now,
+            query.resource_id,
+            Some(ReservationStatus::Pending),
+            query.round_id,
+            true,
+            None,
+            None,
+        )
+        .await?;
+        // The listing only holds occurrences up to now; drop requests that also have later ones
+        let ids: Vec<Uuid> = listed.iter().map(|r| r.reservation.id).collect();
+        let still_ahead = db::ids_with_occurrences_after(&auth_state.pool, &ids, now).await?;
+        return Ok(Json(
+            listed
+                .into_iter()
+                .filter(|r| !still_ahead.contains(&r.reservation.id))
+                .collect(),
+        ));
+    }
 
     if upcoming {
         if !is_admin {

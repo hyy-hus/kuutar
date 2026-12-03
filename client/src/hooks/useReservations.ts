@@ -147,6 +147,28 @@ export function usePendingQueue(options?: { enabled?: boolean }) {
 	});
 }
 
+/** Pending requests whose every occurrence has already ended (admins only) */
+export function useEndedPending(options?: { enabled?: boolean }) {
+	return useQuery({
+		queryKey: [...reservationKeys.lists(), "pending-ended"] as const,
+		queryFn: async () => {
+			const { data, error } = await api.GET("/reservations", {
+				params: { query: { status: "pending", ended: true } },
+			});
+			if (error || !data)
+				throw new Error(
+					i18next.t(
+						"varaustenHakuEpaonnistui",
+						"Varauksien hakeminen epäonnistui.",
+					),
+				);
+			return data;
+		},
+		enabled: options?.enabled ?? true,
+		staleTime: 1000 * 60 * 5,
+	});
+}
+
 /** Strictly fetches ONLY the authenticated user's own reservations */
 export function useMyReservations(
 	params: ReservationFilterParams,

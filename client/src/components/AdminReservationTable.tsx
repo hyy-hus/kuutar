@@ -431,8 +431,10 @@ export function HistorySection({
 	children,
 }: {
 	title: string;
-	count: number;
-	emptyText: string;
+	/** Shown as "(n)" after the title; without it the title carries the count itself */
+	count?: number;
+	/** Shown instead of the content when `count` is 0 */
+	emptyText?: string;
 	children: ReactNode;
 }) {
 	return (
@@ -443,11 +445,10 @@ export function HistorySection({
 					aria-hidden="true"
 					className="shrink-0 transition-transform group-open:rotate-90"
 				/>
-				{title} {"("}
-				{count}
-				{")"}
+				{title}
+				{count !== undefined && ` (${count})`}
 			</summary>
-			{count > 0 ? (
+			{count === undefined || count > 0 ? (
 				children
 			) : (
 				<p className="px-4 pb-4 text-sm text-stone-600 dark:text-stone-400">

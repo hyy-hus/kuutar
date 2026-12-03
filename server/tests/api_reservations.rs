@@ -1574,3 +1574,89 @@ async fn test_list_upcoming_pending_has_no_end(pool: PgPool) {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 }
+
+/// Requests whose time has passed, for cleaning up the queue; a series still ahead is left out
+#[sqlx::test]
+async fn test_list_ended_pending(pool: PgPool) {
+    let (user_token, user_id, _group_id) = setup_user_token(&pool, Role::User).await;
+    let (admin_token, _admin_id, _) = setup_user_token(&pool, Role::Admin).await;
+    let collection_id: Uuid =
+        sqlx::query_scalar("INSERT INTO collections (name) VALUES ('Ended') RETURNING id")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let resource = insert_resource(&pool, collection_id, true).await;
+
+    let now = Utc::now();
+    let created = now - Duration::days(400);
+    let day = 24;
+    insert_reservation(
+        &pool,
+        user_id,
+        "Long gone",
+        "pending",
+        created,
+        &[(resource, -380 * day, 1)],
+        now,
+    )
+    .await;
+    insert_reservation(
+        &pool,
+        user_id,
+        "Last week",
+        "pending",
+        created,
+        &[(resource, -7 * day, 1)],
+        now,
+    )
+    .await;
+    insert_reservation(
+        &pool,
+        user_id,
+        "Next week",
+        "pending",
+        created,
+        &[(resource, 7 * day, 1)],
+        now,
+    )
+    .await;
+    insert_reservation(
+        &pool,
+        user_id,
+        "Done",
+        "confirmed",
+        created,
+        &[(resource, -3 * day, 1)],
+        now,
+    )
+    .await;
+    insert_reservation(
+        &pool,
+        user_id,
+        "Series still ahead",
+        "pending",
+        created,
+        &[(resource, -2 * day, 1), (resource, 5 * day, 1)],
+        now,
+    )
+    .await;
+
+    let app = app(pool, test_config());
+    let uri = "/reservations?status=pending&ended=true";
+
+    let (status, json) = get_json(&app, uri, Some(&admin_token)).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    let mut titles: Vec<_> = listing(&json).into_iter().map(|(t, _)| t).collect();
+    titles.sort();
+    assert_eq!(titles, vec!["Last week", "Long gone"]);
+
+    let (status, _) = get_json(&app, uri, Some(&user_token)).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) = get_json(
+        &app,
+        "/reservations?status=pending&ended=true&upcoming=true",
+        Some(&admin_token),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

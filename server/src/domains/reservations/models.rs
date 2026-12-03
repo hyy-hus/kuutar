@@ -206,6 +206,9 @@ pub struct ListReservationsQuery {
     /// Admins only, with `status=pending`: every request from `start_date` (default now) on,
     /// with no end date. The approval queue uses this, so a request is never outside the window.
     pub upcoming: Option<bool>,
+    /// Admins only, with `status=pending` and no dates: requests whose every occurrence has
+    /// already ended, so they can be cleaned up from the approval queue.
+    pub ended: Option<bool>,
 }
 
 impl ListReservationsQuery {

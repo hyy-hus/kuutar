@@ -12,6 +12,7 @@ import { Dialog } from "radix-ui";
 import { type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+	HistorySection,
 	isDecidableHere,
 	ReservationTable,
 	sortByCreatedAsc,
@@ -32,6 +33,7 @@ import {
 	type ReservationStatus,
 	type ReservationWithOccurrences,
 	useCancelReservation,
+	useEndedPending,
 	usePendingQueue,
 	useReservationsInChunks,
 	useUpdateReservation,
@@ -178,6 +180,16 @@ function AdminDashboardPage() {
 	const selectedResources = search.resources;
 
 	const { data: queue, isLoading, isError } = usePendingQueue();
+	// Requests whose time has passed without a decision, to clean up
+	const { data: ended } = useEndedPending();
+	const endedPending = useMemo(
+		() =>
+			(ended ?? [])
+				.filter((r) => !r.round_id)
+				.filter((r) => touchesResources(r.occurrences, selectedResources))
+				.sort(sortByDateAsc),
+		[ended, selectedResources],
+	);
 
 	// Confirmed reservations over the span the requests cover, for the conflict check
 	const [now] = useState(() => new Date());
@@ -288,9 +300,11 @@ function AdminDashboardPage() {
 		});
 	};
 
-	/** Runs the single-reservation mutation for each selected id in sequence */
-	const runBulk = async (action: (id: string) => Promise<unknown>) => {
-		const ids = [...activeSelected];
+	/** Runs the single-reservation mutation for each id (default: the selected ones) in sequence */
+	const runBulk = async (
+		action: (id: string) => Promise<unknown>,
+		ids: string[] = [...activeSelected],
+	) => {
 		setBulkBusy(true);
 		setBulkError(null);
 		const failed: string[] = [];
@@ -325,6 +339,12 @@ function AdminDashboardPage() {
 
 	const handleBulkReject = (reason: string) =>
 		runBulk((id) => cancelReservation.mutateAsync({ id, reason }));
+
+	const handleRejectEnded = (reason: string) =>
+		runBulk(
+			(id) => cancelReservation.mutateAsync({ id, reason }),
+			endedPending.map((r) => r.id),
+		);
 
 	const tableProps = {
 		resourceMap,
@@ -590,6 +610,45 @@ function AdminDashboardPage() {
 							</div>
 						)}
 					</section>
+
+					{endedPending.length > 0 && (
+						<HistorySection
+							title={t(
+								"mennyttaPyyntoaKasittelematta",
+								"{{count}} mennyttä pyyntöä käsittelemättä",
+								{ count: endedPending.length },
+							)}
+						>
+							<div className="@container">
+								<div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-3">
+									<p className="text-sm text-stone-600 dark:text-stone-400">
+										{t(
+											"mennyttaPyyntoaKuvaus",
+											"Näiden pyyntöjen aika on jo mennyt. Hylkää ne, niin varaajat saavat tiedon.",
+										)}
+									</p>
+									<BulkRejectDialog
+										count={endedPending.length}
+										onConfirm={handleRejectEnded}
+										busy={bulkBusy}
+										trigger={
+											<Button variant="outline" size="sm" disabled={bulkBusy}>
+												<X size={14} aria-hidden="true" />
+												{t("hylkaaKaikkiMaara", "Hylkää kaikki ({{count}})", {
+													count: endedPending.length,
+												})}
+											</Button>
+										}
+									/>
+								</div>
+								<ReservationTable
+									rows={endedPending}
+									{...tableProps}
+									selectable={false}
+								/>
+							</div>
+						</HistorySection>
+					)}
 				</>
 			)}
 		</PageContainer>
