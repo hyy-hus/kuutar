@@ -240,28 +240,23 @@ for (const shot of SHOTS) {
 				: await request.post(`${API_URL}/auth/login`, { data: ADMIN });
 			if (login) expect(login.ok()).toBeTruthy();
 			const tokens = login ? await login.json() : undefined;
-			const expiresAt = Date.now() + (tokens?.expires_in ?? 0) * 1000;
 			const path = typeof shot.path === "function" ? shot.path(ids) : shot.path;
 
 			// Same "today" as the seeded data and the API, and one fixed time for every page
 			await page.clock.setFixedTime(PINNED_NOW);
 			await page.addInitScript(
-				([l, t, access, refresh, exp]) => {
+				([l, t, refresh]) => {
+					// Not in iframes (the sandboxed email preview has no storage)
+					if (window.top !== window) return;
 					localStorage.setItem("kuutar.language", l);
 					localStorage.setItem("theme", t);
-					if (access) {
-						localStorage.setItem("access_token", access);
+					// Only once: a reload must use the rotated token the app stored
+					if (refresh && !sessionStorage.getItem("e2e-signed-in")) {
 						localStorage.setItem("refresh_token", refresh);
-						localStorage.setItem("token_expires_at", exp);
+						sessionStorage.setItem("e2e-signed-in", "1");
 					}
 				},
-				[
-					locale,
-					theme,
-					tokens?.access_token ?? "",
-					tokens?.refresh_token ?? "",
-					String(expiresAt),
-				],
+				[locale, theme, tokens?.refresh_token ?? ""],
 			);
 			if (shot.mobile) await page.setViewportSize({ width: 390, height: 844 });
 

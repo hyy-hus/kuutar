@@ -5,8 +5,12 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { routeTree } from "./routeTree.gen";
+import { dropLegacyTokens } from "./utils/tokens";
 import "./styles.css";
 import "./i18n";
+
+// Earlier versions kept the access token in localStorage; it now lives in memory only
+dropLegacyTokens();
 
 const queryClient = new QueryClient({
 	defaultOptions: {

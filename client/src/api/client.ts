@@ -2,8 +2,11 @@ import createClient, { type Middleware } from "openapi-fetch";
 import {
 	clearTokens,
 	endImpersonation,
+	getAccessToken,
+	getAccessTokenExpiry,
+	getRefreshToken,
 	storeTokens,
-} from "#/utils/impersonation";
+} from "#/utils/tokens";
 import type { paths } from "./schema";
 
 const getBaseUrl = () => {
@@ -31,41 +34,64 @@ export const openAuthDialog = () => {
 
 let refreshPromise: Promise<boolean> | null = null;
 
-/**
- * Silently refreshes the access token using the stored refresh token.
- * Updates localStorage with new access_token, refresh_token, and token_expires_at.
- */
-export async function refreshAuthToken(): Promise<boolean> {
-	if (typeof window === "undefined") return false;
-	const refreshToken = localStorage.getItem("refresh_token");
-	if (!refreshToken) return false;
+/** Held while a tab refreshes, so tabs sharing the refresh token rotate it one at a time */
+const REFRESH_LOCK = "kuutar-auth-refresh";
 
+/** Endpoints that hand out tokens; they never wait for a refresh first */
+const TOKEN_ENDPOINTS = [
+	"/auth/login",
+	"/auth/register",
+	"/auth/otp/",
+	"/auth/refresh",
+	"/auth/logout",
+];
+
+type RefreshResult = "ok" | "rejected" | "network-error";
+
+async function postRefresh(refreshToken: string): Promise<RefreshResult> {
 	try {
 		const res = await fetch(`${baseUrl}/auth/refresh`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ refresh_token: refreshToken }),
 		});
-
 		if (res.ok) {
 			const data = await res.json();
 			if (data.access_token) {
 				storeTokens(data);
-				window.dispatchEvent(new CustomEvent("kuutar:token-refreshed"));
-				return true;
+				return "ok";
 			}
 		}
+		return "rejected";
 	} catch (e) {
-		// Network error: keep the tokens so a later attempt can still succeed
 		console.error("Token refresh failed", e);
-		return false;
+		return "network-error";
+	}
+}
+
+async function refreshInLock(): Promise<boolean> {
+	const refreshToken = getRefreshToken();
+	if (!refreshToken) return false;
+	const hadAccessToken = getAccessToken() !== null;
+
+	let result = await postRefresh(refreshToken);
+	// Another tab rotated the shared token while this request was in flight (only possible
+	// without `navigator.locks`); its new token is stored, so try once more with that
+	const current = getRefreshToken();
+	if (result === "rejected" && current && current !== refreshToken) {
+		result = await postRefresh(current);
 	}
 
-	// Another tab may have rotated the shared token while this request was in flight;
-	// its new tokens are already stored, so this session is still alive
-	if (localStorage.getItem("refresh_token") !== refreshToken) {
+	if (result === "ok") {
+		// The first refresh after a page load only fetches this tab's access token; later
+		// ones can change what the API returns (e.g. a new role)
+		if (hadAccessToken) {
+			window.dispatchEvent(new CustomEvent("kuutar:token-refreshed"));
+		}
 		return true;
 	}
+	// Network error: keep the tokens so a later attempt can still succeed
+	if (result === "network-error") return false;
 
 	// An admin acting as a user whose session ran out (one-hour cap, or the admin lost their
 	// role) goes back to their own session. The failed request is not retried, so nothing
@@ -82,29 +108,46 @@ export async function refreshAuthToken(): Promise<boolean> {
 	return false;
 }
 
+/**
+ * Gets a new access token for this tab with the stored refresh token, which rotates. The
+ * refresh token is read inside a lock shared by the tabs, so each tab uses the one the
+ * previous tab got instead of replaying a rotated one.
+ */
+export async function refreshAuthToken(): Promise<boolean> {
+	if (typeof window === "undefined") return false;
+	if (typeof navigator !== "undefined" && navigator.locks) {
+		return navigator.locks.request(REFRESH_LOCK, refreshInLock);
+	}
+	return refreshInLock();
+}
+
+/** Starts a refresh, or joins the one this tab already has in flight */
+function sharedRefresh(): Promise<boolean> {
+	if (!refreshPromise) {
+		refreshPromise = refreshAuthToken().finally(() => {
+			refreshPromise = null;
+		});
+	}
+	return refreshPromise;
+}
+
+function needsRefresh(now = Date.now()): boolean {
+	if (!getRefreshToken()) return false;
+	const expiry = getAccessTokenExpiry();
+	return getAccessToken() === null || expiry === null || expiry <= now;
+}
+
 const authMiddleware: Middleware = {
 	async onRequest({ request }) {
 		if (typeof window !== "undefined") {
-			// Refresh an expired access token up front, so optional-auth endpoints
-			// never see a stale token
-			const expiresAt = Number.parseInt(
-				localStorage.getItem("token_expires_at") ?? "",
-				10,
-			);
-			if (
-				!request.url.includes("/auth/") &&
-				localStorage.getItem("refresh_token") &&
-				!Number.isNaN(expiresAt) &&
-				expiresAt <= Date.now()
-			) {
-				if (!refreshPromise) {
-					refreshPromise = refreshAuthToken().finally(() => {
-						refreshPromise = null;
-					});
-				}
-				await refreshPromise;
+			// Get this tab's access token on the first request after a page load, and refresh
+			// an expired one up front, so optional-auth endpoints never see a stale token
+			const path = new URL(request.url, baseUrl).pathname;
+			const isTokenEndpoint = TOKEN_ENDPOINTS.some((p) => path.includes(p));
+			if (!isTokenEndpoint && needsRefresh()) {
+				await sharedRefresh();
 			}
-			const token = localStorage.getItem("access_token");
+			const token = getAccessToken();
 			if (token) {
 				request.headers.set("Authorization", `Bearer ${token}`);
 			}
@@ -114,15 +157,9 @@ const authMiddleware: Middleware = {
 	async onResponse({ request, response }) {
 		// If 401 occurs on non-auth requests, attempt silent refresh once and retry
 		if (response.status === 401 && !request.url.includes("/auth/")) {
-			if (!refreshPromise) {
-				refreshPromise = refreshAuthToken().finally(() => {
-					refreshPromise = null;
-				});
-			}
-
-			const refreshed = await refreshPromise;
+			const refreshed = await sharedRefresh();
 			if (refreshed) {
-				const newToken = localStorage.getItem("access_token");
+				const newToken = getAccessToken();
 				const headers = new Headers(request.headers);
 				if (newToken) {
 					headers.set("Authorization", `Bearer ${newToken}`);

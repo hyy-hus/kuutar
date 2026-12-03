@@ -3,14 +3,17 @@ import i18next from "i18next";
 import { useCallback, useEffect } from "react";
 import { api, refreshAuthToken } from "#/api/client";
 import type { components } from "#/api/schema";
+import { retryAfterMinutes } from "#/utils/rateLimit";
 import {
 	beginImpersonation,
 	clearTokens,
 	endImpersonation,
+	getAccessToken,
+	getAccessTokenExpiry,
+	getRefreshToken,
 	isImpersonating,
 	storeTokens,
-} from "#/utils/impersonation";
-import { retryAfterMinutes } from "#/utils/rateLimit";
+} from "#/utils/tokens";
 
 type LoginPayload = components["schemas"]["LoginPayload"];
 type RegisterPayload = components["schemas"]["RegisterPayload"];
@@ -62,14 +65,10 @@ export function useSilentRefresh() {
 		if (typeof window === "undefined") return;
 
 		const checkAndRefresh = async () => {
-			const token = localStorage.getItem("access_token");
-			const refreshToken = localStorage.getItem("refresh_token");
-			const expiresAtStr = localStorage.getItem("token_expires_at");
-
-			if (!token || !refreshToken || !expiresAtStr) return;
-
-			const expiresAt = Number.parseInt(expiresAtStr, 10);
-			if (Number.isNaN(expiresAt)) return;
+			const expiresAt = getAccessTokenExpiry();
+			if (!getAccessToken() || !getRefreshToken() || expiresAt === null) {
+				return;
+			}
 
 			const now = Date.now();
 			const timeUntilExpiry = expiresAt - now;
@@ -99,15 +98,13 @@ export function useSilentRefresh() {
 }
 
 export async function fetchMe() {
-	// 1. Short-circuit immediately if no token exists in local storage
-	const token =
-		typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
-
-	if (!token) {
+	// 1. Signed out: no session to ask about
+	if (typeof window === "undefined" || !getRefreshToken()) {
 		return null;
 	}
 
-	// 2. Fetch user profile if token is present
+	// 2. Fetch the profile; after a page load the API client first gets an access token
+	//    with the refresh token
 	const { data, error, response } = await api.GET("/users/me");
 
 	if (error || !data) {
@@ -262,7 +259,7 @@ export function useAuth() {
 				await stopImpersonation();
 				return "returned" as const;
 			}
-			const refreshToken = localStorage.getItem("refresh_token") || "";
+			const refreshToken = getRefreshToken();
 			if (refreshToken) {
 				const payload: RefreshPayload = { refresh_token: refreshToken };
 				await api.POST("/auth/logout", { body: payload });
@@ -301,8 +298,8 @@ export function useAuth() {
 }
 
 /**
- * Lets an admin act as another user and return to their own session. The admin's tokens
- * are kept aside in the browser (see `utils/impersonation`); the server caps the user's
+ * Lets an admin act as another user and return to their own session. The admin's
+ * refresh token is kept aside in the browser (see `utils/tokens`); the server caps the user's
  * session at one hour and refuses account-level changes in it.
  *
  * Switching identity reloads the page, so no query cached for the other identity survives.
@@ -333,7 +330,7 @@ export function useImpersonation() {
 	}, []);
 
 	const stop = useCallback(async () => {
-		const refreshToken = localStorage.getItem("refresh_token");
+		const refreshToken = getRefreshToken();
 		if (refreshToken) {
 			// Best effort: the session ends on its own within the hour anyway
 			await api

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("admin creates a weekday series, excludes a date and detaches one occurrence", async ({
 	page,

@@ -1,10 +1,5 @@
-import {
-	type APIRequestContext,
-	type Browser,
-	expect,
-	type Page,
-	test,
-} from "@playwright/test";
+import type { APIRequestContext, Browser, Page } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 const API_URL = `http://127.0.0.1:${process.env.E2E_API_PORT ?? "3100"}`;
 const MEMBER_PASSWORD = "member-password";

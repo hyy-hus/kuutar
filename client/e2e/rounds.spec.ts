@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 // datetime-local value `days` from now, on the hour
 function localDateTime(days: number): string {
