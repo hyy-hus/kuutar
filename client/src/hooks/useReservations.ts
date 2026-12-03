@@ -1,9 +1,19 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+	useMutation,
+	useQueries,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
 import i18next from "i18next";
 import { api } from "#/api/client";
 import type { components } from "#/api/schema";
 import { reservableBlockKeys } from "#/hooks/useReservableBlocks";
 import { formatYYYYMMDD } from "#/utils/date";
+import { mergeReservations } from "#/utils/mergeReservations";
+import { splitRange } from "#/utils/period";
+
+/** Longest span one `/reservations` listing may cover (the server allows 365 days) */
+const MAX_LISTING_DAYS = 365;
 
 // Schema Type Exports
 export type Reservation = components["schemas"]["Reservation"];
@@ -45,21 +55,83 @@ export const reservationKeys = {
 	detail: (id: string) => [...reservationKeys.details(), id] as const,
 };
 
+async function fetchReservations(params: ReservationFilterParams) {
+	const { data, error } = await api.GET("/reservations", {
+		params: {
+			query: {
+				start_date: params.startDate,
+				end_date: params.endDate,
+				resource_id: params.resourceId,
+				status: params.status,
+				round_id: params.roundId,
+			},
+		},
+	});
+	if (error || !data)
+		throw new Error(
+			i18next.t(
+				"varaustenHakuEpaonnistui",
+				"Varauksien hakeminen epäonnistui.",
+			),
+		);
+	return data;
+}
+
 /** Fetches all active reservations within date/resource filters (Public calendar or Admin dashboard) */
 export function useReservations(params: ReservationFilterParams) {
 	return useQuery({
 		queryKey: reservationKeys.list(params),
+		queryFn: () => fetchReservations(params),
+		enabled: Boolean(params.startDate && params.endDate),
+		staleTime: 1000 * 60 * 5,
+	});
+}
+
+/**
+ * Reservations between `start` and `end` however far apart: the API caps one listing at a
+ * year, so longer spans are fetched in parts and merged. A reservation listed in several
+ * parts gets the occurrences of all of them. Nothing is fetched without an `end`.
+ */
+export function useReservationsInChunks({
+	start,
+	end,
+	status,
+}: {
+	start: Date;
+	end: Date | null;
+	status?: ReservationStatus;
+}) {
+	const chunks = end ? splitRange(start, end, MAX_LISTING_DAYS) : [];
+	return useQueries({
+		queries: chunks.map((chunk) => {
+			const params = {
+				startDate: chunk.startISO,
+				endDate: chunk.endISO,
+				status,
+			};
+			return {
+				queryKey: reservationKeys.list(params),
+				queryFn: () => fetchReservations(params),
+				staleTime: 1000 * 60 * 5,
+			};
+		}),
+		combine: (results) => ({
+			data: mergeReservations(results.flatMap((r) => r.data ?? [])),
+			isLoading: results.some((r) => r.isLoading),
+		}),
+	});
+}
+
+/**
+ * Every pending request from now on, however far ahead (admins only). The approval queue
+ * uses this instead of a date period, so no request falls outside the view.
+ */
+export function usePendingQueue(options?: { enabled?: boolean }) {
+	return useQuery({
+		queryKey: [...reservationKeys.lists(), "pending-queue"] as const,
 		queryFn: async () => {
 			const { data, error } = await api.GET("/reservations", {
-				params: {
-					query: {
-						start_date: params.startDate,
-						end_date: params.endDate,
-						resource_id: params.resourceId,
-						status: params.status,
-						round_id: params.roundId,
-					},
-				},
+				params: { query: { status: "pending", upcoming: true } },
 			});
 			if (error || !data)
 				throw new Error(
@@ -70,7 +142,29 @@ export function useReservations(params: ReservationFilterParams) {
 				);
 			return data;
 		},
-		enabled: Boolean(params.startDate && params.endDate),
+		enabled: options?.enabled ?? true,
+		staleTime: 1000 * 60 * 5,
+	});
+}
+
+/** Pending requests whose every occurrence has already ended (admins only) */
+export function useEndedPending(options?: { enabled?: boolean }) {
+	return useQuery({
+		queryKey: [...reservationKeys.lists(), "pending-ended"] as const,
+		queryFn: async () => {
+			const { data, error } = await api.GET("/reservations", {
+				params: { query: { status: "pending", ended: true } },
+			});
+			if (error || !data)
+				throw new Error(
+					i18next.t(
+						"varaustenHakuEpaonnistui",
+						"Varauksien hakeminen epäonnistui.",
+					),
+				);
+			return data;
+		},
+		enabled: options?.enabled ?? true,
 		staleTime: 1000 * 60 * 5,
 	});
 }

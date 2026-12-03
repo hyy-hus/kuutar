@@ -3930,6 +3930,16 @@ export interface operations {
                 status?: null | components["schemas"]["ReservationStatus"];
                 /** @description Only reservations that are applications in this round */
                 round_id?: string | null;
+                /**
+                 * @description Admins only, with `status=pending`: every request from `start_date` (default now) on,
+                 *     with no end date. The approval queue uses this, so a request is never outside the window.
+                 */
+                upcoming?: boolean | null;
+                /**
+                 * @description Admins only, with `status=pending` and no dates: requests whose every occurrence has
+                 *     already ended, so they can be cleaned up from the approval queue.
+                 */
+                ended?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -3953,7 +3963,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A non-admin asked for pending or cancelled reservations */
+            /** @description A non-admin asked for pending or cancelled reservations, or for `upcoming` or `ended` */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -4102,6 +4112,16 @@ export interface operations {
                 status?: null | components["schemas"]["ReservationStatus"];
                 /** @description Only reservations that are applications in this round */
                 round_id?: string | null;
+                /**
+                 * @description Admins only, with `status=pending`: every request from `start_date` (default now) on,
+                 *     with no end date. The approval queue uses this, so a request is never outside the window.
+                 */
+                upcoming?: boolean | null;
+                /**
+                 * @description Admins only, with `status=pending` and no dates: requests whose every occurrence has
+                 *     already ended, so they can be cleaned up from the approval queue.
+                 */
+                ended?: boolean | null;
             };
             header?: never;
             path?: never;

@@ -3,6 +3,7 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
 };
+use chrono::{DateTime, Utc};
 use sqlx::PgPool;
 use uuid::Uuid;
 use validator::Validate;
@@ -29,6 +30,8 @@ use crate::{
 };
 
 const MAX_SEARCH_RANGE_DAYS: i64 = 365;
+/// How far `upcoming=true` looks; in practice "no end"
+const UPCOMING_HORIZON_DAYS: i64 = 100 * 365;
 
 /// Helper function to check if non-admin users are creating recurring reservations
 /// on resources that explicitly allow recurrence.
@@ -101,7 +104,7 @@ fn sanitize_reservation_for_role(
     responses(
         (status = 200, description = "Public calendar reservations", body = [ReservationWithOccurrences]),
         (status = 400, description = "Invalid date window or range exceeds maximum limit"),
-        (status = 403, description = "A non-admin asked for pending or cancelled reservations"),
+        (status = 403, description = "A non-admin asked for pending or cancelled reservations, or for `upcoming` or `ended`"),
         (status = 422, description = "Validation error")
     )
 )]
@@ -113,21 +116,78 @@ pub async fn list_reservations(
 ) -> Result<Json<Vec<ReservationWithOccurrences>>, AppError> {
     query.validate()?;
 
-    if !query.validate_range(MAX_SEARCH_RANGE_DAYS) {
+    let is_admin = opt_user
+        .0
+        .as_ref()
+        .map(|u| u.role == Role::Admin)
+        .unwrap_or(false);
+    let upcoming = query.upcoming.unwrap_or(false);
+    let ended = query.ended.unwrap_or(false);
+
+    if ended {
+        if !is_admin {
+            return Err(AppError::Forbidden(
+                "Only admins can list ended requests.".to_string(),
+            ));
+        }
+        if upcoming
+            || query.status != Some(ReservationStatus::Pending)
+            || query.start_date.is_some()
+            || query.end_date.is_some()
+        {
+            return Err(AppError::BadRequest(
+                "ended requires status=pending and no dates.".to_string(),
+            ));
+        }
+        let now = chrono::Utc::now();
+        let listed = db::list_filtered(
+            &auth_state.pool,
+            DateTime::<Utc>::UNIX_EPOCH,
+            now,
+            query.resource_id,
+            Some(ReservationStatus::Pending),
+            query.round_id,
+            true,
+            None,
+            None,
+        )
+        .await?;
+        // The listing only holds occurrences up to now; drop requests that also have later ones
+        let ids: Vec<Uuid> = listed.iter().map(|r| r.reservation.id).collect();
+        let still_ahead = db::ids_with_occurrences_after(&auth_state.pool, &ids, now).await?;
+        return Ok(Json(
+            listed
+                .into_iter()
+                .filter(|r| !still_ahead.contains(&r.reservation.id))
+                .collect(),
+        ));
+    }
+
+    if upcoming {
+        if !is_admin {
+            return Err(AppError::Forbidden(
+                "Only admins can list upcoming requests.".to_string(),
+            ));
+        }
+        // Open-ended only for the (small) pending queue, never for every status
+        if query.status != Some(ReservationStatus::Pending) || query.end_date.is_some() {
+            return Err(AppError::BadRequest(
+                "upcoming requires status=pending and no end_date.".to_string(),
+            ));
+        }
+    } else if !query.validate_range(MAX_SEARCH_RANGE_DAYS) {
         return Err(AppError::BadRequest(format!(
             "Invalid date range: max span is {MAX_SEARCH_RANGE_DAYS} days."
         )));
     }
 
     let start_date = query.start_date.unwrap_or_else(chrono::Utc::now);
-    let end_date = query
-        .end_date
-        .unwrap_or_else(|| start_date + chrono::TimeDelta::days(30));
-    let is_admin = opt_user
-        .0
-        .as_ref()
-        .map(|u| u.role == Role::Admin)
-        .unwrap_or(false);
+    let end_date = match query.end_date {
+        Some(end) => end,
+        // Far enough for any request; Postgres and chrono both handle it
+        None if upcoming => start_date + chrono::TimeDelta::days(UPCOMING_HORIZON_DAYS),
+        None => start_date + chrono::TimeDelta::days(30),
+    };
     let viewer_group_id = opt_user.0.as_ref().map(|u| u.group_id);
 
     // Pending and cancelled reservations are admin-only: they show who asked for what before

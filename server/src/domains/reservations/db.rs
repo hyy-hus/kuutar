@@ -176,6 +176,25 @@ pub async fn list_filtered(
     Ok(result)
 }
 
+/// Which of `ids` have an occurrence ending after `after` (a request still ahead in time)
+pub async fn ids_with_occurrences_after(
+    pool: &PgPool,
+    ids: &[Uuid],
+    after: DateTime<Utc>,
+) -> Result<std::collections::HashSet<Uuid>, AppError> {
+    if ids.is_empty() {
+        return Ok(Default::default());
+    }
+    let rows = sqlx::query_scalar!(
+        "SELECT DISTINCT reservation_id FROM occurrences WHERE reservation_id = ANY($1) AND end_time > $2",
+        ids,
+        after
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().collect())
+}
+
 pub async fn find_by_id(
     pool: &PgPool,
     id: Uuid,

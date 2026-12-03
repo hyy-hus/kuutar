@@ -24,7 +24,11 @@ import { RoundNotice } from "#/components/RoundNotice";
 import { StatusChip } from "#/components/StatusChip";
 import { useAuth, useIsAdmin } from "#/hooks/useAuth";
 import { useMarkNewsRead, useNewsHighlights } from "#/hooks/useNews";
-import { useMyReservations, useReservations } from "#/hooks/useReservations";
+import {
+	useMyReservations,
+	usePendingQueue,
+	useReservations,
+} from "#/hooks/useReservations";
 import { useResources } from "#/hooks/useResorces";
 import { useOpenRounds } from "#/hooks/useRounds";
 import { currentYearRange } from "#/utils/calendarUtils";
@@ -58,7 +62,7 @@ function HomePage() {
 		[currentWeekStart],
 	);
 
-	// Same query as the approvals dashboard's default (whole current year)
+	// This year's reservations, for the most reserved resources this week
 	const yearRange = useMemo(() => currentYearRange(), []);
 
 	const { data: reservations, isLoading: loadingReservations } =
@@ -88,13 +92,12 @@ function HomePage() {
 		[myReservations],
 	);
 
-	// Round applications are handled on their round page, not on the dashboard, so they
-	// are left out here too to keep the count equal to the dashboard's pending list
+	// The approval queue: every upcoming request. Round applications are handled on their
+	// round page, so they are left out here too to keep the count equal to the queue's
+	const { data: pendingQueue } = usePendingQueue({ enabled: isAdmin });
 	const pendingCount = useMemo(
-		() =>
-			reservations?.filter((r) => r.status === "pending" && !r.round_id)
-				.length ?? 0,
-		[reservations],
+		() => pendingQueue?.filter((r) => !r.round_id).length ?? 0,
+		[pendingQueue],
 	);
 
 	const resourceNames = useMemo(
