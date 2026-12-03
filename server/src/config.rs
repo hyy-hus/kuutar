@@ -22,8 +22,10 @@ pub struct Config {
 
     /// Number of reverse proxies in front of the server that append to `X-Forwarded-For`.
     /// The client IP (rate limits, sessions list) is the entry that many places from the
-    /// right. 1 fits Scaleway Serverless Containers; use 0 when the server is reached directly.
-    #[arg(long, env = "TRUSTED_PROXY_HOPS", default_value_t = 1)]
+    /// right. 3 fits Scaleway Serverless Containers, where the client's address is followed by
+    /// two of Scaleway's internal (100.64.0.0/10) proxies, as checked on staging in Dec 2026.
+    /// Use 0 when the server is reached directly.
+    #[arg(long, env = "TRUSTED_PROXY_HOPS", default_value_t = 3)]
     pub trusted_proxy_hops: usize,
 
     #[arg(long, env = "MAX_DB_CONNECTIONS", default_value_t = 5)]
