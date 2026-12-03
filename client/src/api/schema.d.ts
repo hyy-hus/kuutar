@@ -3963,7 +3963,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A non-admin asked for pending or cancelled reservations */
+            /** @description A non-admin asked for pending or cancelled reservations, or for `upcoming` or `ended` */
             403: {
                 headers: {
                     [name: string]: unknown;
