@@ -3953,6 +3953,13 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description A non-admin asked for pending or cancelled reservations */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description Validation error */
             422: {
                 headers: {

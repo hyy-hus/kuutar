@@ -6,4 +6,6 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Korjattua
 
+- Odottavia ja peruttuja varauksia ei voi enää hakea rajapinnasta kirjautumatta tai tavallisena käyttäjänä. Aiemmin niiden otsikot ja varaajien nimet sai näkyviin suoralla rajapintakutsulla. (#PR)
+
 ## Huomioitavaa päivitettäessä

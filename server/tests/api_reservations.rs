@@ -1409,3 +1409,67 @@ async fn test_empty_strings_clear_optional_reservation_fields(pool: PgPool) {
         assert!(updated[field].is_null(), "{field} was kept: {updated}");
     }
 }
+
+/// Pending and cancelled reservations name who asked for what, so only admins can list them
+#[sqlx::test]
+async fn test_only_admins_list_pending_or_cancelled(pool: PgPool) {
+    let (user_token, user_id, _group_id) = setup_user_token(&pool, Role::User).await;
+    let (admin_token, _admin_id, _) = setup_user_token(&pool, Role::Admin).await;
+    let collection_id: Uuid =
+        sqlx::query_scalar("INSERT INTO collections (name) VALUES ('Private') RETURNING id")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    let resource = insert_resource(&pool, collection_id, true).await;
+    let now = Utc::now();
+    let created = now - Duration::days(1);
+    insert_reservation(
+        &pool,
+        user_id,
+        "Asked",
+        "pending",
+        created,
+        &[(resource, 24, 1)],
+        now,
+    )
+    .await;
+    insert_reservation(
+        &pool,
+        user_id,
+        "Called off",
+        "cancelled",
+        created,
+        &[(resource, 26, 1)],
+        now,
+    )
+    .await;
+    insert_reservation(
+        &pool,
+        user_id,
+        "Agreed",
+        "confirmed",
+        created,
+        &[(resource, 28, 1)],
+        now,
+    )
+    .await;
+
+    let app = app(pool, test_config());
+    for status in ["pending", "cancelled"] {
+        let uri = format!("/reservations?status={status}");
+        for token in [None, Some(user_token.as_str())] {
+            let (code, _) = get_json(&app, &uri, token).await;
+            assert_eq!(code, StatusCode::FORBIDDEN, "{status} as {token:?}");
+        }
+        let (code, json) = get_json(&app, &uri, Some(&admin_token)).await;
+        assert_eq!(code, StatusCode::OK);
+        assert_eq!(json.as_array().unwrap().len(), 1, "{status}: {json}");
+    }
+
+    // Confirmed stays public, with or without the parameter
+    for uri in ["/reservations?status=confirmed", "/reservations"] {
+        let (code, json) = get_json(&app, uri, None).await;
+        assert_eq!(code, StatusCode::OK);
+        assert_eq!(listing(&json).len(), 1, "{uri}: {json}");
+    }
+}
