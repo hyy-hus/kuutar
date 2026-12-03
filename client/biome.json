@@ -12,6 +12,7 @@
 			"**/.vscode/**/*",
 			"**/index.html",
 			"**/vite.config.ts",
+			"**/pwa-assets.config.ts",
 			"!**/src/routeTree.gen.ts",
 			"!**/src/api/schema.d.ts",
 			"!**/src/styles.css",

@@ -22,6 +22,7 @@ Kehityspalvelin käynnistyy osoitteeseen http://localhost:5173. Portti on kiinte
 | `pnpm typecheck` | TypeScript-tyyppitarkistus |
 | `pnpm generate:api` | Päivittää rajapinnan tyypit (`src/api/schema.d.ts`) käynnissä olevan palvelimen OpenAPI-kuvauksesta |
 | `pnpm generate-routes` | Päivittää reittipuun (`src/routeTree.gen.ts`) |
+| `pnpm icons` | Luo faviconit ja sovellusikonit `icon/`-hakemiston tiedostoista `favicon.svg` ja `app-icon.svg` (tulokset versionhallintaan) |
 
 ## Käännökset
 
