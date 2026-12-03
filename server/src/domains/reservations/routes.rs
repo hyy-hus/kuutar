@@ -101,6 +101,7 @@ fn sanitize_reservation_for_role(
     responses(
         (status = 200, description = "Public calendar reservations", body = [ReservationWithOccurrences]),
         (status = 400, description = "Invalid date window or range exceeds maximum limit"),
+        (status = 403, description = "A non-admin asked for pending or cancelled reservations"),
         (status = 422, description = "Validation error")
     )
 )]
@@ -129,10 +130,19 @@ pub async fn list_reservations(
         .unwrap_or(false);
     let viewer_group_id = opt_user.0.as_ref().map(|u| u.group_id);
 
-    // Filter Logic:
-    // 1. If a specific status query param was passed (e.g., ?status=pending), respect it.
-    // 2. If caller is an admin, show ALL statuses (None = no filter).
-    // 3. If caller is non-admin/guest, restrict results to Confirmed only.
+    // Pending and cancelled reservations are admin-only: they show who asked for what before
+    // (or without) a decision. Users see their own through `/reservations/me`.
+    if !is_admin
+        && query
+            .status
+            .is_some_and(|s| s != ReservationStatus::Confirmed)
+    {
+        return Err(AppError::Forbidden(
+            "Only admins can list pending or cancelled reservations.".to_string(),
+        ));
+    }
+
+    // Admins see every status unless they ask for one; everyone else sees confirmed only
     let effective_status = query.status.or_else(|| {
         if is_admin {
             None
