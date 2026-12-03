@@ -871,9 +871,9 @@ pub async fn should_auto_confirm(
     Ok(blocking == 0)
 }
 
-/// Checks each occurrence against its resource's minimum and maximum duration, then against
-/// its `reservable_until` boundary and, with `apply_window`, its booking window. Admins
-/// bypass all of them. Resources are loaded in one query.
+/// Checks each occurrence against its resource's minimum and maximum duration, then, with
+/// `apply_window`, against its booking window. Admins bypass both. Resources are loaded in
+/// one query.
 pub async fn validate_resource_limits(
     pool: &PgPool,
     is_admin: bool,
@@ -887,7 +887,7 @@ pub async fn validate_resource_limits(
     let resource_ids: Vec<Uuid> = occurrences.iter().map(|o| o.resource_id).collect();
     let limits: HashMap<Uuid, _> = sqlx::query!(
         r#"
-        SELECT id, name, min_duration_minutes, max_duration_minutes, reservable_until
+        SELECT id, name, min_duration_minutes, max_duration_minutes
         FROM resources
         WHERE id = ANY($1) AND deleted_at IS NULL
         "#,
@@ -922,19 +922,6 @@ pub async fn validate_resource_limits(
                 "Resurssin '{}' varauksen enimmäiskesto on {}.",
                 res.name,
                 format_duration(max)
-            )));
-        }
-    }
-
-    for occ in occurrences {
-        if let Some(res) = limits.get(&occ.resource_id)
-            && let Some(until) = res.reservable_until
-            && occ.end_time > until
-        {
-            return Err(AppError::BadRequest(format!(
-                "Resurssia '{}' voi varata vain kuupäivään {} asti.",
-                res.name,
-                until.format("%d.%m.%Y")
             )));
         }
     }

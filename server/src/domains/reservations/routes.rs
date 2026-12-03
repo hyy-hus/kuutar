@@ -315,7 +315,7 @@ pub async fn get_reservation(
     request_body = CreateReservationPayload,
     responses(
         (status = 201, description = "Reservation created successfully", body = ReservationWithOccurrences),
-        (status = 400, description = "Invalid occurrence interval times or exceeds reservable_until date"),
+        (status = 400, description = "Invalid occurrence interval times or outside the booking window"),
         (status = 401, description = "Unauthorized"),
         (status = 403, description = "Forbidden - Recurrence disallowed for one or more resources"),
         (status = 422, description = "Validation error")
@@ -353,8 +353,7 @@ pub async fn create_reservation(
     )
     .await?;
 
-    // 2. Validate occurrences against the resources' durations, reservable_until boundary and
-    // booking window. Round applications are for a future period by design, so the window
+    // 2. Validate occurrences against the resources' durations and booking window. Round applications are for a future period by design, so the window
     // does not apply to them.
     db::validate_resource_limits(
         &auth_state.pool,
@@ -482,7 +481,7 @@ pub async fn check_reservation_conflicts(
     request_body = UpdateReservationPayload,
     responses(
         (status = 200, description = "Reservation updated successfully", body = ReservationWithOccurrences),
-        (status = 400, description = "Exceeds reservable_until date boundary"),
+        (status = 400, description = "Outside the booking window"),
         (status = 401, description = "Unauthorized"),
         (status = 403, description = "Forbidden - Admin access required"),
         (status = 404, description = "Reservation not found"),
@@ -600,7 +599,7 @@ pub async fn update_reservation(
         payload.admin_notes = None;
     }
 
-    // Validate new occurrences against reservable_until boundary and time restrictions
+    // Validate new occurrences against the booking window and time restrictions
     if let Some(ref new_occurrences) = payload.occurrences {
         validate_recurring_permission(
             &auth_state.pool,

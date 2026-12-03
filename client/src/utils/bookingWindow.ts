@@ -1,4 +1,5 @@
 import type { components } from "#/api/schema";
+import { formatYYYYMMDD } from "#/utils/date";
 
 export type WindowRule = components["schemas"]["WindowRule"];
 export type WindowState = components["schemas"]["WindowState"];
@@ -42,8 +43,16 @@ export function nextOpeningMonth(
 export function ruleOfType(
 	type: WindowType,
 	previous?: WindowRule,
+	today: Date = new Date(),
 ): WindowRule {
 	switch (type) {
+		case "until": {
+			if (previous?.type === "until") return previous;
+			// Three months ahead until the admin picks the day
+			const date = new Date(today);
+			date.setMonth(date.getMonth() + 3);
+			return { type, date: formatYYYYMMDD(date) };
+		}
 		case "rolling":
 			return {
 				type,
@@ -53,7 +62,8 @@ export function ruleOfType(
 			return previous?.type === "steps"
 				? previous
 				: { type, months: 2, open_day: 1, open_time: "09:00:00" };
-		default:
+		case "default":
+		case "none":
 			return { type };
 	}
 }

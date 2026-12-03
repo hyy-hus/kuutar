@@ -60,6 +60,13 @@ describe("ruleOfType", () => {
 		expect(ruleOfType("none")).toEqual({ type: "none" });
 	});
 
+	it("starts a last date three months ahead", () => {
+		expect(ruleOfType("until", undefined, new Date(2026, 11, 3))).toEqual({
+			type: "until",
+			date: "2027-03-03",
+		});
+	});
+
 	it("keeps the numbers when the type stays the same", () => {
 		expect(ruleOfType("rolling", { type: "rolling", days: 3 })).toEqual({
 			type: "rolling",

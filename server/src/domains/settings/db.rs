@@ -16,7 +16,8 @@ pub async fn default_window(pool: &PgPool) -> Result<WindowRule, AppError> {
             'days', booking_window_days,
             'months', booking_window_months,
             'open_day', booking_window_open_day,
-            'open_time', booking_window_open_time
+            'open_time', booking_window_open_time,
+            'date', booking_window_until
         )) AS "rule!: Json<WindowRule>"
         FROM booking_settings
         "#
@@ -28,18 +29,20 @@ pub async fn default_window(pool: &PgPool) -> Result<WindowRule, AppError> {
 
 pub async fn save_default_window(pool: &PgPool, rule: WindowRule) -> Result<(), AppError> {
     rule.validate(false)?;
-    let (kind, days, months, open_day, open_time) = rule.to_columns();
+    let c = rule.to_columns();
     sqlx::query!(
         r#"
         UPDATE booking_settings
         SET booking_window_type = $1, booking_window_days = $2, booking_window_months = $3,
-            booking_window_open_day = $4, booking_window_open_time = $5, updated_at = NOW()
+            booking_window_open_day = $4, booking_window_open_time = $5,
+            booking_window_until = $6, updated_at = NOW()
         "#,
-        kind,
-        days,
-        months,
-        open_day,
-        open_time
+        c.kind,
+        c.days,
+        c.months,
+        c.open_day,
+        c.open_time,
+        c.until
     )
     .execute(pool)
     .await?;
@@ -59,7 +62,8 @@ pub async fn resolved_windows(
             'days', booking_window_days,
             'months', booking_window_months,
             'open_day', booking_window_open_day,
-            'open_time', booking_window_open_time
+            'open_time', booking_window_open_time,
+            'date', booking_window_until
         )) AS "rule!: Json<WindowRule>"
         FROM resources
         WHERE id = ANY($1)

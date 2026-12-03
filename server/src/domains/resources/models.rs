@@ -20,7 +20,6 @@ pub struct Resource {
     pub allow_recurring: bool,
     /// When true, non-admin users can only reserve whole reservable blocks
     pub blocks_only: bool,
-    pub reservable_until: Option<DateTime<Utc>>,
     /// This resource's booking window setting; `default` follows the system-wide window
     #[schema(value_type = WindowRule)]
     pub booking_window: Json<WindowRule>,
@@ -84,8 +83,6 @@ pub struct CreateResource {
 
     #[serde(default)]
     pub blocks_only: bool,
-
-    pub reservable_until: Option<DateTime<Utc>>,
 
     /// How far ahead non-admins can reserve; omitted means `default`
     pub booking_window: Option<WindowRule>,
@@ -180,8 +177,6 @@ pub struct UpdateResource {
     pub allow_recurring: Option<bool>,
 
     pub blocks_only: Option<bool>,
-
-    pub reservable_until: Option<DateTime<Utc>>,
 
     /// Replaces the booking window setting
     pub booking_window: Option<WindowRule>,

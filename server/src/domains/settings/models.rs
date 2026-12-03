@@ -1,4 +1,4 @@
-use chrono::{DateTime, NaiveTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -22,35 +22,61 @@ pub enum WindowRule {
         #[schema(value_type = String, example = "09:00:00")]
         open_time: NaiveTime,
     },
+    /// Up to and including `date` (Helsinki), e.g. before the resource is retired
+    Until {
+        #[schema(value_type = String, format = Date, example = "2027-07-31")]
+        date: NaiveDate,
+    },
+}
+
+/// A rule as its database columns; the ones the type does not use are None
+pub struct WindowColumns {
+    pub kind: &'static str,
+    pub days: Option<i32>,
+    pub months: Option<i32>,
+    pub open_day: Option<i16>,
+    pub open_time: Option<NaiveTime>,
+    pub until: Option<NaiveDate>,
 }
 
 impl WindowRule {
-    /// Columns: (type, days, months, open_day, open_time); unused ones are None
-    pub fn to_columns(
-        self,
-    ) -> (
-        &'static str,
-        Option<i32>,
-        Option<i32>,
-        Option<i16>,
-        Option<NaiveTime>,
-    ) {
+    pub fn to_columns(self) -> WindowColumns {
+        let none = WindowColumns {
+            kind: "none",
+            days: None,
+            months: None,
+            open_day: None,
+            open_time: None,
+            until: None,
+        };
         match self {
-            Self::Default => ("default", None, None, None, None),
-            Self::None => ("none", None, None, None, None),
-            Self::Rolling { days } => ("rolling", Some(days), None, None, None),
+            Self::Default => WindowColumns {
+                kind: "default",
+                ..none
+            },
+            Self::None => none,
+            Self::Rolling { days } => WindowColumns {
+                kind: "rolling",
+                days: Some(days),
+                ..none
+            },
             Self::Steps {
                 months,
                 open_day,
                 open_time,
-            } => (
-                "steps",
-                None,
-                Some(months),
+            } => WindowColumns {
+                kind: "steps",
+                months: Some(months),
                 // Validated to 1..=28 before saving
-                Some(open_day as i16),
-                Some(open_time),
-            ),
+                open_day: Some(open_day as i16),
+                open_time: Some(open_time),
+                ..none
+            },
+            Self::Until { date } => WindowColumns {
+                kind: "until",
+                until: Some(date),
+                ..none
+            },
         }
     }
 

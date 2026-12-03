@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT id, name, min_duration_minutes, max_duration_minutes, reservable_until\n        FROM resources\n        WHERE id = ANY($1) AND deleted_at IS NULL\n        ",
+  "query": "\n        SELECT id, name, min_duration_minutes, max_duration_minutes\n        FROM resources\n        WHERE id = ANY($1) AND deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -46,17 +46,6 @@
             "name": "max_duration_minutes"
           }
         }
-      },
-      {
-        "ordinal": 4,
-        "name": "reservable_until",
-        "type_info": "Timestamptz",
-        "origin": {
-          "Table": {
-            "table": "resources",
-            "name": "reservable_until"
-          }
-        }
       }
     ],
     "parameters": {
@@ -68,9 +57,8 @@
       false,
       false,
       true,
-      true,
       true
     ]
   },
-  "hash": "67bf11382fc55fd40191e45bd87b4cf05763214ed027db127cf9a4b4cfce0dc1"
+  "hash": "6c97fd0d946b2e4d56ecb16d6d2410fa20f12ef0782eb1709cb764ccd20886d9"
 }

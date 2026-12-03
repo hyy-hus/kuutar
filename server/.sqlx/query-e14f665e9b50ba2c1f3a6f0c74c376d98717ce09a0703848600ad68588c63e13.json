@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT id, jsonb_strip_nulls(jsonb_build_object(\n            'type', booking_window_type,\n            'days', booking_window_days,\n            'months', booking_window_months,\n            'open_day', booking_window_open_day,\n            'open_time', booking_window_open_time\n        )) AS \"rule!: Json<WindowRule>\"\n        FROM resources\n        WHERE id = ANY($1)\n        ",
+  "query": "\n        SELECT id, jsonb_strip_nulls(jsonb_build_object(\n            'type', booking_window_type,\n            'days', booking_window_days,\n            'months', booking_window_months,\n            'open_day', booking_window_open_day,\n            'open_time', booking_window_open_time,\n            'date', booking_window_until\n        )) AS \"rule!: Json<WindowRule>\"\n        FROM resources\n        WHERE id = ANY($1)\n        ",
   "describe": {
     "columns": [
       {
@@ -31,5 +31,5 @@
       null
     ]
   },
-  "hash": "6db160de2c2a21ecf18426ad01e85d6090965ea463ed9ea9d01925356c47f5d9"
+  "hash": "e14f665e9b50ba2c1f3a6f0c74c376d98717ce09a0703848600ad68588c63e13"
 }

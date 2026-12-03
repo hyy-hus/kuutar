@@ -80,3 +80,25 @@ describe("WindowSummary", () => {
 		expect(container).toBeEmptyDOMElement();
 	});
 });
+
+describe("BookingWindowFields last date", () => {
+	it("picks the last day that can be reserved", () => {
+		const onChange = vi.fn();
+		renderWithProviders(
+			<BookingWindowFields
+				value={{ type: "until", date: "2027-07-31" }}
+				onChange={onChange}
+			/>,
+		);
+		expect(
+			screen.getByText(/Reservations can be made until 31\/07\/2027/),
+		).toBeVisible();
+		fireEvent.change(screen.getByLabelText("Last day that can be reserved"), {
+			target: { value: "2027-06-30" },
+		});
+		expect(onChange).toHaveBeenCalledWith({
+			type: "until",
+			date: "2027-06-30",
+		});
+	});
+});

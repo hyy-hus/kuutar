@@ -1257,8 +1257,6 @@ export interface components {
             name: string;
             /** @description Outlook room/equipment mailbox whose invites are shown as reservations of this resource */
             outlook_email?: string | null;
-            /** Format: date-time */
-            reservable_until?: string | null;
             reservation_restricted?: boolean;
             /** @description Groups that can see the resource when `is_public` is false */
             visibility_group_ids?: string[] | null;
@@ -1710,8 +1708,6 @@ export interface components {
             outlook_email?: string | null;
             /** @description Groups allowed to reserve this resource when `reservation_restricted` is set */
             reservable_group_ids: string[];
-            /** Format: date-time */
-            reservable_until?: string | null;
             /** @description When true, non-admins can only reserve if their group is in `reservable_group_ids` */
             reservation_restricted: boolean;
             /** Format: date-time */
@@ -2050,8 +2046,6 @@ export interface components {
             name?: string | null;
             /** @description Outlook mailbox; an empty string clears it */
             outlook_email?: string | null;
-            /** Format: date-time */
-            reservable_until?: string | null;
             reservation_restricted?: boolean | null;
             /** @description Replaces the set of groups that can see the resource when it is not public */
             visibility_group_ids?: string[] | null;
@@ -2159,6 +2153,14 @@ export interface components {
             open_time: string;
             /** @enum {string} */
             type: "steps";
+        } | {
+            /**
+             * Format: date
+             * @example 2027-07-31
+             */
+            date: string;
+            /** @enum {string} */
+            type: "until";
         };
         /** @description Where a booking window stands right now, for one resource */
         WindowState: {
@@ -4072,7 +4074,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReservationWithOccurrences"];
                 };
             };
-            /** @description Invalid occurrence interval times or exceeds reservable_until date */
+            /** @description Invalid occurrence interval times or outside the booking window */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4315,7 +4317,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReservationWithOccurrences"];
                 };
             };
-            /** @description Exceeds reservable_until date boundary */
+            /** @description Outside the booking window */
             400: {
                 headers: {
                     [name: string]: unknown;

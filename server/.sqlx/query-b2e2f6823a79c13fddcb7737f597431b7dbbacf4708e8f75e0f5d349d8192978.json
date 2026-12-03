@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE resources\n        SET\n            name = COALESCE($1, name),\n            allow_recurring = COALESCE($2, allow_recurring),\n            is_public = COALESCE($3, is_public),\n            description = COALESCE($4, description),\n            blocks_only = COALESCE($5, blocks_only),\n            reservation_restricted = COALESCE($6, reservation_restricted),\n            auto_confirm = COALESCE($7, auto_confirm),\n            -- 0 clears a duration\n            default_duration_minutes = CASE WHEN $8::int IS NULL THEN default_duration_minutes ELSE NULLIF($8, 0) END,\n            min_duration_minutes = CASE WHEN $9::int IS NULL THEN min_duration_minutes ELSE NULLIF($9, 0) END,\n            max_duration_minutes = CASE WHEN $10::int IS NULL THEN max_duration_minutes ELSE NULLIF($10, 0) END,\n            -- An empty string clears the color\n            color = CASE WHEN $11::text IS NULL THEN color ELSE NULLIF(LOWER($11), '') END,\n            -- An empty string clears the mailbox\n            outlook_email = CASE WHEN $12::text IS NULL THEN outlook_email ELSE NULLIF(LOWER(TRIM($12)), '') END,\n            -- A new booking window ($14) replaces all its columns\n            booking_window_type = COALESCE($14, booking_window_type),\n            booking_window_days = CASE WHEN $14::text IS NULL THEN booking_window_days ELSE $15 END,\n            booking_window_months = CASE WHEN $14::text IS NULL THEN booking_window_months ELSE $16 END,\n            booking_window_open_day = CASE WHEN $14::text IS NULL THEN booking_window_open_day ELSE $17 END,\n            booking_window_open_time = CASE WHEN $14::text IS NULL THEN booking_window_open_time ELSE $18 END,\n            booking_window_until = CASE WHEN $14::text IS NULL THEN booking_window_until ELSE $19 END,\n            updated_at = NOW()\n        WHERE id = $13 AND deleted_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Bool",
+        "Bool",
+        "Jsonb",
+        "Bool",
+        "Bool",
+        "Bool",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Text",
+        "Text",
+        "Uuid",
+        "Text",
+        "Int4",
+        "Int4",
+        "Int2",
+        "Time",
+        "Date"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b2e2f6823a79c13fddcb7737f597431b7dbbacf4708e8f75e0f5d349d8192978"
+}

@@ -79,7 +79,6 @@ function EditResourcePage() {
 				color: values.color ?? "",
 				// An empty string clears the mailbox
 				outlook_email: values.outlook_email ?? "",
-				reservable_until: values.reservable_until ?? null,
 				booking_window: values.booking_window ?? { type: "default" },
 				contract_ids: values.contract_ids,
 			},
@@ -116,7 +115,6 @@ function EditResourcePage() {
 					auto_confirm_group_ids: resource.auto_confirm_group_ids,
 					color: resource.color,
 					outlook_email: resource.outlook_email,
-					reservable_until: resource.reservable_until,
 					booking_window: resource.booking_window,
 					contract_ids: initialContractIds,
 				}}

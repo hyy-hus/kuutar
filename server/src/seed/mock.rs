@@ -489,7 +489,7 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
     sqlx::query(
         "UPDATE booking_settings SET booking_window_type = 'none', booking_window_days = NULL, \
          booking_window_months = NULL, booking_window_open_day = NULL, \
-         booking_window_open_time = NULL, updated_at = NOW()",
+         booking_window_open_time = NULL, booking_window_until = NULL, updated_at = NOW()",
     )
     .execute(&mut *tx)
     .await?;
@@ -825,9 +825,10 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         };
         let id: Uuid = sqlx::query_scalar(
             "INSERT INTO resources (collection_id, name, description, allow_recurring, is_public, \
-             blocks_only, reservation_restricted, auto_confirm, reservable_until, \
+             blocks_only, reservation_restricted, auto_confirm, \
+             booking_window_type, booking_window_until, \
              min_duration_minutes, default_duration_minutes, max_duration_minutes, color, outlook_email) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id",
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id",
         )
         .bind(collection_ids[s.c])
         .bind(s.name)
@@ -837,7 +838,9 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         .bind(s.blocks_only)
         .bind(s.restricted)
         .bind(s.auto_confirm)
-        .bind(until)
+        // A last date is a booking window of its own (bookable through that day)
+        .bind(if until.is_some() { "until" } else { "default" })
+        .bind(s.until_days.map(|d| opts.anchor + Duration::days(d)))
         .bind(min)
         .bind(def)
         .bind(max)

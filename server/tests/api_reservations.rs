@@ -1152,11 +1152,12 @@ async fn test_create_reports_violation_of_a_later_occurrence(pool: PgPool) {
     let base = Utc::now() + Duration::days(5);
     let limited = insert_resource(&pool, collection_id, true).await;
     sqlx::query(
-        "UPDATE resources SET name = 'Limited room', max_duration_minutes = 120, reservable_until = $2
+        "UPDATE resources SET name = 'Limited room', max_duration_minutes = 120,
+                booking_window_type = 'until', booking_window_until = $2
          WHERE id = $1",
     )
     .bind(limited)
-    .bind(base + Duration::days(3))
+    .bind((base + Duration::days(3)).date_naive())
     .execute(&pool)
     .await
     .unwrap();
@@ -1220,7 +1221,7 @@ async fn test_create_reports_violation_of_a_later_occurrence(pool: PgPool) {
         "{json}"
     );
 
-    // Past reservable_until on the second occurrence
+    // Past the booking window's last date on the second occurrence
     let (status, json) = post_json(
         &app,
         "/reservations",
@@ -1231,7 +1232,7 @@ async fn test_create_reports_violation_of_a_later_occurrence(pool: PgPool) {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert!(json["error"].as_str().unwrap().contains("asti"), "{json}");
 
-    // Durations are checked before reservable_until, whatever the occurrence order
+    // Durations are checked before the booking window, whatever the occurrence order
     let (status, json) = post_json(
         &app,
         "/reservations",

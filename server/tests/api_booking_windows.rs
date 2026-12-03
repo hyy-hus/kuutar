@@ -266,3 +266,45 @@ async fn a_stepped_window_tells_when_the_next_month_opens(pool: PgPool) {
         "{json}"
     );
 }
+
+#[sqlx::test]
+async fn a_last_date_allows_the_whole_day(pool: PgPool) {
+    let (user, _, _) = setup_user_token(&pool, Role::User).await;
+    let (admin, _, _) = setup_user_token(&pool, Role::Admin).await;
+    let room = insert_resource(&pool).await;
+    let app = app(pool, test_config());
+
+    let last_day = (Utc::now() + Duration::days(10)).date_naive();
+    let (status, json) = request(
+        &app,
+        "PATCH",
+        &format!("/resources/{room}"),
+        Some(&admin),
+        Some(json!({ "booking_window": { "type": "until", "date": last_day } })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(json["booking_window"]["date"], last_day.to_string());
+
+    // Noon on the last day (Helsinki is UTC+2 or +3, so 09:00 UTC is still that day)
+    let on_last_day = last_day.and_hms_opt(9, 0, 0).unwrap().and_utc();
+    let (status, json) = request(
+        &app,
+        "POST",
+        "/reservations",
+        Some(&user),
+        Some(reservation(room, on_last_day)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{json}");
+
+    let (status, _) = request(
+        &app,
+        "POST",
+        "/reservations",
+        Some(&user),
+        Some(reservation(room, on_last_day + Duration::days(1))),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

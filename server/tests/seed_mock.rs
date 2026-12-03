@@ -67,7 +67,10 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert!(printed > 0 && unprinted > 0, "printed {printed}, unprinted {unprinted}");
+    assert!(
+        printed > 0 && unprinted > 0,
+        "printed {printed}, unprinted {unprinted}"
+    );
 
     // A stepped default window, and resources with their own windows
     let default: String = sqlx::query_scalar("SELECT booking_window_type FROM booking_settings")
@@ -76,12 +79,12 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
         .unwrap();
     assert_eq!(default, "steps");
     let overrides: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM resources WHERE booking_window_type IN ('rolling', 'none')",
+        "SELECT COUNT(*) FROM resources WHERE booking_window_type IN ('rolling', 'none', 'until')",
     )
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(overrides, 2);
+    assert_eq!(overrides, 3);
 
     // News covers every visibility level, a draft, a scheduled item and both highlight states,
     // and the dev user has unread news.

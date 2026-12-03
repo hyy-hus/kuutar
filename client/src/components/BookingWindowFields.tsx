@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
+import { DateInput } from "#/components/DateInput";
 import { Input } from "#/components/Input";
 import { SegmentedControl } from "#/components/SegmentedControl";
 import {
@@ -10,7 +11,7 @@ import {
 	type WindowState,
 	type WindowType,
 } from "#/utils/bookingWindow";
-import { useDateFormatter } from "#/utils/date";
+import { parseLocalDate, useDateFormatter } from "#/utils/date";
 
 interface BookingWindowFieldsProps {
 	value: WindowRule;
@@ -40,6 +41,7 @@ export function BookingWindowFields({
 	defaultSummary,
 }: BookingWindowFieldsProps) {
 	const { t } = useTranslation();
+	const { formatDateOnly } = useDateFormatter();
 	const id = useId();
 
 	const options: { value: WindowType; label: string }[] = [
@@ -49,7 +51,41 @@ export function BookingWindowFields({
 		{ value: "none", label: t("ikkunaEiRajaa", "Ei rajaa") },
 		{ value: "rolling", label: t("ikkunaLiukuva", "Liukuva") },
 		{ value: "steps", label: t("ikkunaJaksoittain", "Jaksoittain") },
+		{ value: "until", label: t("ikkunaPaivaan", "Päivämäärään asti") },
 	];
+
+	const description = () => {
+		switch (value.type) {
+			case "default":
+				return defaultSummary;
+			case "none":
+				return t("ikkunaEiRajaaKuvaus", "Varata voi kuinka pitkälle tahansa.");
+			case "rolling":
+				return t(
+					"ikkunaLiukuvaKuvaus",
+					"Varata voi {{days}} päivää eteenpäin.",
+					{
+						days: value.days,
+					},
+				);
+			case "steps":
+				return t(
+					"ikkunaJaksoittainKuvaus",
+					"Auki on {{months}} kuukautta kuluva kuukausi mukaan lukien. Seuraava kuukausi avautuu kuun {{day}}. päivänä klo {{time}}.",
+					{
+						months: value.months,
+						day: value.open_day,
+						time: value.open_time.slice(0, 5).replace(":", "."),
+					},
+				);
+			case "until":
+				return t(
+					"ikkunaPaivaanKuvaus",
+					"Varata voi {{date}} asti, esimerkiksi ennen kuin resurssi poistuu käytöstä.",
+					{ date: formatDateOnly(parseLocalDate(value.date)) },
+				);
+		}
+	};
 
 	return (
 		<div className="space-y-3">
@@ -131,28 +167,24 @@ export function BookingWindowFields({
 				</div>
 			)}
 
+			{value.type === "until" && (
+				<div className="space-y-1">
+					<label htmlFor={`${id}-until`} className={labelClass}>
+						{t("viimeinenVarattavaPaiva", "Viimeinen varattava päivä")}
+					</label>
+					<DateInput
+						id={`${id}-until`}
+						value={value.date}
+						onChange={(e) =>
+							e.target.value && onChange({ ...value, date: e.target.value })
+						}
+						className="w-auto"
+					/>
+				</div>
+			)}
+
 			<p className="text-sm text-stone-600 dark:text-stone-400">
-				{value.type === "default"
-					? defaultSummary
-					: value.type === "none"
-						? t("ikkunaEiRajaaKuvaus", "Varata voi kuinka pitkälle tahansa.")
-						: value.type === "rolling"
-							? t(
-									"ikkunaLiukuvaKuvaus",
-									"Varata voi {{days}} päivää eteenpäin.",
-									{
-										days: value.days,
-									},
-								)
-							: t(
-									"ikkunaJaksoittainKuvaus",
-									"Auki on {{months}} kuukautta kuluva kuukausi mukaan lukien. Seuraava kuukausi avautuu kuun {{day}}. päivänä klo {{time}}.",
-									{
-										months: value.months,
-										day: value.open_day,
-										time: value.open_time.slice(0, 5).replace(":", "."),
-									},
-								)}{" "}
+				{description()}{" "}
 				{t(
 					"ikkunaEiKoskeYllapitoa",
 					"Rajoitus ei koske ylläpitäjiä eikä varauskierrosten hakemuksia.",

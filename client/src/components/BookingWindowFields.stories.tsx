@@ -43,6 +43,11 @@ export const ResourceDefault: Story = {
 	render: () => <Editable initial={{ type: "default" }} allowDefault />,
 };
 
+/** A fixed last date, e.g. before the resource is retired */
+export const Until: Story = {
+	render: () => <Editable initial={{ type: "until", date: "2027-07-31" }} />,
+};
+
 /** Where a saved stepped window stands now */
 export const Summary: Story = {
 	render: () => (

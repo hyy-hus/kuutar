@@ -133,8 +133,7 @@ export function ReservationForm({
 	rounds = [],
 }: ReservationFormProps) {
 	const { t } = useTranslation();
-	const { formatDate, formatRange, formatDateTime, formatDateOnly } =
-		useDateFormatter();
+	const { formatRange, formatDateTime, formatDateOnly } = useDateFormatter();
 
 	/** Why a time past the resource's booking window cannot be reserved, and when more opens */
 	const windowMessage = (res: {
@@ -320,12 +319,9 @@ export function ReservationForm({
 			}))
 			.filter((opt) => !opt.reserved || opt.selected)
 			.filter((opt) => {
-				// Mirror the server's reservable_until limit and booking window for non-admins;
-				// blocks inside an open round can still be applied for
+				// Mirror the server's booking window for non-admins; blocks inside an open round
+				// can still be applied for
 				const resource = resources?.find((r) => r.id === blocksOnlyResourceId);
-				const limit = resource?.reservable_until;
-				if (limit && opt.end.getTime() > new Date(limit).getTime())
-					return false;
 				const inRound =
 					blocksOnlyResourceId !== undefined &&
 					roundForSlot(rounds, {
@@ -776,21 +772,6 @@ export function ReservationForm({
 																duration: formatMinutes(
 																	res.max_duration_minutes,
 																),
-															},
-														);
-													}
-												}
-												if (res?.reservable_until) {
-													const limit = new Date(
-														res.reservable_until,
-													).getTime();
-													if (new Date(value).getTime() > limit) {
-														return t(
-															"resurssiEiVarattavissaAsti",
-															"Resurssia '{{name}}' voi varata vain päivämäärään {{date}} asti.",
-															{
-																name: res.name,
-																date: formatDate(res.reservable_until),
 															},
 														);
 													}

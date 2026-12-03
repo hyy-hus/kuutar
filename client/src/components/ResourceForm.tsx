@@ -3,7 +3,6 @@ import { Loader2, Save } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AccessSummary } from "#/components/AccessSummary";
 import { ChipSelect } from "#/components/ChipSelect";
-import { DateInput } from "#/components/DateInput";
 import { FormDetails } from "#/components/FormDetails";
 import { FormSection } from "#/components/FormSection";
 import { GroupChecklist } from "#/components/GroupChecklist";
@@ -15,7 +14,6 @@ import { useGroups } from "#/hooks/useGroups";
 import type { CreateResource } from "#/hooks/useResorces";
 import { useBookingSettings } from "#/hooks/useSettings";
 import { cn } from "#/utils/cn";
-import { formatYYYYMMDD } from "#/utils/date";
 import { summarizeResourceAccess } from "#/utils/resourceAccess";
 import {
 	getResourceColor,
@@ -32,9 +30,7 @@ import { Input } from "./Input";
 import { Select } from "./Select";
 import { StickyFormActions } from "./StickyFormActions";
 
-export interface ResourceFormValues
-	extends Omit<CreateResource, "reservable_until"> {
-	reservable_until?: string | null;
+export interface ResourceFormValues extends CreateResource {
 	is_public?: boolean;
 	visibility_group_ids?: string[];
 	color?: string | null;
@@ -56,13 +52,6 @@ interface ResourceFormProps {
 	submitLabel?: string;
 	onCancel?: () => void;
 }
-
-/** Turns an ISO timestamp into the YYYY-MM-DD value of a date input */
-const toDateInputValue = (isoStr?: string | null) => {
-	if (!isoStr) return "";
-	const date = new Date(isoStr);
-	return Number.isNaN(date.getTime()) ? "" : formatYYYYMMDD(date);
-};
 
 export function ResourceForm({
 	defaultValues,
@@ -100,21 +89,15 @@ export function ResourceForm({
 			auto_confirm_group_ids: defaultValues?.auto_confirm_group_ids ?? [],
 			color: defaultValues?.color ?? "",
 			outlook_email: defaultValues?.outlook_email ?? "",
-			reservable_until: toDateInputValue(defaultValues?.reservable_until),
 			booking_window: defaultValues?.booking_window ?? { type: "default" },
 			contract_ids: defaultValues?.contract_ids ?? [],
 		},
 		onSubmit: async ({ value }) => {
-			const formattedUntil = value.reservable_until
-				? new Date(`${value.reservable_until}T23:59:59.999Z`).toISOString()
-				: null;
-
 			await onSubmit({
 				...value,
 				// An empty object clears a stored description; null would keep it
 				description: compactLocalizedRichText(value.description) ?? {},
 				is_public: value.is_public ?? false,
-				reservable_until: formattedUntil,
 			});
 		},
 	});
@@ -605,35 +588,6 @@ export function ResourceForm({
 										</>
 									}
 								/>
-							</div>
-						)}
-					</form.Field>
-
-					{/* Reservable Until Cutoff Date */}
-					<form.Field name="reservable_until">
-						{(field) => (
-							<div className="space-y-1">
-								<label
-									htmlFor={field.name}
-									className="text-sm font-medium text-stone-900 dark:text-stone-100"
-								>
-									{t(
-										"varattavissaAsti",
-										"Varattavissa enintään päivämäärään asti",
-									)}
-								</label>
-								<DateInput
-									id={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
-								/>
-								<p className="text-xs text-stone-600 dark:text-stone-400">
-									{t(
-										"varattavissaAstiOhje",
-										"Jätä tyhjäksi, jos varauksille ei ole takarajaa.",
-									)}
-								</p>
 							</div>
 						)}
 					</form.Field>

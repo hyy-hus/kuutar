@@ -21,9 +21,11 @@ pub fn state(rule: WindowRule, now: DateTime<Utc>) -> WindowState {
         WindowRule::Default | WindowRule::None => WindowState::default(),
         WindowRule::Rolling { days } => WindowState {
             // Through the whole of the last day
-            reservable_before: Some(local_midnight(
-                today + Duration::days(i64::from(days) + 1),
-            )),
+            reservable_before: Some(local_midnight(today + Duration::days(i64::from(days) + 1))),
+            ..WindowState::default()
+        },
+        WindowRule::Until { date } => WindowState {
+            reservable_before: Some(local_midnight(date + Duration::days(1))),
             ..WindowState::default()
         },
         WindowRule::Steps {
@@ -148,6 +150,14 @@ mod tests {
         assert_eq!(s.reservable_before, Some(hel(2027, 4, 1, 0, 0)));
         let s = state(steps(3, 1, 9), hel(2026, 11, 5, 12, 0));
         assert_eq!(s.reservable_before, Some(hel(2027, 2, 1, 0, 0)));
+    }
+
+    #[test]
+    fn until_includes_the_whole_last_day() {
+        let date = NaiveDate::from_ymd_opt(2027, 7, 31).unwrap();
+        let s = state(WindowRule::Until { date }, hel(2026, 12, 3, 12, 0));
+        assert_eq!(s.reservable_before, Some(hel(2027, 8, 1, 0, 0)));
+        assert_eq!(s.next_opens_at, None);
     }
 
     #[test]

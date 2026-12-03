@@ -301,7 +301,6 @@
 	"reservationsDataSync": "Överföring och synkronisering av bokningar",
 	"resourcecountResurssia": "{{resourceCount}} resurser",
 	"resurssi": "Resurs",
-	"resurssiEiVarattavissaAsti": "Resursen '{{name}}' kan bara bokas till och med {{date}}.",
 	"resurssiaEiLoytynyt": "Resursen hittades inte.",
 	"resurssiaEiLytynyt": "Resursen hittades inte.",
 	"resurssienHakuEpaonnistui": "Det gick inte att hämta resurser.",
@@ -459,8 +458,6 @@
 	"valmiinaTuotavaksiKayttajia": "Redo att importeras: {{count}} användare",
 	"vapautetutRyhmat": "Tillåtna användargrupper (undantag)",
 	"varaaja": "Bokad av",
-	"varattavissaAsti": "Kan bokas till och med",
-	"varattavissaAstiOhje": "Lämna tomt om bokningar inte har någon sista dag.",
 	"varatutAjat": "Bokade tider och resurser ({{count}})",
 	"varatutResurssit": "Bokade resurser",
 	"varauksenIrrottaminenSarjastaEpaonnistui": "Det gick inte att lösgöra tiden från serien.",
@@ -1071,5 +1068,8 @@
 	"seuraavatAjatAvautuvat": "Nästa tider öppnas {{date}}.",
 	"asetuksetTallennettu": "Inställningarna har sparats.",
 	"asetustenHakuEpaonnistui": "Det gick inte att hämta inställningarna.",
-	"asetustenTallennusEpaonnistui": "Det gick inte att spara inställningarna."
+	"asetustenTallennusEpaonnistui": "Det gick inte att spara inställningarna.",
+	"ikkunaPaivaan": "Till ett datum",
+	"ikkunaPaivaanKuvaus": "Man kan boka till och med {{date}}, till exempel innan resursen tas ur bruk.",
+	"viimeinenVarattavaPaiva": "Sista bokningsbara dag"
 }
