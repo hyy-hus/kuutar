@@ -4,8 +4,8 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Uutta
 
-- Hyväksynnät näyttää nyt kaikki tulevat varauspyynnöt ilman aikarajaa, joten vuoden vaihteessa seuraavan vuoden pyynnöt eivät enää jää näkymättä. Pyynnöt, joiden aika on jo mennyt ilman päätöstä, näkyvät omana kohtanaan, ja ne voi hylätä kerralla. Vahvistetut ja perutut varaukset siirtyivät uudelle Aikataulu-sivulle. (#PR)
-- Uusi Aikataulu-sivu näyttää valittujen resurssien varaukset viikolta tai kuukaudelta päivittäin. Sivulta voi tulostaa jakson sopimukset, ja jo tulostetut sopimukset on merkitty, joten tulostamattomat voi tulostaa erikseen. (#PR)
+- Hyväksynnät näyttää nyt kaikki tulevat varauspyynnöt ilman aikarajaa, joten vuoden vaihteessa seuraavan vuoden pyynnöt eivät enää jää näkymättä. Pyynnöt, joiden aika on jo mennyt ilman päätöstä, näkyvät omana kohtanaan, ja ne voi hylätä kerralla. Vahvistetut ja perutut varaukset siirtyivät uudelle Aikataulu-sivulle. (#170)
+- Uusi Aikataulu-sivu näyttää valittujen resurssien varaukset viikolta tai kuukaudelta päivittäin. Sivulta voi tulostaa jakson sopimukset, ja jo tulostetut sopimukset on merkitty, joten tulostamattomat voi tulostaa erikseen. (#170)
 
 ## Korjattua
 
