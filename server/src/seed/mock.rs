@@ -485,6 +485,14 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
         .bind(names(GROUPS))
         .execute(&mut *tx)
         .await?;
+    // The seeder set the default booking window; back to no limit
+    sqlx::query(
+        "UPDATE booking_settings SET booking_window_type = 'none', booking_window_days = NULL, \
+         booking_window_months = NULL, booking_window_open_day = NULL, \
+         booking_window_open_time = NULL, updated_at = NOW()",
+    )
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -901,6 +909,34 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
             .position(|s| s.name == name)
             .expect("known resource")
     };
+
+    // --- Booking windows ------------------------------------------------------------------
+    // By default two months are open and the next month opens on the 1st at 09:00. The
+    // projector follows a rolling two weeks instead, and the tent has no window at all.
+    sqlx::query(
+        "UPDATE booking_settings SET booking_window_type = 'steps', booking_window_months = 2, \
+         booking_window_open_day = 1, booking_window_open_time = '09:00', updated_at = NOW()",
+    )
+    .execute(&mut *tx)
+    .await?;
+    for (name, sql) in [
+        (
+            "Projektori",
+            "UPDATE resources SET booking_window_type = 'rolling', booking_window_days = 14 \
+             WHERE name = $1 AND collection_id = ANY($2)",
+        ),
+        (
+            "Teltta",
+            "UPDATE resources SET booking_window_type = 'none' \
+             WHERE name = $1 AND collection_id = ANY($2)",
+        ),
+    ] {
+        sqlx::query(sql)
+            .bind(name)
+            .bind(&collection_ids)
+            .execute(&mut *tx)
+            .await?;
+    }
 
     // --- Restrictions and reservable blocks -----------------------------------------------
     // Global blackout around Christmas, exempting the admin office group.

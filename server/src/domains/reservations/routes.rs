@@ -353,8 +353,16 @@ pub async fn create_reservation(
     )
     .await?;
 
-    // 2. Validate occurrences against the resources' durations and reservable_until boundary
-    db::validate_resource_limits(&auth_state.pool, is_admin, &payload.occurrences).await?;
+    // 2. Validate occurrences against the resources' durations, reservable_until boundary and
+    // booking window. Round applications are for a future period by design, so the window
+    // does not apply to them.
+    db::validate_resource_limits(
+        &auth_state.pool,
+        is_admin,
+        payload.round_id.is_none(),
+        &payload.occurrences,
+    )
+    .await?;
 
     // 3. Validate that the owner's group may see and reserve the chosen resources
     db::validate_resource_visibility(
@@ -601,7 +609,13 @@ pub async fn update_reservation(
             auth_user.role,
         )
         .await?;
-        db::validate_resource_limits(&auth_state.pool, is_admin, new_occurrences).await?;
+        db::validate_resource_limits(
+            &auth_state.pool,
+            is_admin,
+            existing.reservation.round_id.is_none(),
+            new_occurrences,
+        )
+        .await?;
 
         // Only resources newly added to the reservation need visibility and group access
         let existing_resource_ids: Vec<Uuid> =

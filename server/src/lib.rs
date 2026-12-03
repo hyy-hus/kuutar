@@ -11,7 +11,7 @@ use config::Config;
 use domains::{
     auth::{self, AuthState},
     collections, contracts, email_templates, groups, news, outlook_sync, reservable_blocks,
-    reservations, resources, restrictions, rounds, stats,
+    reservations, resources, restrictions, rounds, settings, stats,
 };
 use openapi::ApiDoc;
 use serde::Serialize;
@@ -73,6 +73,7 @@ pub fn app(pool: PgPool, config: Config) -> Router {
             reservable_blocks::router(auth_state.clone()),
         )
         .nest("/rounds", rounds::router(auth_state.clone()))
+        .nest("/settings", settings::router(auth_state.clone()))
         .nest("/outlook-sync", outlook_sync::router(auth_state.clone()))
         .nest("/stats", stats::router(auth_state))
         .layer(cors)

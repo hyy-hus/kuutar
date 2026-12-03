@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE booking_settings\n        SET booking_window_type = $1, booking_window_days = $2, booking_window_months = $3,\n            booking_window_open_day = $4, booking_window_open_time = $5, updated_at = NOW()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int4",
+        "Int4",
+        "Int2",
+        "Time"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "dd0441465043ebd2ed99d8ac7fd050556638796d038fa78bde2d4721c5b082e9"
+}

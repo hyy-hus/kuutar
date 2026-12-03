@@ -1,0 +1,35 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT id, jsonb_strip_nulls(jsonb_build_object(\n            'type', booking_window_type,\n            'days', booking_window_days,\n            'months', booking_window_months,\n            'open_day', booking_window_open_day,\n            'open_time', booking_window_open_time\n        )) AS \"rule!: Json<WindowRule>\"\n        FROM resources\n        WHERE id = ANY($1)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "resources",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "rule!: Json<WindowRule>",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "6db160de2c2a21ecf18426ad01e85d6090965ea463ed9ea9d01925356c47f5d9"
+}

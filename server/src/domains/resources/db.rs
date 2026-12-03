@@ -1,8 +1,18 @@
 use sqlx::PgPool;
 use uuid::Uuid;
 
+use sqlx::types::Json;
+
 use super::models::{CreateResource, Resource, UpdateResource};
-use crate::{errors::AppError, utils::rich_text};
+use crate::{
+    domains::settings::{
+        db as settings_db,
+        models::{WindowRule, WindowState},
+        window,
+    },
+    errors::AppError,
+    utils::rich_text,
+};
 
 /// Fetches resources. Non-admins get public resources, plus non-public ones their group can
 /// see (visibility groups) or reserve.
@@ -16,6 +26,11 @@ pub async fn list_all(
         Resource,
         r#"
         SELECT r.id, r.collection_id, r.name, r.description, r.allow_recurring, r.blocks_only, r.reservable_until, r.is_public,
+               jsonb_strip_nulls(jsonb_build_object(
+                   'type', r.booking_window_type, 'days', r.booking_window_days, 'months', r.booking_window_months,
+                   'open_day', r.booking_window_open_day, 'open_time', r.booking_window_open_time
+               )) AS "booking_window!: Json<WindowRule>",
+               NULL::jsonb AS "booking_window_state: Json<WindowState>",
                r.reservation_restricted, r.auto_confirm, r.default_duration_minutes, r.min_duration_minutes, r.max_duration_minutes, r.color, c.icon AS collection_icon,
                CASE WHEN $1 THEN r.outlook_email END AS outlook_email,
                COALESCE(ARRAY(SELECT vg.group_id FROM resource_visibility_groups vg WHERE vg.resource_id = r.id ORDER BY vg.group_id), '{}') AS "visible_group_ids!",
@@ -41,7 +56,7 @@ pub async fn list_all(
     .fetch_all(pool)
     .await?;
 
-    Ok(resources)
+    attach_window_states(pool, resources).await
 }
 
 /// Fetches an active resource by ID. Fails with NotFound if the requester cannot see it.
@@ -51,10 +66,15 @@ pub async fn find_by_id(
     is_admin: bool,
     group_id: Option<Uuid>,
 ) -> Result<Resource, AppError> {
-    sqlx::query_as!(
+    let resource = sqlx::query_as!(
         Resource,
         r#"
         SELECT r.id, r.collection_id, r.name, r.description, r.allow_recurring, r.blocks_only, r.reservable_until, r.is_public,
+               jsonb_strip_nulls(jsonb_build_object(
+                   'type', r.booking_window_type, 'days', r.booking_window_days, 'months', r.booking_window_months,
+                   'open_day', r.booking_window_open_day, 'open_time', r.booking_window_open_time
+               )) AS "booking_window!: Json<WindowRule>",
+               NULL::jsonb AS "booking_window_state: Json<WindowState>",
                r.reservation_restricted, r.auto_confirm, r.default_duration_minutes, r.min_duration_minutes, r.max_duration_minutes, r.color, c.icon AS collection_icon,
                CASE WHEN $1 THEN r.outlook_email END AS outlook_email,
                COALESCE(ARRAY(SELECT vg.group_id FROM resource_visibility_groups vg WHERE vg.resource_id = r.id ORDER BY vg.group_id), '{}') AS "visible_group_ids!",
@@ -80,7 +100,24 @@ pub async fn find_by_id(
     )
     .fetch_optional(pool)
     .await?
-    .ok_or(AppError::NotFound)
+    .ok_or(AppError::NotFound)?;
+
+    let mut with_state = attach_window_states(pool, vec![resource]).await?;
+    Ok(with_state.remove(0))
+}
+
+/// Fills in where each resource's booking window stands now, resolving `default`
+async fn attach_window_states(
+    pool: &PgPool,
+    mut resources: Vec<Resource>,
+) -> Result<Vec<Resource>, AppError> {
+    let default = settings_db::default_window(pool).await?;
+    let now = chrono::Utc::now();
+    for resource in &mut resources {
+        let rule = window::resolve(resource.booking_window.0, default);
+        resource.booking_window_state = Some(Json(window::state(rule, now)));
+    }
+    Ok(resources)
 }
 
 async fn replace_auto_confirm_groups(
@@ -159,12 +196,17 @@ async fn replace_groups(
 }
 
 pub async fn create(pool: &PgPool, dto: CreateResource) -> Result<Resource, AppError> {
+    let rule = dto.booking_window.unwrap_or(WindowRule::Default);
+    rule.validate(true)?;
+    let (window_type, window_days, window_months, window_open_day, window_open_time) =
+        rule.to_columns();
     let mut tx = pool.begin().await?;
 
     let id = sqlx::query_scalar!(
         r#"
-        INSERT INTO resources (collection_id, name, description, allow_recurring, reservable_until, is_public, blocks_only, reservation_restricted, auto_confirm, default_duration_minutes, min_duration_minutes, max_duration_minutes, color, outlook_email)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULLIF(LOWER(TRIM($14)), ''))
+        INSERT INTO resources (collection_id, name, description, allow_recurring, reservable_until, is_public, blocks_only, reservation_restricted, auto_confirm, default_duration_minutes, min_duration_minutes, max_duration_minutes, color, outlook_email,
+                               booking_window_type, booking_window_days, booking_window_months, booking_window_open_day, booking_window_open_time)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, NULLIF(LOWER(TRIM($14)), ''), $15, $16, $17, $18, $19)
         RETURNING id
         "#,
         dto.collection_id,
@@ -180,7 +222,12 @@ pub async fn create(pool: &PgPool, dto: CreateResource) -> Result<Resource, AppE
         dto.min_duration_minutes,
         dto.max_duration_minutes,
         dto.color.filter(|c| !c.is_empty()).map(|c| c.to_lowercase()),
-        dto.outlook_email
+        dto.outlook_email,
+        window_type,
+        window_days,
+        window_months,
+        window_open_day,
+        window_open_time
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -215,6 +262,15 @@ pub async fn create(pool: &PgPool, dto: CreateResource) -> Result<Resource, AppE
 }
 
 pub async fn update(pool: &PgPool, id: Uuid, dto: UpdateResource) -> Result<Resource, AppError> {
+    if let Some(rule) = &dto.booking_window {
+        rule.validate(true)?;
+    }
+    // A new window replaces all five columns; without one they stay as they are
+    let (window_type, window_days, window_months, window_open_day, window_open_time) =
+        match dto.booking_window.map(WindowRule::to_columns) {
+            Some((kind, days, months, day, time)) => (Some(kind), days, months, day, time),
+            None => (None, None, None, None, None),
+        };
     let mut tx = pool.begin().await?;
 
     let updated = sqlx::query!(
@@ -240,6 +296,11 @@ pub async fn update(pool: &PgPool, id: Uuid, dto: UpdateResource) -> Result<Reso
             color = CASE WHEN $12::text IS NULL THEN color ELSE NULLIF(LOWER($12), '') END,
             -- An empty string clears the mailbox
             outlook_email = CASE WHEN $13::text IS NULL THEN outlook_email ELSE NULLIF(LOWER(TRIM($13)), '') END,
+            booking_window_type = COALESCE($15, booking_window_type),
+            booking_window_days = CASE WHEN $15::text IS NULL THEN booking_window_days ELSE $16 END,
+            booking_window_months = CASE WHEN $15::text IS NULL THEN booking_window_months ELSE $17 END,
+            booking_window_open_day = CASE WHEN $15::text IS NULL THEN booking_window_open_day ELSE $18 END,
+            booking_window_open_time = CASE WHEN $15::text IS NULL THEN booking_window_open_time ELSE $19 END,
             updated_at = NOW()
         WHERE id = $14 AND deleted_at IS NULL
         "#,
@@ -256,7 +317,12 @@ pub async fn update(pool: &PgPool, id: Uuid, dto: UpdateResource) -> Result<Reso
         dto.max_duration_minutes,
         dto.color,
         dto.outlook_email,
-        id
+        id,
+        window_type,
+        window_days,
+        window_months,
+        window_open_day,
+        window_open_time
     )
     .execute(&mut *tx)
     .await?

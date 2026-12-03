@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT r.id, r.collection_id, r.name, r.description, r.allow_recurring, r.blocks_only, r.reservable_until, r.is_public,\n               r.reservation_restricted, r.auto_confirm, r.default_duration_minutes, r.min_duration_minutes, r.max_duration_minutes, r.color, c.icon AS collection_icon,\n               CASE WHEN $1 THEN r.outlook_email END AS outlook_email,\n               COALESCE(ARRAY(SELECT vg.group_id FROM resource_visibility_groups vg WHERE vg.resource_id = r.id ORDER BY vg.group_id), '{}') AS \"visible_group_ids!\",\n               COALESCE(ARRAY(SELECT rg.group_id FROM resource_groups rg WHERE rg.resource_id = r.id ORDER BY rg.group_id), '{}') AS \"reservable_group_ids!\",\n               COALESCE(ARRAY(SELECT ag.group_id FROM resource_auto_confirm_groups ag WHERE ag.resource_id = r.id ORDER BY ag.group_id), '{}') AS \"auto_confirm_group_ids!\",\n               ($1 OR NOT r.reservation_restricted OR EXISTS (\n                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = $2\n               )) AS \"can_reserve!\",\n               r.created_at, r.updated_at, r.deleted_at\n        FROM resources r\n        JOIN collections c ON c.id = r.collection_id\n        WHERE r.deleted_at IS NULL\n          AND ($1 = TRUE OR r.is_public = TRUE\n               OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = r.id AND vg.group_id = $2)\n               OR (r.reservation_restricted AND EXISTS (\n                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = $2\n               )))\n        ORDER BY r.name ASC\n        ",
+  "query": "\n        SELECT r.id, r.collection_id, r.name, r.description, r.allow_recurring, r.blocks_only, r.reservable_until, r.is_public,\n               jsonb_strip_nulls(jsonb_build_object(\n                   'type', r.booking_window_type, 'days', r.booking_window_days, 'months', r.booking_window_months,\n                   'open_day', r.booking_window_open_day, 'open_time', r.booking_window_open_time\n               )) AS \"booking_window!: Json<WindowRule>\",\n               NULL::jsonb AS \"booking_window_state: Json<WindowState>\",\n               r.reservation_restricted, r.auto_confirm, r.default_duration_minutes, r.min_duration_minutes, r.max_duration_minutes, r.color, c.icon AS collection_icon,\n               CASE WHEN $1 THEN r.outlook_email END AS outlook_email,\n               COALESCE(ARRAY(SELECT vg.group_id FROM resource_visibility_groups vg WHERE vg.resource_id = r.id ORDER BY vg.group_id), '{}') AS \"visible_group_ids!\",\n               COALESCE(ARRAY(SELECT rg.group_id FROM resource_groups rg WHERE rg.resource_id = r.id ORDER BY rg.group_id), '{}') AS \"reservable_group_ids!\",\n               COALESCE(ARRAY(SELECT ag.group_id FROM resource_auto_confirm_groups ag WHERE ag.resource_id = r.id ORDER BY ag.group_id), '{}') AS \"auto_confirm_group_ids!\",\n               ($1 OR NOT r.reservation_restricted OR EXISTS (\n                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = $2\n               )) AS \"can_reserve!\",\n               r.created_at, r.updated_at, r.deleted_at\n        FROM resources r\n        JOIN collections c ON c.id = r.collection_id\n        WHERE r.deleted_at IS NULL\n          AND ($1 = TRUE OR r.is_public = TRUE\n               OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = r.id AND vg.group_id = $2)\n               OR (r.reservation_restricted AND EXISTS (\n                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = $2\n               )))\n        ORDER BY r.name ASC\n        ",
   "describe": {
     "columns": [
       {
@@ -93,6 +93,18 @@
       },
       {
         "ordinal": 8,
+        "name": "booking_window!: Json<WindowRule>",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "booking_window_state: Json<WindowState>",
+        "type_info": "Jsonb",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
         "name": "reservation_restricted",
         "type_info": "Bool",
         "origin": {
@@ -103,7 +115,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 11,
         "name": "auto_confirm",
         "type_info": "Bool",
         "origin": {
@@ -114,7 +126,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 12,
         "name": "default_duration_minutes",
         "type_info": "Int4",
         "origin": {
@@ -125,7 +137,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 13,
         "name": "min_duration_minutes",
         "type_info": "Int4",
         "origin": {
@@ -136,7 +148,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 14,
         "name": "max_duration_minutes",
         "type_info": "Int4",
         "origin": {
@@ -147,7 +159,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 15,
         "name": "color",
         "type_info": "Text",
         "origin": {
@@ -158,7 +170,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 16,
         "name": "collection_icon",
         "type_info": "Text",
         "origin": {
@@ -169,37 +181,37 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 17,
         "name": "outlook_email",
         "type_info": "Text",
         "origin": "Expression"
       },
       {
-        "ordinal": 16,
+        "ordinal": 18,
         "name": "visible_group_ids!",
         "type_info": "UuidArray",
         "origin": "Expression"
       },
       {
-        "ordinal": 17,
+        "ordinal": 19,
         "name": "reservable_group_ids!",
         "type_info": "UuidArray",
         "origin": "Expression"
       },
       {
-        "ordinal": 18,
+        "ordinal": 20,
         "name": "auto_confirm_group_ids!",
         "type_info": "UuidArray",
         "origin": "Expression"
       },
       {
-        "ordinal": 19,
+        "ordinal": 21,
         "name": "can_reserve!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 20,
+        "ordinal": 22,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -210,7 +222,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 23,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -221,7 +233,7 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 24,
         "name": "deleted_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -247,6 +259,8 @@
       false,
       true,
       false,
+      null,
+      null,
       false,
       false,
       true,
@@ -264,5 +278,5 @@
       true
     ]
   },
-  "hash": "d5a363e154d95c73bd5910c451909fb6935183f7785a8a791e9f76dd891d8ade"
+  "hash": "1c3f9d7c3df5449b5888b826ce9ce5021fcd2e9ad781ab9de22ed0c32ff1847e"
 }

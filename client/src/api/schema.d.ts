@@ -929,6 +929,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/booking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_booking_settings"];
+        put: operations["update_booking_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stats": {
         parameters: {
             query?: never;
@@ -1088,6 +1104,12 @@ export interface components {
             imported_count: number;
             reservation_ids: string[];
         };
+        BookingSettings: {
+            /** @description The default booking window of every resource that has no window of its own */
+            booking_window: components["schemas"]["WindowRule"];
+            /** @description Where the default window stands right now */
+            booking_window_state?: components["schemas"]["WindowState"];
+        };
         CancelReservationPayload: {
             /** @description Optional explanation, included in the cancellation email */
             reason?: string | null;
@@ -1214,6 +1236,7 @@ export interface components {
             /** @description Groups auto-confirmed when `auto_confirm` is set; empty or omitted means every group */
             auto_confirm_group_ids?: string[] | null;
             blocks_only?: boolean;
+            booking_window?: null | components["schemas"]["WindowRule"];
             /** Format: uuid */
             collection_id: string;
             color?: string | null;
@@ -1640,6 +1663,10 @@ export interface components {
             auto_confirm_group_ids: string[];
             /** @description When true, non-admin users can only reserve whole reservable blocks */
             blocks_only: boolean;
+            /** @description This resource's booking window setting; `default` follows the system-wide window */
+            booking_window: components["schemas"]["WindowRule"];
+            /** @description Where the window this resource follows stands right now (always set in responses) */
+            booking_window_state: components["schemas"]["WindowState"];
             /** @description Whether the requesting user may reserve this resource (always true for admins) */
             can_reserve: boolean;
             /** @description Icon key of the resource's collection, which the resource inherits */
@@ -1922,6 +1949,9 @@ export interface components {
             status: string;
             title: string;
         };
+        UpdateBookingSettings: {
+            booking_window: components["schemas"]["WindowRule"];
+        };
         UpdateCollection: {
             /** @description Localized Tiptap documents, e.g. {"fi": {"type": "doc", ...}} */
             description?: {
@@ -1991,6 +2021,7 @@ export interface components {
             /** @description Replaces the set of auto-confirmed groups */
             auto_confirm_group_ids?: string[] | null;
             blocks_only?: boolean | null;
+            booking_window?: null | components["schemas"]["WindowRule"];
             /** @description Palette key; an empty string clears the color */
             color?: string | null;
             contract_ids?: string[] | null;
@@ -2106,6 +2137,46 @@ export interface components {
         VerifyOtpPayload: {
             code: string;
             email: string;
+        };
+        /** @description How far ahead non-admins can reserve a resource. Admins are never limited. */
+        WindowRule: {
+            /** @enum {string} */
+            type: "default";
+        } | {
+            /** @enum {string} */
+            type: "none";
+        } | {
+            /** Format: int32 */
+            days: number;
+            /** @enum {string} */
+            type: "rolling";
+        } | {
+            /** Format: int32 */
+            months: number;
+            /** Format: int32 */
+            open_day: number;
+            /** @example 09:00:00 */
+            open_time: string;
+            /** @enum {string} */
+            type: "steps";
+        };
+        /** @description Where a booking window stands right now, for one resource */
+        WindowState: {
+            /**
+             * Format: date-time
+             * @description When the next step opens (stepped windows only)
+             */
+            next_opens_at?: string | null;
+            /**
+             * Format: date-time
+             * @description How far reservations reach once the next step has opened
+             */
+            next_reservable_before?: string | null;
+            /**
+             * Format: date-time
+             * @description Non-admins can reserve times that start before this; null means no limit
+             */
+            reservable_before?: string | null;
         };
     };
     responses: never;
@@ -5150,6 +5221,64 @@ export interface operations {
                 };
                 content?: never;
             };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_booking_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description System-wide booking settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingSettings"];
+                };
+            };
+        };
+    };
+    update_booking_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBookingSettings"];
+            };
+        };
+        responses: {
+            /** @description Settings saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingSettings"];
+                };
+            };
+            /** @description Invalid booking window */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin required */
             403: {
                 headers: {
                     [name: string]: unknown;

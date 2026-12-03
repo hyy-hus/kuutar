@@ -10,5 +10,6 @@ pub mod reservations;
 pub mod resources;
 pub mod restrictions;
 pub mod rounds;
+pub mod settings;
 pub mod stats;
 pub mod users;
