@@ -11,4 +11,4 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Huomioitavaa päivitettäessä
 
-- Uusi valinnainen asetus `TRUSTED_PROXY_HOPS` (oletus 3, joka sopii Scalewayn Serverless Containersiin) kertoo, montako välityspalvelinta on palvelimen edessä. Sitä käytetään käyttäjän IP-osoitteen tunnistamiseen yritysrajoissa ja istuntolistassa. (#156, #PR)
+- Uusi valinnainen asetus `TRUSTED_PROXY_HOPS` (oletus 3, joka sopii Scalewayn Serverless Containersiin) kertoo, montako välityspalvelinta on palvelimen edessä. Sitä käytetään käyttäjän IP-osoitteen tunnistamiseen yritysrajoissa ja istuntolistassa. (#156, #166)
