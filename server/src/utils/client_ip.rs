@@ -65,6 +65,16 @@ mod tests {
         assert_eq!(client_ip(&headers(None), None, 1), None);
     }
 
+    /// The header as Scaleway Serverless Containers delivers it (seen on staging): whatever the
+    /// client sent, then the client's address, then two internal proxies
+    #[test]
+    fn finds_client_behind_scaleway_proxies() {
+        let h = headers(Some(
+            "198.51.100.2, 198.51.100.4,203.0.113.9, 100.96.2.5, 100.96.31.237",
+        ));
+        assert_eq!(client_ip(&h, PEER, 3).as_deref(), Some("203.0.113.9"));
+    }
+
     #[test]
     fn ignores_header_with_zero_hops() {
         let h = headers(Some("203.0.113.7"));

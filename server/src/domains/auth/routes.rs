@@ -89,18 +89,6 @@ pub async fn login(
     headers: HeaderMap,
     Json(payload): Json<LoginPayload>,
 ) -> Result<Json<AuthTokens>, AppError> {
-    // TEMPORARY: shows which headers carry the client address behind Scaleway's proxies, to
-    // set TRUSTED_PROXY_HOPS (#111). Remove once the value is confirmed.
-    let header = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("-");
-    tracing::info!(
-        x_forwarded_for = header("x-forwarded-for"),
-        x_real_ip = header("x-real-ip"),
-        x_envoy_external_address = header("x-envoy-external-address"),
-        forwarded = header("forwarded"),
-        resolved_ip = ip.as_deref().unwrap_or("-"),
-        "Client address headers on login"
-    );
-
     payload.validate()?;
 
     // Checked before the (slow) password hash, and whether or not the account exists
