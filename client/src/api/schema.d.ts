@@ -3930,6 +3930,11 @@ export interface operations {
                 status?: null | components["schemas"]["ReservationStatus"];
                 /** @description Only reservations that are applications in this round */
                 round_id?: string | null;
+                /**
+                 * @description Admins only, with `status=pending`: every request from `start_date` (default now) on,
+                 *     with no end date. The approval queue uses this, so a request is never outside the window.
+                 */
+                upcoming?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -4102,6 +4107,11 @@ export interface operations {
                 status?: null | components["schemas"]["ReservationStatus"];
                 /** @description Only reservations that are applications in this round */
                 round_id?: string | null;
+                /**
+                 * @description Admins only, with `status=pending`: every request from `start_date` (default now) on,
+                 *     with no end date. The approval queue uses this, so a request is never outside the window.
+                 */
+                upcoming?: boolean | null;
             };
             header?: never;
             path?: never;

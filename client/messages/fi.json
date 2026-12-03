@@ -1029,5 +1029,19 @@
 	"toimitKayttajana": "Toimit käyttäjänä {{name}}.",
 	"toimitKayttajanaSelite": "Kaikki toimet tehdään oikeasti tämän käyttäjän nimissä.",
 	"palaaOmaanIstuntoon": "Palaa omaan istuntoon",
-	"yllapitajanTukiistunto": "Ylläpitäjän tukiistunto"
+	"yllapitajanTukiistunto": "Ylläpitäjän tukiistunto",
+	"aikataulu": "Aikataulu",
+	"aikatauluKuvaus": "Valittujen resurssien varaukset päivittäin. Tulosta sopimukset viikon tai kuukauden varauksille.",
+	"hyvaksynnatJonoKuvaus": "Kaikki tulevat varauspyynnöt. Päällekkäiset pyynnöt on merkitty.",
+	"eiOdottaviaPyyntoja": "Ei odottavia pyyntöjä",
+	"eiOdottaviaPyyntojaKuvaus": "Kaikki tulevat varauspyynnöt on käsitelty.",
+	"tulostettu": "Tulostettu",
+	"tulostettuPvm": "Sopimus tulostettu {{date}}",
+	"tulostaKaikkiMaara": "Tulosta kaikki ({{count}})",
+	"tulostaTulostamattomatMaara": "Tulosta tulostamattomat ({{count}})",
+	"vahvistetutMaara": "Vahvistetut ({{count}})",
+	"tulostamattaMaara": "{{count}} / {{total}} sopimusta tulostamatta",
+	"eiVahvistettujaVarauksiaJaksolla": "Ei vahvistettuja varauksia {{start}}–{{end}}",
+	"eiOdottaviaJaksolla": "Ei odottavia varauksia tällä jaksolla.",
+	"kasitteleHyvaksynnoissa": "Käsittele hyväksynnöissä"
 }

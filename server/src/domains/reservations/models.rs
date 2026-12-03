@@ -203,6 +203,9 @@ pub struct ListReservationsQuery {
     pub status: Option<super::models::ReservationStatus>,
     /// Only reservations that are applications in this round
     pub round_id: Option<uuid::Uuid>,
+    /// Admins only, with `status=pending`: every request from `start_date` (default now) on,
+    /// with no end date. The approval queue uses this, so a request is never outside the window.
+    pub upcoming: Option<bool>,
 }
 
 impl ListReservationsQuery {

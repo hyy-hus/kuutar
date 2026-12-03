@@ -55,6 +55,20 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     .unwrap();
     assert_eq!(clashes, 0);
 
+    // The schedule's print state: confirmed contracts of the coming week, some printed already
+    let (printed, unprinted): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE r.contract_printed_at IS NOT NULL), \
+                COUNT(*) FILTER (WHERE r.contract_printed_at IS NULL) \
+         FROM reservations r \
+         WHERE r.status = 'confirmed' AND EXISTS ( \
+             SELECT 1 FROM occurrences o WHERE o.reservation_id = r.id \
+             AND o.start_time >= '2026-11-11' AND o.start_time < '2026-11-18')",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(printed > 0 && unprinted > 0, "printed {printed}, unprinted {unprinted}");
+
     // News covers every visibility level, a draft, a scheduled item and both highlight states,
     // and the dev user has unread news.
     assert_eq!(s.news, 12);

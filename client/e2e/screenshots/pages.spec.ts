@@ -114,6 +114,12 @@ const SHOTS: Shot[] = [
 
 	// Admin
 	{ name: "approval-dashboard", path: "/admin/dashboard", variants: EXTRA },
+	{ name: "admin-schedule", path: "/admin/schedule", ready: RESERVATION_LINK },
+	{
+		name: "admin-schedule-month",
+		path: "/admin/schedule?period=month",
+		ready: RESERVATION_LINK,
+	},
 	{ name: "admin-reservations", path: "/admin/reservations" },
 	{ name: "admin-email-templates", path: "/admin/email-templates" },
 	{ name: "admin-outlook", path: "/admin/outlook" },

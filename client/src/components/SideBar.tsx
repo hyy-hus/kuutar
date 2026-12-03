@@ -6,6 +6,7 @@ import {
 	Box,
 	Calendar,
 	CalendarCheck,
+	CalendarRange,
 	CalendarSync,
 	FileText,
 	Folder,
@@ -114,6 +115,12 @@ export function SideBar({
 					to: "/admin/dashboard",
 					label: t("hyvaksynnat", "Hyväksynnät"),
 					icon: Shield,
+					access: "admin",
+				},
+				{
+					to: "/admin/schedule",
+					label: t("aikataulu", "Aikataulu"),
+					icon: CalendarRange,
 					access: "admin",
 				},
 				{

@@ -26,3 +26,19 @@ export const InFilterBar: Story = {
 		);
 	},
 };
+
+export const WeekOrMonth: Story = {
+	render: () => {
+		const [length, setLength] = useState<"week" | 1>("week");
+		return (
+			<FilterBar>
+				<PeriodNavigator
+					start={new Date(2026, 10, 30)}
+					months={length}
+					lengths={["week", 1] as const}
+					onChange={(next) => next.months && setLength(next.months)}
+				/>
+			</FilterBar>
+		);
+	},
+};

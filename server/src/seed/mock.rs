@@ -1352,8 +1352,23 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
     }
 
     // --- Insert reservations --------------------------------------------------------------
-    for r in &all {
-        insert_reservation(&mut tx, r).await?;
+    // Contracts of confirmed reservations up to a week ahead are mostly printed already, so
+    // the schedule shows both printed and unprinted rows. Every third one stays unprinted.
+    let print_until = now + Duration::days(7);
+    for (i, r) in all.iter().enumerate() {
+        let first_start = r.occurrences.iter().map(|o| o.1).min();
+        let printed_at = match first_start {
+            Some(start)
+                if r.status == "confirmed"
+                    && r.source == "kuutar"
+                    && start < print_until
+                    && i % 3 != 0 =>
+            {
+                Some((start - Duration::days(2)).min(now).max(r.created_at))
+            }
+            _ => None,
+        };
+        insert_reservation(&mut tx, r, printed_at).await?;
         summary.reservations += 1;
         summary.occurrences += r.occurrences.len();
     }
@@ -1527,12 +1542,16 @@ fn base_clone<'a, T: Clone>(t: &'a T) -> T {
     t.clone()
 }
 
-async fn insert_reservation(tx: &mut Transaction<'_, Postgres>, r: &NewResv) -> Result<()> {
+async fn insert_reservation(
+    tx: &mut Transaction<'_, Postgres>,
+    r: &NewResv,
+    contract_printed_at: Option<Dt>,
+) -> Result<()> {
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO reservations (user_id, title, description, description_rich, rrule, status, admin_notes, \
          message_to_admins, contact_person, contact_email, contact_phone, contract_id, cancelled_at, cancelled_by, \
-         cancel_reason, source, ical_uid, ical_sequence, round_id, round_priority, created_at) \
-         VALUES ($1,$2,$3,$4,$5,$6::text::reservation_status,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21) \
+         cancel_reason, source, ical_uid, ical_sequence, round_id, round_priority, created_at, contract_printed_at) \
+         VALUES ($1,$2,$3,$4,$5,$6::text::reservation_status,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22) \
          RETURNING id",
     )
     .bind(r.user_id)
@@ -1556,6 +1575,7 @@ async fn insert_reservation(tx: &mut Transaction<'_, Postgres>, r: &NewResv) -> 
     .bind(r.round.map(|x| x.0))
     .bind(r.round.map(|x| x.1))
     .bind(r.created_at)
+    .bind(contract_printed_at)
     .fetch_one(&mut **tx)
     .await?;
     for (res, s, e) in &r.occurrences {

@@ -1,30 +1,29 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
 	AlertTriangle,
+	CalendarRange,
 	Check,
-	ChevronRight,
 	Clock,
 	FileJson,
 	Loader2,
-	Printer,
-	RotateCcw,
 	X,
 } from "lucide-react";
 import { Dialog } from "radix-ui";
-import { Fragment, type ReactNode, useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+	isDecidableHere,
+	ReservationTable,
+	sortByCreatedAsc,
+	sortByDateAsc,
+} from "#/components/AdminReservationTable";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
-import { CancelReservationDialog } from "#/components/CancelReservationDialog";
-import { Chip, ToggleChip } from "#/components/Chip";
-import { ConflictChip, type ConflictItem } from "#/components/ConflictChip";
+import { ToggleChip } from "#/components/Chip";
+import type { ConflictItem } from "#/components/ConflictChip";
 import { EmptyState } from "#/components/EmptyState";
-import { FilterBar } from "#/components/FilterBar";
-import { OutlookBadge } from "#/components/OutlookBadge";
 import { PageContainer } from "#/components/PageContainer";
 import { PageHeader } from "#/components/PageHeader";
-import { PeriodEmptyState } from "#/components/PeriodEmptyState";
-import { PeriodNavigator } from "#/components/PeriodNavigator";
 import { ResourceFilterField } from "#/components/ResourceFilterField";
 import { Select } from "#/components/Select";
 import { StatusChip } from "#/components/StatusChip";
@@ -33,27 +32,19 @@ import {
 	type ReservationStatus,
 	type ReservationWithOccurrences,
 	useCancelReservation,
-	useReservations,
+	usePendingQueue,
+	useReservationsInChunks,
 	useUpdateReservation,
 } from "#/hooks/useReservations";
 import { useResources } from "#/hooks/useResorces";
-import { cn } from "#/utils/cn";
-import { formatYYYYMMDD, useDateFormatter } from "#/utils/date";
-import {
-	getPeriodRange,
-	type PeriodMonths,
-	parsePeriodMonths,
-} from "#/utils/period";
+import { useDateFormatter } from "#/utils/date";
 import {
 	findConflicts,
 	overlappingOccurrence,
-	reservationsOverlap,
 } from "#/utils/reservationConflicts";
 import { parseResourceList, touchesResources } from "#/utils/resourceSearch";
 
 export interface AdminDashboardSearch {
-	start_date?: string;
-	months?: PeriodMonths;
 	/** Selected resource ids; missing means all */
 	resources?: string[];
 }
@@ -64,430 +55,23 @@ const MAX_REASON_LENGTH = 500;
 /** Pending rows shown before "Show more" */
 const PAGE_SIZE = 25;
 
-const firstStart = (r: ReservationWithOccurrences) =>
-	r.occurrences?.[0]?.start_time
-		? new Date(r.occurrences[0].start_time).getTime()
-		: Number.MAX_SAFE_INTEGER;
-
-/** Orders reservations by their first occurrence; ones without times go last */
-const sortByDateAsc = (
-	a: ReservationWithOccurrences,
-	b: ReservationWithOccurrences,
-) => firstStart(a) - firstStart(b);
-
-/** Oldest request first: the ones that have waited longest */
-const sortByCreatedAsc = (
-	a: ReservationWithOccurrences,
-	b: ReservationWithOccurrences,
-) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
+/** Latest end time among the reservations' occurrences, or null without any */
+function lastEnd(reservations: ReservationWithOccurrences[]): Date | null {
+	let max = 0;
+	for (const r of reservations) {
+		for (const o of r.occurrences ?? []) {
+			max = Math.max(max, new Date(o.end_time).getTime());
+		}
+	}
+	return max > 0 ? new Date(max) : null;
+}
 
 export const Route = createFileRoute("/_app/admin/dashboard/")({
-	validateSearch: (search: Record<string, unknown>): AdminDashboardSearch => {
-		return {
-			start_date:
-				typeof search.start_date === "string" ? search.start_date : undefined,
-			months: parsePeriodMonths(search.months),
-			resources: parseResourceList(search.resources, search.resource_id),
-		};
-	},
+	validateSearch: (search: Record<string, unknown>): AdminDashboardSearch => ({
+		resources: parseResourceList(search.resources, search.resource_id),
+	}),
 	component: AdminDashboardPage,
 });
-
-/** Pending requests can be approved/rejected one by one unless a round or Outlook decides them */
-const isDecidableHere = (r: ReservationWithOccurrences) =>
-	r.status === "pending" && !r.round_id && r.source !== "outlook";
-
-function AdminReservationRow({
-	reservationWithOcc,
-	resourceMap,
-	onStatusChange,
-	onMarkPrinted,
-	isUpdating,
-	conflictSource,
-	onConflictSourceChange,
-	selectable,
-	selected,
-	onToggleSelected,
-	conflictItems,
-}: {
-	reservationWithOcc: ReservationWithOccurrences;
-	resourceMap: Map<string, string>;
-	onStatusChange: (status: ReservationStatus) => void;
-	onMarkPrinted: (id: string) => Promise<void>;
-	isUpdating: boolean;
-	conflictSource: ReservationWithOccurrences | null;
-	onConflictSourceChange: (res: ReservationWithOccurrences | null) => void;
-	/** Shows the checkbox column; the checkbox itself is only enabled for decidable rows */
-	selectable: boolean;
-	selected: boolean;
-	onToggleSelected: () => void;
-	/** What this pending reservation clashes with (empty for none) */
-	conflictItems: ConflictItem[];
-}) {
-	const { t } = useTranslation();
-	const { formatDateTime, formatRange } = useDateFormatter();
-	const occurrences = reservationWithOcc.occurrences ?? [];
-	const firstOccurrence = occurrences[0];
-	const isPending = reservationWithOcc.status === "pending";
-	const isOutlook = reservationWithOcc.source === "outlook";
-	// Decided by the round's allocation, never approved one by one
-	const isRoundApplication = isPending && Boolean(reservationWithOcc.round_id);
-	const canSelect = isDecidableHere(reservationWithOcc);
-
-	const isConflictSource = conflictSource?.id === reservationWithOcc.id;
-
-	// Gather resource names reserved by this item
-	const resourceNames = useMemo(() => {
-		const names = occurrences
-			.map((occ) => resourceMap.get(occ.resource_id))
-			.filter(Boolean);
-		return Array.from(new Set(names)).join(", ");
-	}, [occurrences, resourceMap]);
-
-	// Highlighted while another row's conflict chip is open
-	const isConflict =
-		conflictSource !== null &&
-		!isConflictSource &&
-		reservationsOverlap(conflictSource, reservationWithOcc);
-
-	const handlePrintSingle = async () => {
-		await onMarkPrinted(reservationWithOcc.id);
-		const url = `/contracts/batch-print?reservation_ids=${reservationWithOcc.id}`;
-		window.open(url, "_blank");
-	};
-
-	const createdText = formatDateTime(reservationWithOcc.created_at);
-	const updatedText = formatDateTime(reservationWithOcc.updated_at);
-	const timeSpan = firstOccurrence
-		? formatRange(firstOccurrence.start_time, firstOccurrence.end_time)
-		: null;
-
-	return (
-		<tr
-			className={cn(
-				"relative flex flex-col gap-1 border-b border-stone-200 p-3 text-sm transition-colors last:border-b-0 @4xl:table-row @4xl:p-0 dark:border-stone-800",
-				// Conflicting target rows: soft red background while a conflict chip is open
-				isConflict &&
-					"bg-red-100 shadow-[inset_0_0_0_1px_var(--color-red-500)] dark:bg-red-950/60",
-				isConflictSource &&
-					"bg-amber-100 shadow-[inset_0_0_0_1px_var(--color-amber-500)] dark:bg-amber-900/40",
-			)}
-		>
-			{selectable && (
-				<td className="absolute right-3 top-3 @4xl:static @4xl:table-cell @4xl:w-10 @4xl:px-3 @4xl:py-2 @4xl:align-top">
-					{canSelect && (
-						<input
-							type="checkbox"
-							checked={selected}
-							onChange={onToggleSelected}
-							aria-label={t("valitseVaraus", "Valitse varaus {{title}}", {
-								title: reservationWithOcc.title,
-							})}
-							className="mt-1 size-4 cursor-pointer accent-stone-900 dark:accent-stone-100"
-						/>
-					)}
-				</td>
-			)}
-
-			{/* Reservation title, requester and meta */}
-			<td className="block min-w-0 pr-8 @4xl:table-cell @4xl:min-w-[220px] @4xl:max-w-xl @4xl:px-3 @4xl:py-2 @4xl:pr-3 @4xl:align-top">
-				<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-					<Link
-						to="/reservations/$id"
-						params={{ id: reservationWithOcc.id }}
-						title={reservationWithOcc.title}
-						className="focus-ring max-w-[18rem] truncate font-bold text-stone-900 hover:underline dark:text-stone-100"
-					>
-						{reservationWithOcc.title}
-					</Link>
-
-					{isOutlook && <OutlookBadge />}
-
-					{reservationWithOcc.round_id && (
-						<Link
-							to="/admin/rounds/$id"
-							params={{ id: reservationWithOcc.round_id }}
-							title={t("varauskierros", "Varauskierros")}
-							className="focus-ring"
-						>
-							<Chip>
-								{reservationWithOcc.round_name}
-								{reservationWithOcc.round_priority
-									? ` · #${reservationWithOcc.round_priority}`
-									: ""}
-							</Chip>
-						</Link>
-					)}
-				</div>
-				{reservationWithOcc.user_name && (
-					<p
-						title={
-							reservationWithOcc.user_email
-								? `${reservationWithOcc.user_name} (${reservationWithOcc.user_email})`
-								: reservationWithOcc.user_name
-						}
-						className="truncate text-xs text-stone-600 dark:text-stone-400"
-					>
-						{reservationWithOcc.user_name}
-					</p>
-				)}
-				<p className="text-xs text-stone-600 tabular-nums dark:text-stone-400">
-					{t("luotuPvm", "Luotu {{date}}", { date: createdText })}
-					{updatedText !== createdText &&
-						` · ${t("muokattuPvm", "Muokattu {{date}}", { date: updatedText })}`}
-				</p>
-			</td>
-
-			{/* Resource */}
-			<td className="block @4xl:table-cell @4xl:min-w-[120px] @4xl:px-3 @4xl:py-2 @4xl:align-top">
-				{resourceNames ? (
-					<span className="line-clamp-2">{resourceNames}</span>
-				) : (
-					<span className="text-stone-500">{"—"}</span>
-				)}
-			</td>
-
-			{/* Time; the conflict chip highlights overlapping reservations on the same resource */}
-			<td className="block @4xl:table-cell @4xl:px-3 @4xl:py-2 @4xl:align-top">
-				{timeSpan ? (
-					<div className="space-y-1">
-						<span
-							className={cn(
-								"inline-flex items-center gap-1 tabular-nums @4xl:whitespace-nowrap",
-								isConflict && "font-bold text-red-800 dark:text-red-300",
-							)}
-						>
-							{isConflict && (
-								<AlertTriangle
-									size={14}
-									aria-hidden="true"
-									className="shrink-0"
-								/>
-							)}
-							{timeSpan}
-						</span>
-						{occurrences.length > 1 && (
-							<p className="text-xs text-stone-600 dark:text-stone-400">
-								{t("lisaaAikojaMaara", "+{{count}} muuta aikaa", {
-									count: occurrences.length - 1,
-								})}
-							</p>
-						)}
-						{conflictItems.length > 0 && (
-							<div>
-								<ConflictChip
-									conflicts={conflictItems}
-									onActiveChange={(active) =>
-										onConflictSourceChange(active ? reservationWithOcc : null)
-									}
-								/>
-							</div>
-						)}
-					</div>
-				) : (
-					<span className="text-xs text-stone-600 dark:text-stone-400">
-						{t("eiTiettyjAikoja", "Ei tiettyjä aikoja")}
-					</span>
-				)}
-			</td>
-
-			{/* Actions */}
-			<td className="block @4xl:table-cell @4xl:whitespace-nowrap @4xl:px-3 @4xl:py-2 @4xl:text-right @4xl:align-top">
-				<div className="flex items-center justify-end gap-2">
-					<Button
-						variant="ghost"
-						size="iconSm"
-						onClick={handlePrintSingle}
-						aria-label={t("tulostaSopimukset", "Tulosta sopimukset")}
-						title={t("tulostaSopimukset", "Tulosta sopimukset")}
-					>
-						<Printer size={16} />
-					</Button>
-
-					{isOutlook ? null : isRoundApplication ? (
-						<Button variant="outline" size="sm" asChild>
-							<Link
-								to="/admin/rounds/$id"
-								params={{ id: reservationWithOcc.round_id ?? "" }}
-							>
-								{t("kasitteleKierroksella", "Käsittele kierroksella")}
-							</Link>
-						</Button>
-					) : isPending ? (
-						<>
-							<CancelReservationDialog
-								reservationId={reservationWithOcc.id}
-								reservationTitle={reservationWithOcc.title}
-								trigger={
-									<Button variant="ghost" size="sm" disabled={isUpdating}>
-										<X size={14} aria-hidden="true" />
-										{t("hylk", "Hylkää")}
-									</Button>
-								}
-							/>
-							<Button
-								variant="outline"
-								size="sm"
-								disabled={isUpdating}
-								onClick={() => onStatusChange("confirmed" as ReservationStatus)}
-							>
-								<Check size={14} aria-hidden="true" />
-								{t("hyvksy", "Hyväksy")}
-							</Button>
-						</>
-					) : (
-						<Button
-							variant="outline"
-							size="sm"
-							disabled={isUpdating}
-							onClick={() => onStatusChange("pending" as ReservationStatus)}
-						>
-							<RotateCcw size={14} aria-hidden="true" />
-							{t("palautaOdottavaksi", "Palauta odottavaksi")}
-						</Button>
-					)}
-				</div>
-			</td>
-		</tr>
-	);
-}
-
-interface ReservationTableProps {
-	rows: ReservationWithOccurrences[];
-	resourceMap: Map<string, string>;
-	onStatusChange: (id: string, status: ReservationStatus) => void;
-	onMarkPrinted: (id: string) => Promise<void>;
-	isUpdating: boolean;
-	conflictSource: ReservationWithOccurrences | null;
-	onConflictSourceChange: (res: ReservationWithOccurrences | null) => void;
-	/** Shows the checkbox column */
-	selectable: boolean;
-	selectedIds?: Set<string>;
-	onToggleSelected?: (id: string) => void;
-	/** Header checkbox for the select column */
-	selectAll?: ReactNode;
-	/** Conflict details per reservation id (pending rows only) */
-	conflicts?: Map<string, ConflictItem[]>;
-	/** Inserts a sticky day header before the first row of each day (rows must be time-sorted) */
-	groupByDay?: boolean;
-}
-
-/** Local-day key and label of a reservation's first occurrence */
-const dayKey = (r: ReservationWithOccurrences) => {
-	const start = r.occurrences?.[0]?.start_time;
-	return start ? formatYYYYMMDD(new Date(start)) : "none";
-};
-
-/**
- * Table with header row; the same layout for pending, confirmed and cancelled reservations.
- * Below `md` the rows stack as cards. No inner scroll container: the page scrolls, so the
- * header (and day headers) can stick to the top of the scroll area.
- */
-function ReservationTable({
-	rows,
-	onStatusChange,
-	selectedIds,
-	onToggleSelected,
-	selectAll,
-	selectable,
-	conflicts,
-	groupByDay,
-	...rowProps
-}: ReservationTableProps) {
-	const { t } = useTranslation();
-	const { formatWeekday, formatDayMonth } = useDateFormatter();
-	const columns = selectable ? 5 : 4;
-	return (
-		<table className="block w-full border-collapse text-left @4xl:table">
-			<thead className="hidden @4xl:table-header-group">
-				<tr className="font-mono text-xs uppercase tracking-wider text-stone-600 dark:text-stone-400 [&>th]:sticky [&>th]:top-0 [&>th]:z-20 [&>th]:border-y [&>th]:border-stone-300 [&>th]:bg-stone-100 dark:[&>th]:border-stone-700 dark:[&>th]:bg-stone-800">
-					{selectable && (
-						<th className="h-8 w-10 px-3 py-2 font-normal">{selectAll}</th>
-					)}
-					<th className="h-8 px-3 py-2 font-normal">
-						{t("varausSarake", "Varaus")}
-					</th>
-					<th className="h-8 px-3 py-2 font-normal">
-						{t("resurssi", "Resurssi")}
-					</th>
-					<th className="h-8 px-3 py-2 font-normal">{t("aika", "Aika")}</th>
-					<th className="h-8 px-3 py-2 text-right font-normal">
-						{t("toiminnot", "Toiminnot")}
-					</th>
-				</tr>
-			</thead>
-			<tbody className="block @4xl:table-row-group">
-				{rows.map((res, i) => {
-					const key = dayKey(res);
-					const showDay =
-						groupByDay && (i === 0 || dayKey(rows[i - 1]) !== key);
-					const start = res.occurrences?.[0]?.start_time;
-					return (
-						<Fragment key={res.id}>
-							{showDay && (
-								<tr className="block @4xl:table-row">
-									<th
-										colSpan={columns}
-										scope="colgroup"
-										className="sticky top-0 z-10 block border-b border-stone-300 bg-stone-200 px-3 py-1 text-left text-xs font-semibold text-stone-800 first-letter:uppercase @4xl:top-8 @4xl:table-cell dark:border-stone-700 dark:bg-stone-800 dark:text-stone-200"
-									>
-										{start
-											? `${formatWeekday(start)} ${formatDayMonth(start)}`
-											: t("eiTiettyjAikoja", "Ei tiettyjä aikoja")}
-									</th>
-								</tr>
-							)}
-							<AdminReservationRow
-								reservationWithOcc={res}
-								onStatusChange={(s) => onStatusChange(res.id, s)}
-								selectable={selectable}
-								selected={selectedIds?.has(res.id) ?? false}
-								onToggleSelected={() => onToggleSelected?.(res.id)}
-								conflictItems={conflicts?.get(res.id) ?? []}
-								{...rowProps}
-							/>
-						</Fragment>
-					);
-				})}
-			</tbody>
-		</table>
-	);
-}
-
-/** Collapsed-by-default section for the already decided reservations */
-function HistorySection({
-	title,
-	count,
-	emptyText,
-	children,
-}: {
-	title: string;
-	count: number;
-	emptyText: string;
-	children: ReactNode;
-}) {
-	return (
-		<details className="group overflow-hidden rounded-md border border-stone-300 bg-stone-50 dark:border-stone-700 dark:bg-stone-900">
-			<summary className="focus-ring flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-lg font-semibold text-stone-900 hover:bg-stone-100 dark:text-stone-100 dark:hover:bg-stone-800 [&::-webkit-details-marker]:hidden">
-				<ChevronRight
-					size={18}
-					aria-hidden="true"
-					className="shrink-0 transition-transform group-open:rotate-90"
-				/>
-				{title} {"("}
-				{count}
-				{")"}
-			</summary>
-			{count > 0 ? (
-				children
-			) : (
-				<p className="px-4 pb-4 text-sm text-stone-600 dark:text-stone-400">
-					{emptyText}
-				</p>
-			)}
-		</details>
-	);
-}
 
 /** Rejects (cancels) all given reservations one by one with a shared optional reason */
 function BulkRejectDialog({
@@ -564,6 +148,10 @@ function BulkRejectDialog({
 	);
 }
 
+/**
+ * The approval queue: every pending request from now on, however far ahead. Confirmed and
+ * cancelled reservations, and printing for a week or month, are on the schedule page.
+ */
 function AdminDashboardPage() {
 	const { t } = useTranslation();
 	const { formatDayMonth, formatTime, formatRange } = useDateFormatter();
@@ -587,56 +175,34 @@ function AdminDashboardPage() {
 		return new Map(resources?.map((r) => [r.id, r.name]) || []);
 	}, [resources]);
 
-	// Admins review the whole current year by default
-	const months = search.months ?? 12;
 	const selectedResources = search.resources;
 
-	const { start, startDateISO, endDateISO } = useMemo(
-		() => getPeriodRange(search.start_date, months),
-		[search.start_date, months],
-	);
+	const { data: queue, isLoading, isError } = usePendingQueue();
 
-	const {
-		data: reservations,
-		isLoading,
-		isError,
-	} = useReservations({
-		startDate: startDateISO,
-		endDate: endDateISO,
+	// Confirmed reservations over the span the requests cover, for the conflict check
+	const [now] = useState(() => new Date());
+	const queueEnd = useMemo(() => lastEnd(queue ?? []), [queue]);
+	const confirmed = useReservationsInChunks({
+		start: now,
+		end: queueEnd,
+		status: "confirmed",
 	});
 
-	const { pendingReservations, confirmedReservations, cancelledReservations } =
-		useMemo(() => {
-			if (!reservations) {
-				return {
-					pendingReservations: [],
-					confirmedReservations: [],
-					cancelledReservations: [],
-				};
-			}
-
-			return {
+	const pendingReservations = useMemo(
+		() =>
+			(queue ?? [])
 				// Round applications are handled on the round page, not here
-				pendingReservations: reservations
-					.filter((r) => r.status === "pending")
-					.filter((r) => !r.round_id)
-					.filter((r) => touchesResources(r.occurrences, selectedResources))
-					.sort(pendingSort === "time" ? sortByDateAsc : sortByCreatedAsc),
-				confirmedReservations: reservations
-					.filter((r) => r.status === "confirmed")
-					.filter((r) => touchesResources(r.occurrences, selectedResources))
-					.sort(sortByDateAsc),
-				cancelledReservations: reservations
-					.filter((r) => r.status === "cancelled")
-					.filter((r) => touchesResources(r.occurrences, selectedResources))
-					.sort(sortByDateAsc),
-			};
-		}, [reservations, selectedResources, pendingSort]);
+				.filter((r) => !r.round_id)
+				.filter((r) => touchesResources(r.occurrences, selectedResources))
+				.sort(pendingSort === "time" ? sortByDateAsc : sortByCreatedAsc),
+		[queue, selectedResources, pendingSort],
+	);
 
 	// Which pending reservations clash with another live one, and with what
 	const conflictsById = useMemo(
-		() => findConflicts(pendingReservations, reservations ?? []),
-		[pendingReservations, reservations],
+		() =>
+			findConflicts(pendingReservations, [...(queue ?? []), ...confirmed.data]),
+		[pendingReservations, queue, confirmed.data],
 	);
 	const conflictItems = useMemo(() => {
 		const byId = new Map<string, ConflictItem[]>();
@@ -668,14 +234,13 @@ function AdminDashboardPage() {
 	);
 	const visiblePending = filteredPending.slice(0, visibleCount);
 
-	// Summary strip: soonest upcoming request (falls back to the earliest overall)
+	// Summary strip: the soonest request (the list only holds upcoming ones)
 	const nextStart = useMemo(() => {
-		const starts = pendingReservations
-			.map(firstStart)
-			.filter((n) => n !== Number.MAX_SAFE_INTEGER);
-		const upcoming = starts.filter((n) => n >= Date.now());
-		const pool = upcoming.length > 0 ? upcoming : starts;
-		return pool.length > 0 ? new Date(Math.min(...pool)) : null;
+		const first = pendingReservations
+			.map((r) => r.occurrences?.[0]?.start_time)
+			.filter((s): s is string => Boolean(s))
+			.map((s) => new Date(s).getTime());
+		return first.length > 0 ? new Date(Math.min(...first)) : null;
 	}, [pendingReservations]);
 
 	// Only visible rows that can actually be decided here are selectable
@@ -761,23 +326,6 @@ function AdminDashboardPage() {
 	const handleBulkReject = (reason: string) =>
 		runBulk((id) => cancelReservation.mutateAsync({ id, reason }));
 
-	const handleBatchPrintConfirmed = async () => {
-		if (confirmedReservations.length === 0) return;
-
-		await Promise.all(
-			confirmedReservations.map((r) =>
-				updateReservation.mutateAsync({
-					id: r.id,
-					payload: { mark_printed: true },
-				}),
-			),
-		);
-
-		const ids = confirmedReservations.map((r) => r.id).join(",");
-		const url = `/contracts/batch-print?reservation_ids=${ids}`;
-		window.open(url, "_blank");
-	};
-
 	const tableProps = {
 		resourceMap,
 		onStatusChange: handleStatusChange,
@@ -791,7 +339,10 @@ function AdminDashboardPage() {
 		<PageContainer>
 			<PageHeader
 				title={t("hyvaksynnat", "Hyväksynnät")}
-				subtitle={t("hyvaksynnatKuvaus", "Päällekkäiset pyynnöt on merkitty.")}
+				subtitle={t(
+					"hyvaksynnatJonoKuvaus",
+					"Kaikki tulevat varauspyynnöt. Päällekkäiset pyynnöt on merkitty.",
+				)}
 				actions={
 					<>
 						<Button variant="outline" asChild>
@@ -800,32 +351,18 @@ function AdminDashboardPage() {
 								{t("varaustenTuontiJaVienti", "Varausten tuonti ja vienti")}
 							</Link>
 						</Button>
-						<Button
-							variant="outline"
-							disabled={confirmedReservations.length === 0}
-							onClick={handleBatchPrintConfirmed}
-							title={t(
-								"tulostaKaikkiSopimukset",
-								"Tulosta vahvistettujen varausten sopimukset ({{length}})",
-								{ length: confirmedReservations.length },
-							)}
-						>
-							<Printer size={16} aria-hidden="true" />
-							{t("tulostaSopimuksetMaara", "Tulosta sopimukset ({{length}})", {
-								length: confirmedReservations.length,
-							})}
+						<Button variant="outline" asChild>
+							<Link
+								to="/admin/schedule"
+								search={{ resources: selectedResources }}
+							>
+								<CalendarRange size={16} aria-hidden="true" />
+								{t("aikataulu", "Aikataulu")}
+							</Link>
 						</Button>
 					</>
 				}
 			/>
-
-			<FilterBar>
-				<PeriodNavigator
-					start={start}
-					months={months}
-					onChange={updateSearch}
-				/>
-			</FilterBar>
 
 			<ResourceFilterField
 				value={selectedResources}
@@ -997,13 +534,15 @@ function AdminDashboardPage() {
 										)}
 									</EmptyState>
 								) : (
-									<PeriodEmptyState
+									<EmptyState
 										icon={Check}
-										start={start}
-										months={months}
-										what={t("sanaOdottaviaVarauksia", "odottavia varauksia")}
-										onChange={updateSearch}
-									/>
+										title={t("eiOdottaviaPyyntoja", "Ei odottavia pyyntöjä")}
+									>
+										{t(
+											"eiOdottaviaPyyntojaKuvaus",
+											"Kaikki tulevat varauspyynnöt on käsitelty.",
+										)}
+									</EmptyState>
 								)}
 							</div>
 						)}
@@ -1051,41 +590,6 @@ function AdminDashboardPage() {
 							</div>
 						)}
 					</section>
-
-					<div className="space-y-3">
-						<HistorySection
-							title={t("vahvistetutVarauksetOtsikko", "Vahvistetut varaukset")}
-							count={confirmedReservations.length}
-							emptyText={t(
-								"eiVahvistettujaVarauksiaValitullaAikavlill",
-								"Ei vahvistettuja varauksia valitulla aikavälillä.",
-							)}
-						>
-							<ReservationTable
-								rows={confirmedReservations}
-								{...tableProps}
-								selectable={false}
-							/>
-						</HistorySection>
-
-						<HistorySection
-							title={t(
-								"hylatytJaPerututOtsikko",
-								"Hylätyt ja perutut varaukset",
-							)}
-							count={cancelledReservations.length}
-							emptyText={t(
-								"eiHylttyjVarauksiaValitullaAikavlill",
-								"Ei hylättyjä varauksia valitulla aikavälillä.",
-							)}
-						>
-							<ReservationTable
-								rows={cancelledReservations}
-								{...tableProps}
-								selectable={false}
-							/>
-						</HistorySection>
-					</div>
 				</>
 			)}
 		</PageContainer>
