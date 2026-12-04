@@ -366,3 +366,41 @@ async fn plain_users_get_no_moderation_access(pool: PgPool) {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(json["contact_email"], "requester@example.test");
 }
+
+#[sqlx::test]
+async fn moderators_see_the_hidden_resources_they_moderate(pool: PgPool) {
+    let env = setup(pool.clone()).await;
+    sqlx::query("UPDATE resources SET is_public = FALSE WHERE id = $1")
+        .bind(env.hall)
+        .execute(&pool)
+        .await
+        .unwrap();
+
+    let (_, json) = request(&env.app, "GET", "/resources", Some(&env.moderator), None).await;
+    assert!(
+        json.as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r["id"] == json!(env.hall))
+    );
+    let (status, _) = request(
+        &env.app,
+        "GET",
+        &format!("/resources/{}", env.hall),
+        Some(&env.moderator),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Everyone else still doesn't see it
+    let (status, _) = request(
+        &env.app,
+        "GET",
+        &format!("/resources/{}", env.hall),
+        Some(&env.requester),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+}

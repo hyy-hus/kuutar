@@ -16,12 +16,13 @@ use crate::{
 };
 
 /// Fetches resources. Non-admins get public resources, plus non-public ones their group can
-/// see (visibility groups) or reserve.
+/// see (visibility groups) or reserve, and the ones they moderate.
 /// `group_id` is the requesting user's group, used to compute `can_reserve`.
 pub async fn list_all(
     pool: &PgPool,
     is_admin: bool,
     group_id: Option<Uuid>,
+    user_id: Option<Uuid>,
 ) -> Result<Vec<Resource>, AppError> {
     let resources = sqlx::query_as!(
         Resource,
@@ -49,11 +50,18 @@ pub async fn list_all(
                OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = r.id AND vg.group_id = $2)
                OR (r.reservation_restricted AND EXISTS (
                    SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = $2
-               )))
+               ))
+               -- Moderators always see what they moderate
+               OR EXISTS (
+                   SELECT 1 FROM moderators m
+                   WHERE (m.resource_id = r.id OR m.collection_id = r.collection_id)
+                     AND (m.user_id = $3 OR m.group_id = $2)
+               ))
         ORDER BY r.name ASC
         "#,
         is_admin,
-        group_id
+        group_id,
+        user_id
     )
     .fetch_all(pool)
     .await?;
@@ -67,6 +75,7 @@ pub async fn find_by_id(
     id: Uuid,
     is_admin: bool,
     group_id: Option<Uuid>,
+    user_id: Option<Uuid>,
 ) -> Result<Resource, AppError> {
     let resource = sqlx::query_as!(
         Resource,
@@ -95,11 +104,18 @@ pub async fn find_by_id(
                OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = r.id AND vg.group_id = $2)
                OR (r.reservation_restricted AND EXISTS (
                    SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = $2
-               )))
+               ))
+               -- Moderators always see what they moderate
+               OR EXISTS (
+                   SELECT 1 FROM moderators m
+                   WHERE (m.resource_id = r.id OR m.collection_id = r.collection_id)
+                     AND (m.user_id = $4 OR m.group_id = $2)
+               ))
         "#,
         is_admin,
         group_id,
-        id
+        id,
+        user_id
     )
     .fetch_optional(pool)
     .await?
@@ -268,7 +284,7 @@ pub async fn create(pool: &PgPool, dto: CreateResource) -> Result<Resource, AppE
 
     tx.commit().await?;
 
-    find_by_id(pool, id, true, None).await
+    find_by_id(pool, id, true, None, None).await
 }
 
 pub async fn update(pool: &PgPool, id: Uuid, dto: UpdateResource) -> Result<Resource, AppError> {
@@ -376,7 +392,7 @@ pub async fn update(pool: &PgPool, id: Uuid, dto: UpdateResource) -> Result<Reso
 
     tx.commit().await?;
 
-    find_by_id(pool, id, true, None).await
+    find_by_id(pool, id, true, None, None).await
 }
 
 pub async fn soft_delete(pool: &PgPool, id: Uuid) -> Result<(), AppError> {
