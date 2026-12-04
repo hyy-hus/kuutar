@@ -871,11 +871,13 @@ pub async fn should_auto_confirm(
     Ok(blocking == 0)
 }
 
-/// Checks each occurrence against its resource's minimum and maximum duration, then against
-/// its `reservable_until` boundary. Admins bypass both. Resources are loaded in one query.
+/// Checks each occurrence against its resource's minimum and maximum duration, then, with
+/// `apply_window`, against its booking window. Admins bypass both. Resources are loaded in
+/// one query.
 pub async fn validate_resource_limits(
     pool: &PgPool,
     is_admin: bool,
+    apply_window: bool,
     occurrences: &[CreateOccurrencePayload],
 ) -> Result<(), AppError> {
     if is_admin || occurrences.is_empty() {
@@ -885,7 +887,7 @@ pub async fn validate_resource_limits(
     let resource_ids: Vec<Uuid> = occurrences.iter().map(|o| o.resource_id).collect();
     let limits: HashMap<Uuid, _> = sqlx::query!(
         r#"
-        SELECT id, name, min_duration_minutes, max_duration_minutes, reservable_until
+        SELECT id, name, min_duration_minutes, max_duration_minutes
         FROM resources
         WHERE id = ANY($1) AND deleted_at IS NULL
         "#,
@@ -924,19 +926,57 @@ pub async fn validate_resource_limits(
         }
     }
 
-    for occ in occurrences {
-        if let Some(res) = limits.get(&occ.resource_id)
-            && let Some(until) = res.reservable_until
-            && occ.end_time > until
-        {
-            return Err(AppError::BadRequest(format!(
-                "Resurssia '{}' voi varata vain kuupäivään {} asti.",
-                res.name,
-                until.format("%d.%m.%Y")
-            )));
-        }
+    if apply_window {
+        let names: HashMap<Uuid, String> = limits
+            .iter()
+            .map(|(id, row)| (*id, row.name.clone()))
+            .collect();
+        validate_booking_windows(pool, occurrences, &names).await?;
     }
 
+    Ok(())
+}
+
+/// Every occurrence must start inside its resource's booking window (see `settings::window`)
+async fn validate_booking_windows(
+    pool: &PgPool,
+    occurrences: &[CreateOccurrencePayload],
+    names: &HashMap<Uuid, String>,
+) -> Result<(), AppError> {
+    use crate::domains::settings::{db as settings_db, window};
+    use chrono_tz::Europe::Helsinki;
+
+    let ids: Vec<Uuid> = names.keys().copied().collect();
+    let rules = settings_db::resolved_windows(pool, &ids).await?;
+    let now = chrono::Utc::now();
+    for occ in occurrences {
+        let (Some(rule), Some(name)) = (rules.get(&occ.resource_id), names.get(&occ.resource_id))
+        else {
+            continue;
+        };
+        let state = window::state(*rule, now);
+        let Some(before) = state.reservable_before else {
+            continue;
+        };
+        if occ.start_time >= before {
+            // The last reservable day, in Helsinki time
+            let last_day = (before - chrono::Duration::seconds(1)).with_timezone(&Helsinki);
+            let mut msg = format!(
+                "Resurssia '{}' voi tällä hetkellä varata vain {} asti.",
+                name,
+                last_day.format("%-d.%-m.%Y")
+            );
+            if let Some(opens) = state.next_opens_at {
+                let opens = opens.with_timezone(&Helsinki);
+                msg.push_str(&format!(
+                    " Seuraavat ajat avautuvat {} klo {}.",
+                    opens.format("%-d.%-m.%Y"),
+                    opens.format("%-H.%M")
+                ));
+            }
+            return Err(AppError::BadRequest(msg));
+        }
+    }
     Ok(())
 }
 

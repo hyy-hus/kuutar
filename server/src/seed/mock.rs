@@ -485,6 +485,14 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
         .bind(names(GROUPS))
         .execute(&mut *tx)
         .await?;
+    // The seeder set the default booking window; back to no limit
+    sqlx::query(
+        "UPDATE booking_settings SET booking_window_type = 'none', booking_window_days = NULL, \
+         booking_window_months = NULL, booking_window_open_day = NULL, \
+         booking_window_open_time = NULL, booking_window_until = NULL, updated_at = NOW()",
+    )
+    .execute(&mut *tx)
+    .await?;
     tx.commit().await?;
     Ok(())
 }
@@ -817,9 +825,10 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         };
         let id: Uuid = sqlx::query_scalar(
             "INSERT INTO resources (collection_id, name, description, allow_recurring, is_public, \
-             blocks_only, reservation_restricted, auto_confirm, reservable_until, \
+             blocks_only, reservation_restricted, auto_confirm, \
+             booking_window_type, booking_window_until, \
              min_duration_minutes, default_duration_minutes, max_duration_minutes, color, outlook_email) \
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id",
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING id",
         )
         .bind(collection_ids[s.c])
         .bind(s.name)
@@ -829,7 +838,9 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         .bind(s.blocks_only)
         .bind(s.restricted)
         .bind(s.auto_confirm)
-        .bind(until)
+        // A last date is a booking window of its own (bookable through that day)
+        .bind(if until.is_some() { "until" } else { "default" })
+        .bind(s.until_days.map(|d| opts.anchor + Duration::days(d)))
         .bind(min)
         .bind(def)
         .bind(max)
@@ -901,6 +912,34 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
             .position(|s| s.name == name)
             .expect("known resource")
     };
+
+    // --- Booking windows ------------------------------------------------------------------
+    // By default two months are open and the next month opens on the 1st at 09:00. The
+    // projector follows a rolling two weeks instead, and the tent has no window at all.
+    sqlx::query(
+        "UPDATE booking_settings SET booking_window_type = 'steps', booking_window_months = 2, \
+         booking_window_open_day = 1, booking_window_open_time = '09:00', updated_at = NOW()",
+    )
+    .execute(&mut *tx)
+    .await?;
+    for (name, sql) in [
+        (
+            "Projektori",
+            "UPDATE resources SET booking_window_type = 'rolling', booking_window_days = 14 \
+             WHERE name = $1 AND collection_id = ANY($2)",
+        ),
+        (
+            "Teltta",
+            "UPDATE resources SET booking_window_type = 'none' \
+             WHERE name = $1 AND collection_id = ANY($2)",
+        ),
+    ] {
+        sqlx::query(sql)
+            .bind(name)
+            .bind(&collection_ids)
+            .execute(&mut *tx)
+            .await?;
+    }
 
     // --- Restrictions and reservable blocks -----------------------------------------------
     // Global blackout around Christmas, exempting the admin office group.

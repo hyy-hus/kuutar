@@ -13,6 +13,7 @@ use crate::domains::reservations;
 use crate::domains::resources;
 use crate::domains::restrictions;
 use crate::domains::rounds;
+use crate::domains::settings;
 use crate::domains::stats;
 use crate::domains::users;
 
@@ -137,6 +138,8 @@ impl Modify for SecurityAddon {
         rounds::routes::get_allocation,
         rounds::routes::save_allocation,
         rounds::routes::complete_round,
+        settings::routes::get_booking_settings,
+        settings::routes::update_booking_settings,
 
         // Contracts
         contracts::routes::list_contracts,
@@ -226,6 +229,10 @@ impl Modify for SecurityAddon {
             rounds::models::Allocation,
             rounds::models::SaveAllocationPayload,
             rounds::models::CompleteRoundReport,
+            settings::models::WindowRule,
+            settings::models::WindowState,
+            settings::models::BookingSettings,
+            settings::models::UpdateBookingSettings,
             contracts::models::Contract,
             contracts::models::CreateContract,
             contracts::models::UpdateContract,
@@ -269,6 +276,7 @@ impl Modify for SecurityAddon {
         (name = "Restrictions", description = "Time restriction and group exemption management endpoints"),
         (name = "Reservable blocks", description = "Reservable time block management for blocks-only resources"),
         (name = "Rounds", description = "Reservation rounds: applications, randomized allocation and completion"),
+        (name = "Settings", description = "System-wide settings such as the default booking window"),
         (name = "Contracts", description = "Contract document management endpoints"),
         (name = "Email templates", description = "Editable notification email templates"),
         (name = "Stats", description = "System statistics and usage analytics endpoints")

@@ -633,3 +633,28 @@ async fn empty_description_clears_round_description(pool: PgPool) {
     assert_eq!(status, StatusCode::OK, "{round}");
     assert!(round["description"].is_null(), "{round}");
 }
+
+/// A round is how groups get a future period, so the booking window does not stop applications
+#[sqlx::test]
+async fn round_applications_ignore_the_booking_window(pool: PgPool) {
+    let env = setup(pool).await;
+    let (alice, _) = setup_user_in_group(&env.pool, Role::User, env.group_id).await;
+    // One day ahead: the third block (three days ahead) is outside the window
+    sqlx::query(
+        "UPDATE resources SET booking_window_type = 'rolling', booking_window_days = 1 WHERE id = $1",
+    )
+    .bind(env.resource_id)
+    .execute(&env.pool)
+    .await
+    .unwrap();
+
+    let (status, body) = request(
+        &env.app,
+        "POST",
+        "/reservations",
+        Some(&alice),
+        Some(application(env.round_id, env.resource_id, env.slots[2])),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+}

@@ -1,9 +1,11 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use sqlx::types::Json;
 use utoipa::ToSchema;
 use uuid::Uuid;
 use validator::Validate;
 
+use crate::domains::settings::models::{WindowRule, WindowState};
 use crate::utils::rich_text::{LocalizedRichText, validate_localized_rich_text};
 use crate::utils::trim::{deserialize_trimmed_option_string, deserialize_trimmed_string};
 
@@ -18,7 +20,12 @@ pub struct Resource {
     pub allow_recurring: bool,
     /// When true, non-admin users can only reserve whole reservable blocks
     pub blocks_only: bool,
-    pub reservable_until: Option<DateTime<Utc>>,
+    /// This resource's booking window setting; `default` follows the system-wide window
+    #[schema(value_type = WindowRule)]
+    pub booking_window: Json<WindowRule>,
+    /// Where the window this resource follows stands right now (always set in responses)
+    #[schema(value_type = WindowState)]
+    pub booking_window_state: Option<Json<WindowState>>,
     /// When false, the resource is visible only to admins, `visible_group_ids` and groups
     /// that may reserve it
     pub is_public: bool,
@@ -77,7 +84,8 @@ pub struct CreateResource {
     #[serde(default)]
     pub blocks_only: bool,
 
-    pub reservable_until: Option<DateTime<Utc>>,
+    /// How far ahead non-admins can reserve; omitted means `default`
+    pub booking_window: Option<WindowRule>,
 
     #[serde(default = "default_true")]
     pub is_public: bool,
@@ -170,7 +178,8 @@ pub struct UpdateResource {
 
     pub blocks_only: Option<bool>,
 
-    pub reservable_until: Option<DateTime<Utc>>,
+    /// Replaces the booking window setting
+    pub booking_window: Option<WindowRule>,
 
     pub is_public: Option<bool>,
 

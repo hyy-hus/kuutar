@@ -3,7 +3,6 @@ import { Loader2, Save } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AccessSummary } from "#/components/AccessSummary";
 import { ChipSelect } from "#/components/ChipSelect";
-import { DateInput } from "#/components/DateInput";
 import { FormDetails } from "#/components/FormDetails";
 import { FormSection } from "#/components/FormSection";
 import { GroupChecklist } from "#/components/GroupChecklist";
@@ -13,8 +12,8 @@ import { useCollections } from "#/hooks/useCollections";
 import { getLocalizedText, useContracts } from "#/hooks/useContracts";
 import { useGroups } from "#/hooks/useGroups";
 import type { CreateResource } from "#/hooks/useResorces";
+import { useBookingSettings } from "#/hooks/useSettings";
 import { cn } from "#/utils/cn";
-import { formatYYYYMMDD } from "#/utils/date";
 import { summarizeResourceAccess } from "#/utils/resourceAccess";
 import {
 	getResourceColor,
@@ -25,14 +24,13 @@ import {
 	compactLocalizedRichText,
 	toLocalizedRichText,
 } from "#/utils/richText";
+import { BookingWindowFields, WindowSummary } from "./BookingWindowFields";
 import { Button } from "./Button";
 import { Input } from "./Input";
 import { Select } from "./Select";
 import { StickyFormActions } from "./StickyFormActions";
 
-export interface ResourceFormValues
-	extends Omit<CreateResource, "reservable_until"> {
-	reservable_until?: string | null;
+export interface ResourceFormValues extends CreateResource {
 	is_public?: boolean;
 	visibility_group_ids?: string[];
 	color?: string | null;
@@ -55,13 +53,6 @@ interface ResourceFormProps {
 	onCancel?: () => void;
 }
 
-/** Turns an ISO timestamp into the YYYY-MM-DD value of a date input */
-const toDateInputValue = (isoStr?: string | null) => {
-	if (!isoStr) return "";
-	const date = new Date(isoStr);
-	return Number.isNaN(date.getTime()) ? "" : formatYYYYMMDD(date);
-};
-
 export function ResourceForm({
 	defaultValues,
 	onSubmit,
@@ -70,6 +61,7 @@ export function ResourceForm({
 	onCancel,
 }: ResourceFormProps) {
 	const { t, i18n } = useTranslation();
+	const { data: bookingSettings } = useBookingSettings();
 	const { data: collections, isLoading: loadingCollections } = useCollections();
 	const { data: contracts, isLoading: loadingContracts } = useContracts({
 		active_only: true,
@@ -97,20 +89,15 @@ export function ResourceForm({
 			auto_confirm_group_ids: defaultValues?.auto_confirm_group_ids ?? [],
 			color: defaultValues?.color ?? "",
 			outlook_email: defaultValues?.outlook_email ?? "",
-			reservable_until: toDateInputValue(defaultValues?.reservable_until),
+			booking_window: defaultValues?.booking_window ?? { type: "default" },
 			contract_ids: defaultValues?.contract_ids ?? [],
 		},
 		onSubmit: async ({ value }) => {
-			const formattedUntil = value.reservable_until
-				? new Date(`${value.reservable_until}T23:59:59.999Z`).toISOString()
-				: null;
-
 			await onSubmit({
 				...value,
 				// An empty object clears a stored description; null would keep it
 				description: compactLocalizedRichText(value.description) ?? {},
 				is_public: value.is_public ?? false,
-				reservable_until: formattedUntil,
 			});
 		},
 	});
@@ -578,31 +565,29 @@ export function ResourceForm({
 						"Rajat koskevat muita kuin ylläpitäjiä.",
 					)}
 				>
-					{/* Reservable Until Cutoff Date */}
-					<form.Field name="reservable_until">
+					{/* How far ahead users can reserve */}
+					<form.Field name="booking_window">
 						{(field) => (
 							<div className="space-y-1">
-								<label
-									htmlFor={field.name}
-									className="text-sm font-medium text-stone-900 dark:text-stone-100"
-								>
-									{t(
-										"varattavissaAsti",
-										"Varattavissa enintään päivämäärään asti",
-									)}
-								</label>
-								<DateInput
-									id={field.name}
-									value={field.state.value}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
+								<span className="text-sm font-medium text-stone-900 dark:text-stone-100">
+									{t("varausikkuna", "Varausikkuna")}
+								</span>
+								<BookingWindowFields
+									allowDefault
+									value={field.state.value ?? { type: "default" }}
+									onChange={(rule) => field.handleChange(rule)}
+									defaultSummary={
+										<>
+											{t(
+												"ikkunaOletusKuvaus",
+												"Seuraa varausasetusten oletusta.",
+											)}{" "}
+											<WindowSummary
+												state={bookingSettings?.booking_window_state}
+											/>
+										</>
+									}
 								/>
-								<p className="text-xs text-stone-600 dark:text-stone-400">
-									{t(
-										"varattavissaAstiOhje",
-										"Jätä tyhjäksi, jos varauksille ei ole takarajaa.",
-									)}
-								</p>
 							</div>
 						)}
 					</form.Field>
