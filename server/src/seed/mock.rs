@@ -14,6 +14,8 @@ use uuid::Uuid;
 pub const MOCK_DOMAIN: &str = "example.test";
 pub const ADMIN_EMAIL: &str = "admin@example.test";
 pub const USER_EMAIL: &str = "user@example.test";
+/// Moderates the Juhlatilat collection
+pub const MODERATOR_EMAIL: &str = "moderator@example.test";
 
 const GROUPS: &[&str] = &[
     "Hallinto (Admin Office)",
@@ -912,6 +914,32 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
             .position(|s| s.name == name)
             .expect("known resource")
     };
+
+    // --- Moderators ----------------------------------------------------------------------
+    // moderator@example.test decides the party venues (the whole Juhlatilat collection), and the
+    // staff group the projector. Added outside the random user loop to keep the rest stable.
+    let moderator_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO users (group_id, email, password_hash, role, name, language) \
+         VALUES ($1, $2, $3, 'user', 'Dev Moderator', 'fi') RETURNING id",
+    )
+    .bind(staff_group)
+    .bind(MODERATOR_EMAIL)
+    .bind(&opts.password_hash)
+    .fetch_one(&mut *tx)
+    .await?;
+    sqlx::query("INSERT INTO moderators (collection_id, user_id) VALUES ($1, $2)")
+        .bind(collection_ids[0])
+        .bind(moderator_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "INSERT INTO moderators (resource_id, group_id) \
+         SELECT id, $2 FROM resources WHERE name = 'Projektori' AND collection_id = ANY($1)",
+    )
+    .bind(&collection_ids)
+    .bind(staff_group)
+    .execute(&mut *tx)
+    .await?;
 
     // --- Booking windows ------------------------------------------------------------------
     // By default two months are open and the next month opens on the 1st at 09:00. The

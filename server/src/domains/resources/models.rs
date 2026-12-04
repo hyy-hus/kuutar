@@ -119,6 +119,11 @@ pub struct CreateResource {
 
     pub contract_ids: Option<Vec<Uuid>>,
 
+    /// Users who decide this resource's reservations; replaces the set when given
+    pub moderator_user_ids: Option<Vec<Uuid>>,
+    /// Groups whose members decide this resource's reservations; replaces the set when given
+    pub moderator_group_ids: Option<Vec<Uuid>>,
+
     /// Outlook room/equipment mailbox whose invites are shown as reservations of this resource
     #[validate(custom(function = "validate_outlook_email"))]
     pub outlook_email: Option<String>,
@@ -213,6 +218,11 @@ pub struct UpdateResource {
     pub color: Option<String>,
 
     pub contract_ids: Option<Vec<Uuid>>,
+
+    /// Users who decide this resource's reservations; replaces the set when given
+    pub moderator_user_ids: Option<Vec<Uuid>>,
+    /// Groups whose members decide this resource's reservations; replaces the set when given
+    pub moderator_group_ids: Option<Vec<Uuid>>,
 
     /// Outlook mailbox; an empty string clears it
     #[validate(custom(function = "validate_outlook_email"))]

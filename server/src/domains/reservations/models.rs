@@ -209,6 +209,10 @@ pub struct ListReservationsQuery {
     /// Admins only, with `status=pending` and no dates: requests whose every occurrence has
     /// already ended, so they can be cleaned up from the approval queue.
     pub ended: Option<bool>,
+    /// Admins and moderators: reservations of every status, with contact details. For a
+    /// moderator only those touching a resource they moderate (all of their occurrences in
+    /// the range are listed, so the client can tell whether they may decide).
+    pub moderated: Option<bool>,
 }
 
 impl ListReservationsQuery {

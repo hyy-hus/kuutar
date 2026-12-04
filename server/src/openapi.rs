@@ -6,6 +6,7 @@ use crate::domains::collections;
 use crate::domains::contracts;
 use crate::domains::email_templates;
 use crate::domains::groups;
+use crate::domains::moderation;
 use crate::domains::news;
 use crate::domains::outlook_sync;
 use crate::domains::reservable_blocks;
@@ -73,6 +74,7 @@ impl Modify for SecurityAddon {
         collections::routes::create_collection,
         collections::routes::update_collection,
         collections::routes::delete_collection,
+        collections::routes::get_collection_moderators,
 
         // News
         news::routes::list_news,
@@ -91,6 +93,7 @@ impl Modify for SecurityAddon {
         resources::routes::create_resource,
         resources::routes::update_resource,
         resources::routes::delete_resource,
+        resources::routes::get_resource_moderators,
 
         // Groups
         groups::routes::list_groups,
@@ -230,6 +233,7 @@ impl Modify for SecurityAddon {
             rounds::models::SaveAllocationPayload,
             rounds::models::CompleteRoundReport,
             settings::models::WindowRule,
+            moderation::models::Moderators,
             settings::models::WindowState,
             settings::models::BookingSettings,
             settings::models::UpdateBookingSettings,

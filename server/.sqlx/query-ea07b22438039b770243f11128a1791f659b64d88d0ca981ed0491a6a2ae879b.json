@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO moderators (resource_id, collection_id, group_id)\n            SELECT $1, $2, g FROM UNNEST($3::uuid[]) AS g\n            ON CONFLICT DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ea07b22438039b770243f11128a1791f659b64d88d0ca981ed0491a6a2ae879b"
+}

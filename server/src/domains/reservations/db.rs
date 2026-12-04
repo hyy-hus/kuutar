@@ -29,6 +29,9 @@ pub async fn list_filtered(
     is_admin: bool,
     target_user_id: Option<Uuid>,
     viewer_group_id: Option<Uuid>,
+    // Only reservations touching one of these; all their occurrences in the range are still
+    // returned, so callers can tell whether every resource is in the set (moderators)
+    touching: Option<&[Uuid]>,
 ) -> Result<Vec<ReservationWithOccurrences>, AppError> {
     let sees_all = is_admin || target_user_id.is_some();
     let reservation_ids = sqlx::query_scalar!(
@@ -43,6 +46,7 @@ pub async fn list_filtered(
           AND ($4::reservation_status IS NULL OR r.status = $4)
           AND ($5::uuid IS NULL OR r.user_id = $5)
           AND ($8::uuid IS NULL OR r.round_id = $8)
+          AND ($9::uuid[] IS NULL OR o.resource_id = ANY($9))
           AND ($6 OR EXISTS (
               SELECT 1 FROM resources rs
               WHERE rs.id = o.resource_id
@@ -60,7 +64,8 @@ pub async fn list_filtered(
         target_user_id,
         sees_all,
         viewer_group_id,
-        round_id
+        round_id,
+        touching
     )
     .fetch_all(pool)
     .await?;

@@ -5,6 +5,7 @@ use sqlx::types::Json;
 
 use super::models::{CreateResource, Resource, UpdateResource};
 use crate::{
+    domains::moderation::db::{self as moderation_db, Target},
     domains::settings::{
         db as settings_db,
         models::{WindowColumns, WindowRule, WindowState},
@@ -245,6 +246,14 @@ pub async fn create(pool: &PgPool, dto: CreateResource) -> Result<Resource, AppE
         replace_auto_confirm_groups(&mut tx, id, group_ids).await?;
     }
 
+    moderation_db::replace(
+        &mut tx,
+        Target::Resource(id),
+        dto.moderator_user_ids.as_deref(),
+        dto.moderator_group_ids.as_deref(),
+    )
+    .await?;
+
     if let Some(contract_ids) = dto.contract_ids {
         for contract_id in contract_ids {
             sqlx::query!(
@@ -340,6 +349,14 @@ pub async fn update(pool: &PgPool, id: Uuid, dto: UpdateResource) -> Result<Reso
     if let Some(group_ids) = &dto.auto_confirm_group_ids {
         replace_auto_confirm_groups(&mut tx, id, group_ids).await?;
     }
+
+    moderation_db::replace(
+        &mut tx,
+        Target::Resource(id),
+        dto.moderator_user_ids.as_deref(),
+        dto.moderator_group_ids.as_deref(),
+    )
+    .await?;
 
     if let Some(contract_ids) = dto.contract_ids {
         sqlx::query!("DELETE FROM resource_contracts WHERE resource_id = $1", id)
