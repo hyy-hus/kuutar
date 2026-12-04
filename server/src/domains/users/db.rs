@@ -1,4 +1,4 @@
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::models::{CreateUser, Role, UpdateUser, User};
@@ -8,10 +8,10 @@ pub async fn list_users(pool: &PgPool) -> Result<Vec<User>, AppError> {
     let users = sqlx::query_as!(
         User,
         r#"
-        SELECT id, group_id, name, email, default_contact_person, default_contact_email, default_contact_phone, language, role AS "role: Role", created_at, updated_at
-        FROM users
-        WHERE deleted_at IS NULL
-        ORDER BY name ASC, email ASC
+        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.created_at, u.updated_at
+        FROM users u
+        WHERE u.deleted_at IS NULL
+        ORDER BY u.name ASC, u.email ASC
         "#
     )
     .fetch_all(pool)
@@ -21,20 +21,79 @@ pub async fn list_users(pool: &PgPool) -> Result<Vec<User>, AppError> {
 }
 
 pub async fn get_user(pool: &PgPool, id: Uuid) -> Result<User, AppError> {
-    let user = sqlx::query_as!(
+    get_user_in(pool, id).await
+}
+
+async fn get_user_in<'e, E>(executor: E, id: Uuid) -> Result<User, AppError>
+where
+    E: sqlx::PgExecutor<'e>,
+{
+    sqlx::query_as!(
         User,
         r#"
-        SELECT id, group_id, name, email, default_contact_person, default_contact_email, default_contact_phone, language, role AS "role: Role", created_at, updated_at
-        FROM users
-        WHERE id = $1 AND deleted_at IS NULL
+        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.created_at, u.updated_at
+        FROM users u
+        WHERE u.id = $1 AND u.deleted_at IS NULL
         "#,
         id
     )
-    .fetch_optional(pool)
+    .fetch_optional(executor)
     .await?
-    .ok_or(AppError::NotFound)?;
+    .ok_or(AppError::NotFound)
+}
 
-    Ok(user)
+/// The groups a user belongs to, for access checks (read per request, never from the token)
+pub async fn group_ids(pool: &PgPool, user_id: Uuid) -> Result<Vec<Uuid>, AppError> {
+    Ok(sqlx::query_scalar!(
+        "SELECT group_id FROM user_groups WHERE user_id = $1 ORDER BY group_id",
+        user_id
+    )
+    .fetch_all(pool)
+    .await?)
+}
+
+/// The caller's groups, or none for a guest
+pub async fn group_ids_of(
+    pool: &PgPool,
+    user: Option<&crate::domains::auth::extractor::AuthUser>,
+) -> Result<Vec<Uuid>, AppError> {
+    match user {
+        Some(user) => group_ids(pool, user.id).await,
+        None => Ok(Vec::new()),
+    }
+}
+
+/// Replaces a user's groups; unknown or deleted groups are refused
+pub async fn replace_user_groups(
+    tx: &mut PgConnection,
+    user_id: Uuid,
+    group_ids: &[Uuid],
+) -> Result<(), AppError> {
+    let unique: std::collections::HashSet<_> = group_ids.iter().collect();
+    let found = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "n!" FROM groups WHERE id = ANY($1) AND deleted_at IS NULL"#,
+        group_ids
+    )
+    .fetch_one(&mut *tx)
+    .await?;
+    if found as usize != unique.len() {
+        return Err(AppError::BadRequest("Tuntematon ryhmä.".to_string()));
+    }
+    sqlx::query!("DELETE FROM user_groups WHERE user_id = $1", user_id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query!(
+        r#"
+        INSERT INTO user_groups (user_id, group_id)
+        SELECT $1, g FROM UNNEST($2::uuid[]) AS g
+        ON CONFLICT DO NOTHING
+        "#,
+        user_id,
+        group_ids
+    )
+    .execute(&mut *tx)
+    .await?;
+    Ok(())
 }
 
 pub async fn create_user(
@@ -42,21 +101,23 @@ pub async fn create_user(
     payload: &CreateUser,
     password_hash: &str,
 ) -> Result<User, AppError> {
-    let user = sqlx::query_as!(
-        User,
+    let mut tx = pool.begin().await?;
+    let id = sqlx::query_scalar!(
         r#"
-        INSERT INTO users (group_id, name, email, password_hash, language)
-        VALUES ($1, $2, $3, $4, COALESCE($5, 'fi'))
-        RETURNING id, group_id, name, email, default_contact_person, default_contact_email, default_contact_phone, language, role AS "role: Role", created_at, updated_at
+        INSERT INTO users (name, email, password_hash, language)
+        VALUES ($1, $2, $3, COALESCE($4, 'fi'))
+        RETURNING id
         "#,
-        payload.group_id,
         payload.name,
         payload.email.to_lowercase(),
         password_hash,
         payload.language
     )
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await?;
+    replace_user_groups(&mut tx, id, &payload.group_ids).await?;
+    let user = get_user_in(&mut *tx, id).await?;
+    tx.commit().await?;
 
     Ok(user)
 }
@@ -67,36 +128,41 @@ pub async fn update_user(
     payload: &UpdateUser,
     new_password_hash: Option<&str>,
 ) -> Result<User, AppError> {
-    let user = sqlx::query_as!(
-        User,
+    let mut tx = pool.begin().await?;
+    let updated = sqlx::query!(
         r#"
         UPDATE users
-        SET 
+        SET
             name = COALESCE($1, name),
             email = COALESCE($2, email),
             password_hash = COALESCE($3, password_hash),
-            group_id = COALESCE($4, group_id),
-            default_contact_person = CASE WHEN $5::text IS NULL THEN default_contact_person ELSE NULLIF($5, '') END,
-            default_contact_email = CASE WHEN $6::text IS NULL THEN default_contact_email ELSE NULLIF($6, '') END,
-            default_contact_phone = CASE WHEN $7::text IS NULL THEN default_contact_phone ELSE NULLIF($7, '') END,
-            language = COALESCE($8, language),
+            default_contact_person = CASE WHEN $4::text IS NULL THEN default_contact_person ELSE NULLIF($4, '') END,
+            default_contact_email = CASE WHEN $5::text IS NULL THEN default_contact_email ELSE NULLIF($5, '') END,
+            default_contact_phone = CASE WHEN $6::text IS NULL THEN default_contact_phone ELSE NULLIF($6, '') END,
+            language = COALESCE($7, language),
             updated_at = NOW()
-        WHERE id = $9 AND deleted_at IS NULL
-        RETURNING id, group_id, name, email, default_contact_person, default_contact_email, default_contact_phone, language, role AS "role: Role", created_at, updated_at
+        WHERE id = $8 AND deleted_at IS NULL
         "#,
         payload.name,
         payload.email.as_ref().map(|e| e.to_lowercase()),
         new_password_hash,
-        payload.group_id,
         payload.default_contact_person,
         payload.default_contact_email.as_ref().map(|e| e.to_lowercase()),
         payload.default_contact_phone,
         payload.language,
         id
     )
-    .fetch_optional(pool)
+    .execute(&mut *tx)
     .await?
-    .ok_or(AppError::NotFound)?;
+    .rows_affected();
+    if updated == 0 {
+        return Err(AppError::NotFound);
+    }
+    if let Some(group_ids) = &payload.group_ids {
+        replace_user_groups(&mut tx, id, group_ids).await?;
+    }
+    let user = get_user_in(&mut *tx, id).await?;
+    tx.commit().await?;
 
     Ok(user)
 }
@@ -160,7 +226,7 @@ mod tests {
         let group_id = setup_test_group(&pool).await;
 
         let payload = CreateUser {
-            group_id,
+            group_ids: vec![group_id],
             name: "Test User".to_string(),
             email: "testuser@example.com".to_string(),
             password: "password123".to_string(),
@@ -173,7 +239,7 @@ mod tests {
 
         assert_eq!(created.name, "Test User");
         assert_eq!(created.email, "testuser@example.com");
-        assert_eq!(created.group_id, group_id);
+        assert_eq!(created.group_ids, vec![group_id]);
         assert_eq!(created.role, Role::User);
 
         let fetched = get_user(&pool, created.id)
@@ -193,7 +259,7 @@ mod tests {
         let u1 = create_user(
             &pool,
             &CreateUser {
-                group_id,
+                group_ids: vec![group_id],
                 name: "Zeta User".to_string(),
                 email: "zeta@example.com".to_string(),
                 password: "password123".to_string(),
@@ -207,7 +273,7 @@ mod tests {
         let u2 = create_user(
             &pool,
             &CreateUser {
-                group_id,
+                group_ids: vec![group_id],
                 name: "Alpha User".to_string(),
                 email: "alpha@example.com".to_string(),
                 password: "password123".to_string(),
@@ -237,7 +303,7 @@ mod tests {
         let created = create_user(
             &pool,
             &CreateUser {
-                group_id,
+                group_ids: vec![group_id],
                 name: "Old Name".to_string(),
                 email: "old@example.com".to_string(),
                 password: "password123".to_string(),
@@ -255,7 +321,7 @@ mod tests {
                 name: Some("New Name".to_string()),
                 email: Some("new@example.com".to_string()),
                 password: None,
-                group_id: None,
+                group_ids: None,
                 default_contact_person: Some("Contact Person".to_string()),
                 default_contact_email: Some("Contact@Example.com".to_string()),
                 default_contact_phone: Some("+358401234567".to_string()),
@@ -287,7 +353,7 @@ mod tests {
                 name: None,
                 email: None,
                 password: None,
-                group_id: None,
+                group_ids: None,
                 default_contact_person: Some(String::new()),
                 default_contact_email: None,
                 default_contact_phone: None,

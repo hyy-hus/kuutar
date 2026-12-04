@@ -42,7 +42,9 @@ pub struct SessionInfo {
 
 #[derive(Deserialize, Validate, ToSchema)]
 pub struct RegisterPayload {
-    pub group_id: Uuid,
+    /// Groups the new user joins; none is fine
+    #[serde(default)]
+    pub group_ids: Vec<Uuid>,
 
     #[serde(deserialize_with = "deserialize_trimmed_string")]
     #[validate(length(min = 1, message = "Name is required"))]
@@ -105,7 +107,7 @@ impl fmt::Debug for AuthTokens {
 impl fmt::Debug for RegisterPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("RegisterPayload")
-            .field("group_id", &self.group_id)
+            .field("group_ids", &self.group_ids)
             .field("name", &self.name)
             .field("email", &self.email)
             .field("password", &Redacted)
@@ -150,7 +152,7 @@ mod tests {
     #[test]
     fn test_register_payload_valid() {
         let payload = RegisterPayload {
-            group_id: Uuid::new_v4(),
+            group_ids: vec![Uuid::new_v4()],
             name: "Test User".to_string(),
             email: "user@example.com".to_string(),
             password: "securepassword123".to_string(),
@@ -162,7 +164,7 @@ mod tests {
     #[test]
     fn test_register_payload_invalid_email() {
         let payload = RegisterPayload {
-            group_id: Uuid::new_v4(),
+            group_ids: vec![Uuid::new_v4()],
             name: "Test User".to_string(),
             email: "not-an-email".to_string(),
             password: "securepassword123".to_string(),
@@ -178,7 +180,7 @@ mod tests {
     #[test]
     fn test_register_payload_short_password() {
         let payload = RegisterPayload {
-            group_id: Uuid::new_v4(),
+            group_ids: vec![Uuid::new_v4()],
             name: "Test User".to_string(),
             email: "user@example.com".to_string(),
             password: "short".to_string(), // < 8 characters
@@ -286,7 +288,7 @@ mod tests {
             code: "123456".into(),
         };
         let register = RegisterPayload {
-            group_id: Uuid::nil(),
+            group_ids: vec![],
             name: "Test".into(),
             email: "user@example.test".into(),
             password: "hunter2-secret".into(),

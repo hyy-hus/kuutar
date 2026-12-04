@@ -37,7 +37,7 @@ async fn test_auth_full_lifecycle(pool: PgPool) {
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
-                "group_id": group_id,
+                "group_ids": [group_id],
                 "name": "Test User",
                 "email": "  user@example.com  ", // Tests custom trim deserializer
                 "password": "securepassword123"
@@ -155,7 +155,7 @@ async fn test_auth_error_handling(pool: PgPool) {
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
-                "group_id": group_id,
+                "group_ids": [group_id],
                 "name": "Test User",
                 "email": "user@example.com",
                 "password": "123" // < 8 characters
@@ -173,7 +173,7 @@ async fn test_auth_error_handling(pool: PgPool) {
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
-                "group_id": group_id,
+                "group_ids": [group_id],
                 "name": "Test User",
                 "email": "not-an-email",
                 "password": "validpassword123"
@@ -207,7 +207,7 @@ async fn test_auth_error_handling(pool: PgPool) {
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
             json!({
-                "group_id": group_id,
+                "group_ids": [group_id],
                 "name": "Test User",
                 "email": "valid@example.com",
                 "password": "correctpassword123"

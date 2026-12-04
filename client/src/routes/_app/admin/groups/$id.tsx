@@ -41,7 +41,7 @@ function ViewGroupPage() {
 		);
 
 	const members = (users ?? [])
-		.filter((u) => u.group_id === group.id)
+		.filter((u) => u.group_ids.includes(group.id))
 		.sort((a, b) => a.name.localeCompare(b.name, i18n.language));
 	const hasDescription =
 		getLocalizedPlainText(group.description, i18n.language) !== "";

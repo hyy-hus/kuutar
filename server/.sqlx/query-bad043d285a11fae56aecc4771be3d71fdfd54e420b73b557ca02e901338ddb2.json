@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH admin AS (\n            INSERT INTO users (email, password_hash, role)\n            VALUES (LOWER($2), $3, $4::user_role)\n            RETURNING id\n        )\n        INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM admin\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        {
+          "Custom": {
+            "name": "user_role",
+            "kind": {
+              "Enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "bad043d285a11fae56aecc4771be3d71fdfd54e420b73b557ca02e901338ddb2"
+}

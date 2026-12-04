@@ -229,7 +229,10 @@ function BatchRegisterUserPage() {
 					payload: {
 						name: row.name,
 						password: row.password,
-						group_id: moveExisting ? selectedGroupId : undefined,
+						// Added to the group; their other groups stay
+						group_ids: moveExisting
+							? [...new Set([...existing.group_ids, selectedGroupId])]
+							: undefined,
 						...contact,
 					},
 				};
@@ -241,7 +244,7 @@ function BatchRegisterUserPage() {
 					email: row.email,
 					name: row.name ?? "",
 					password: row.password ?? "",
-					group_id: selectedGroupId,
+					group_ids: [selectedGroupId],
 				},
 				contact: hasContact ? contact : undefined,
 			};
@@ -305,8 +308,8 @@ function BatchRegisterUserPage() {
 						className="h-4 w-4 accent-purple-600"
 					/>
 					{t(
-						"moveExistingToGroup",
-						"Siirrä myös olemassa olevat käyttäjät valittuun ryhmään",
+						"lisaaOlemassaOlevatRyhmaan",
+						"Lisää myös olemassa olevat käyttäjät valittuun ryhmään (muut ryhmät säilyvät)",
 					)}
 				</label>
 			</FormSection>

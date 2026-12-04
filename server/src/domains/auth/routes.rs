@@ -184,7 +184,6 @@ async fn issue_token_pair(
 ) -> Result<AuthTokens, AppError> {
     let access_token = jwt::encode_jwt_for_session(
         user.id,
-        user.group_id,
         user.role,
         Some(session.id),
         session.impersonator_id,

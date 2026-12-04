@@ -5,12 +5,13 @@ import { useTranslation } from "react-i18next";
 import { BackLink } from "#/components/BackLink";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
+import { Chip } from "#/components/Chip";
 import { DetailLayout } from "#/components/DetailLayout";
 import { LANGUAGE_LABELS } from "#/components/LanguageSelect";
 import { SessionList } from "#/components/SessionList";
 import { StatusChip } from "#/components/StatusChip";
 import { useImpersonation } from "#/hooks/useAuth";
-import { useGroup } from "#/hooks/useGroups";
+import { useGroups } from "#/hooks/useGroups";
 import {
 	useRevokeAllUserSessions,
 	useRevokeUserSession,
@@ -31,7 +32,10 @@ function ViewUserPage() {
 	const { id } = Route.useParams();
 	const navigate = useNavigate();
 	const { data: user, isLoading, isError } = useUser(id);
-	const { data: group } = useGroup(user?.group_id ?? "");
+	const { data: allGroups } = useGroups();
+	const userGroups = (allGroups ?? []).filter((g) =>
+		user?.group_ids.includes(g.id),
+	);
 	const deleteUser = useDeleteUser();
 	const { data: sessions } = useUserSessions(id);
 	const revokeSession = useRevokeUserSession(id);
@@ -164,20 +168,21 @@ function ViewUserPage() {
 				</h2>
 				<dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
 					<dt className="text-stone-600 dark:text-stone-400">
-						{t("ryhm", "Ryhmä")}
+						{t("ryhmat", "Ryhmät")}
 					</dt>
-					<dd>
-						{group ? (
-							<Link
-								to="/admin/groups/$id"
-								params={{ id: group.id }}
-								className="text-purple-700 hover:underline dark:text-purple-400"
-							>
-								{group.name}
-							</Link>
-						) : (
-							"—"
-						)}
+					<dd className="flex flex-wrap gap-1">
+						{userGroups.length > 0
+							? userGroups.map((group) => (
+									<Link
+										key={group.id}
+										to="/admin/groups/$id"
+										params={{ id: group.id }}
+										className="focus-ring rounded-sm"
+									>
+										<Chip>{group.name}</Chip>
+									</Link>
+								))
+							: t("eiRyhmaa", "Ei ryhmää")}
 					</dd>
 					<dt className="text-stone-600 dark:text-stone-400">
 						{t("kieli", "Kieli")}

@@ -395,8 +395,9 @@ export function ReservationForm({
 			(r) =>
 				r.auto_confirm &&
 				(r.auto_confirm_group_ids.length === 0 ||
-					(currentUser?.group_id !== undefined &&
-						r.auto_confirm_group_ids.includes(currentUser.group_id))),
+					(currentUser?.group_ids ?? []).some((g) =>
+						r.auto_confirm_group_ids.includes(g),
+					)),
 		);
 	// A new booking of one slot inside an open round becomes an application in it
 	const applicationRound =
@@ -888,7 +889,7 @@ export function ReservationForm({
 								restrictionConflicts={restrictionConflicts}
 								setRestrictionConflicts={setRestrictionConflicts}
 								isAdmin={isAdmin}
-								userGroupId={currentUser?.group_id}
+								userGroupIds={currentUser?.group_ids ?? []}
 								reservationId={reservationId}
 							/>
 						)}
@@ -1471,7 +1472,8 @@ interface AutomaticConflictCheckerProps {
 	) => void;
 	isAdmin: boolean;
 	/** Restrictions that exempt this group are not reported */
-	userGroupId?: string;
+	/** The user's groups; an exemption for any of them applies */
+	userGroupIds: readonly string[];
 	reservationId?: string;
 }
 
@@ -1486,7 +1488,7 @@ function AutomaticConflictChecker({
 	restrictionConflicts,
 	setRestrictionConflicts,
 	isAdmin,
-	userGroupId,
+	userGroupIds,
 	reservationId,
 }: AutomaticConflictCheckerProps) {
 	const { t } = useTranslation();
@@ -1537,7 +1539,7 @@ function AutomaticConflictChecker({
 				findRestrictionConflicts(
 					allOccurrences,
 					activeRestrictions,
-					userGroupId,
+					userGroupIds,
 				),
 			);
 		} else {
@@ -1566,7 +1568,7 @@ function AutomaticConflictChecker({
 		recurrence,
 		activeRestrictions,
 		isAdmin,
-		userGroupId,
+		userGroupIds,
 		reservationId,
 		mutateAsync,
 		setConflicts,

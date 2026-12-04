@@ -97,6 +97,18 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     .unwrap();
     assert_eq!((by_user, by_group), (1, 1));
 
+    // Users in several groups, and one in none
+    let (multi, none): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE n > 1), COUNT(*) FILTER (WHERE n = 0) FROM ( \
+             SELECT (SELECT COUNT(*) FROM user_groups ug WHERE ug.user_id = u.id) AS n \
+             FROM users u WHERE u.email LIKE '%@example.test') c",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(multi > 0, "no user in several groups");
+    assert_eq!(none, 1);
+
     // News covers every visibility level, a draft, a scheduled item and both highlight states,
     // and the dev user has unread news.
     assert_eq!(s.news, 12);

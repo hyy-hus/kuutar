@@ -58,9 +58,12 @@ pub async fn setup_user_in_group(pool: &PgPool, role: Role, group_id: Uuid) -> (
 
     let user_id = sqlx::query_scalar!(
         r#"
-        INSERT INTO users (group_id, email, password_hash, role)
-        VALUES ($1, $2, $3, $4::user_role)
-        RETURNING id
+        WITH u AS (
+            INSERT INTO users (email, password_hash, role)
+            VALUES ($2, $3, $4::user_role)
+            RETURNING id
+        ), m AS (INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u)
+        SELECT id AS "id!" FROM u
         "#,
         group_id,
         format!("user-{}@example.com", Uuid::new_v4()),
@@ -73,7 +76,6 @@ pub async fn setup_user_in_group(pool: &PgPool, role: Role, group_id: Uuid) -> (
 
     let token = jwt::encode_jwt(
         user_id,
-        group_id,
         role,
         &config.jwt_secret,
         config.jwt_expiration_seconds,

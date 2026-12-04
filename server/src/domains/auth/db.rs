@@ -9,7 +9,6 @@ use crate::{domains::users::models::Role, errors::AppError};
 
 pub struct UserAuthInfo {
     pub id: Uuid,
-    pub group_id: Uuid,
     pub email: String,
     pub password_hash: String,
     pub role: Role,
@@ -21,19 +20,21 @@ pub async fn create_user(
     payload: &RegisterPayload,
     hashed_password: &str,
 ) -> Result<UserAuthInfo, AppError> {
+    let mut tx = pool.begin().await?;
     let user = sqlx::query_as!(
         UserAuthInfo,
         r#"
-        INSERT INTO users (group_id, email, password_hash)
-        VALUES ($1, $2, $3)
-        RETURNING id, group_id, email, password_hash, role AS "role: Role"
+        INSERT INTO users (email, password_hash)
+        VALUES ($1, $2)
+        RETURNING id, email, password_hash, role AS "role: Role"
         "#,
-        payload.group_id,
         payload.email.to_lowercase(),
         hashed_password
     )
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await?;
+    crate::domains::users::db::replace_user_groups(&mut tx, user.id, &payload.group_ids).await?;
+    tx.commit().await?;
 
     Ok(user)
 }
@@ -43,7 +44,7 @@ pub async fn find_user_by_id(pool: &PgPool, id: Uuid) -> Result<Option<UserAuthI
     let user = sqlx::query_as!(
         UserAuthInfo,
         r#"
-        SELECT id, group_id, email, password_hash, role AS "role: Role"
+        SELECT id, email, password_hash, role AS "role: Role"
         FROM users
         WHERE id = $1 AND deleted_at IS NULL
         "#,
@@ -63,7 +64,7 @@ pub async fn find_user_by_email(
     let user = sqlx::query_as!(
         UserAuthInfo,
         r#"
-        SELECT id, group_id, email, password_hash, role AS "role: Role"
+        SELECT id, email, password_hash, role AS "role: Role"
         FROM users
         WHERE LOWER(email) = LOWER($1) AND deleted_at IS NULL
         "#,
@@ -220,7 +221,6 @@ pub async fn verify_and_consume_refresh_token(
             rt.user_agent,
             rt.ip,
             u.id AS user_id,
-            u.group_id,
             u.email,
             u.password_hash,
             u.role AS "role: Role"
@@ -240,7 +240,6 @@ pub async fn verify_and_consume_refresh_token(
     Ok((
         UserAuthInfo {
             id: row.user_id,
-            group_id: row.group_id,
             email: row.email,
             password_hash: row.password_hash,
             role: row.role,

@@ -8,8 +8,11 @@ use crate::{domains::users::models::Role, errors::AppError};
 /// Claims embedded inside every issued Access JWT
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Claims {
-    pub sub: Uuid,      // User ID
-    pub group_id: Uuid, // Group ID
+    pub sub: Uuid, // User ID
+    /// Legacy: the user's single group, in tokens issued before users could have several.
+    /// Never read; groups are looked up from `user_groups` when needed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group_id: Option<Uuid>,
     pub role: Role,
     pub exp: usize, // Expiration Unix Timestamp
     pub iat: usize, // Issued At Unix Timestamp
@@ -22,17 +25,15 @@ pub struct Claims {
     pub act: Option<Uuid>,
 }
 
-/// Encodes a JWT token with user_id, group_id, role, and an expiration TTL in seconds.
+/// Encodes a JWT token with user_id, role, and an expiration TTL in seconds.
 pub fn encode_jwt(
     user_id: Uuid,
-    group_id: Uuid,
     role: Role,
     secret: &str,
     expiration_seconds: u64,
 ) -> Result<String, AppError> {
     encode_jwt_for_session(
         user_id,
-        group_id,
         role,
         None,
         None,
@@ -45,7 +46,6 @@ pub fn encode_jwt(
 /// and records the admin behind an impersonation session.
 pub fn encode_jwt_for_session(
     user_id: Uuid,
-    group_id: Uuid,
     role: Role,
     session_id: Option<Uuid>,
     impersonator_id: Option<Uuid>,
@@ -57,7 +57,7 @@ pub fn encode_jwt_for_session(
 
     let claims = Claims {
         sub: user_id,
-        group_id,
+        group_id: None,
         role,
         exp: expire.timestamp() as usize,
         iat: now.timestamp() as usize,
@@ -94,16 +94,15 @@ mod tests {
     #[test]
     fn test_encode_and_decode_jwt_success() {
         let user_id = Uuid::new_v4();
-        let group_id = Uuid::new_v4();
         let role = Role::Admin;
 
-        let token = encode_jwt(user_id, group_id, role, TEST_SECRET, 900)
+        let token = encode_jwt(user_id, role, TEST_SECRET, 900)
             .expect("Encoding JWT should succeed");
 
         let claims = decode_jwt(&token, TEST_SECRET).expect("Decoding JWT should succeed");
 
         assert_eq!(claims.sub, user_id);
-        assert_eq!(claims.group_id, group_id);
+        assert_eq!(claims.group_id, None);
         assert_eq!(claims.role, Role::Admin);
     }
 
@@ -111,7 +110,6 @@ mod tests {
     fn test_jwt_session_claim_roundtrip_and_legacy_tokens() {
         let sid = Uuid::new_v4();
         let token = encode_jwt_for_session(
-            Uuid::new_v4(),
             Uuid::new_v4(),
             Role::User,
             Some(sid),
@@ -124,7 +122,7 @@ mod tests {
 
         // A token without a session claim still decodes
         let legacy =
-            encode_jwt(Uuid::new_v4(), Uuid::new_v4(), Role::User, TEST_SECRET, 900).unwrap();
+            encode_jwt(Uuid::new_v4(), Role::User, TEST_SECRET, 900).unwrap();
         let claims = decode_jwt(&legacy, TEST_SECRET).unwrap();
         assert_eq!(claims.sid, None);
         assert_eq!(claims.act, None);
@@ -134,7 +132,6 @@ mod tests {
     fn test_jwt_impersonator_claim_roundtrip() {
         let admin = Uuid::new_v4();
         let token = encode_jwt_for_session(
-            Uuid::new_v4(),
             Uuid::new_v4(),
             Role::User,
             Some(Uuid::new_v4()),
@@ -149,9 +146,8 @@ mod tests {
     #[test]
     fn test_decode_jwt_wrong_secret() {
         let user_id = Uuid::new_v4();
-        let group_id = Uuid::new_v4();
 
-        let token = encode_jwt(user_id, group_id, Role::User, TEST_SECRET, 900)
+        let token = encode_jwt(user_id, Role::User, TEST_SECRET, 900)
             .expect("Encoding JWT should succeed");
 
         let result = decode_jwt(&token, "wrong-secret-key-12345");
@@ -176,7 +172,8 @@ mod tests {
 
         let expired_claims = Claims {
             sub: user_id,
-            group_id,
+            // Tokens from before user_groups still carry the legacy field
+            group_id: Some(group_id),
             role: Role::User,
             exp: expired_time.timestamp() as usize,
             iat: (now - Duration::seconds(300)).timestamp() as usize,

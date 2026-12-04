@@ -40,7 +40,7 @@ async function setUp(request: APIRequestContext) {
 	});
 	const email = `member-${suffix}@example.com`;
 	await post("/users", {
-		group_id: group.id,
+		group_ids: [group.id],
 		name: `Member ${suffix}`,
 		email,
 		password: MEMBER_PASSWORD,

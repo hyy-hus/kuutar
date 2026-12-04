@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH u AS (\n            INSERT INTO users (email, password_hash, role)\n            VALUES ($2, $3, $4::user_role)\n            RETURNING id\n        ), m AS (INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u)\n        SELECT id AS \"id!\" FROM u\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        {
+          "Custom": {
+            "name": "user_role",
+            "kind": {
+              "Enum": [
+                "admin",
+                "user"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "870964c84f0a553c5a03938d083e2b245af47806bcb10ac7d908d83d2b6bd70f"
+}

@@ -53,7 +53,7 @@ test("a moderator approves requests for their resource only", async ({
 		name: `Other room ${suffix}`,
 	});
 	const user = (name: string) => ({
-		group_id: group.id,
+		group_ids: [group.id],
 		name: `${name} ${suffix}`,
 		email: `${name.toLowerCase()}-${suffix}@example.com`,
 		password: PASSWORD,

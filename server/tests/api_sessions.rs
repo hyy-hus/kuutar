@@ -64,7 +64,7 @@ async fn register(app: &Router, pool: &PgPool, email: &str) -> (Uuid, Login) {
         None,
         Some("Firefox/Linux"),
         Some(json!({
-            "group_id": group_id, "name": "Sess User", "email": email,
+            "group_ids": [group_id], "name": "Sess User", "email": email,
             "password": "securepassword123"
         })),
     )

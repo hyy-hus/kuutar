@@ -80,9 +80,9 @@ pub async fn list(pool: &PgPool) -> Result<Vec<Round>, AppError> {
     Ok(rows.into_iter().map(Round::from).collect())
 }
 
-/// Rounds the group can apply to right now: active, with the application window open.
-/// Upcoming rounds stay hidden from members until their window opens.
-pub async fn list_open_for_group(pool: &PgPool, group_id: Uuid) -> Result<Vec<Round>, AppError> {
+/// Rounds the user can apply to right now through any of their groups: active, with the
+/// application window open. Upcoming rounds stay hidden from members until their window opens.
+pub async fn list_open_for_user(pool: &PgPool, user_id: Uuid) -> Result<Vec<Round>, AppError> {
     let rows = sqlx::query_as!(
         RoundRow,
         r#"
@@ -97,10 +97,14 @@ pub async fn list_open_for_group(pool: &PgPool, group_id: Uuid) -> Result<Vec<Ro
           AND r.status = 'active'
           AND r.applications_open_at <= NOW()
           AND r.applications_close_at > NOW()
-          AND EXISTS (SELECT 1 FROM reservation_round_groups g WHERE g.round_id = r.id AND g.group_id = $1)
+          AND EXISTS (
+              SELECT 1 FROM reservation_round_groups g
+              JOIN user_groups ug ON ug.group_id = g.group_id
+              WHERE g.round_id = r.id AND ug.user_id = $1
+          )
         ORDER BY r.applications_open_at
         "#,
-        group_id
+        user_id
     )
     .fetch_all(pool)
     .await?;
@@ -507,9 +511,9 @@ pub async fn prepare_application(
     let group_ok = sqlx::query_scalar!(
         r#"
         SELECT EXISTS (
-            SELECT 1 FROM users u
-            JOIN reservation_round_groups g ON g.group_id = u.group_id
-            WHERE u.id = $1 AND g.round_id = $2
+            SELECT 1 FROM user_groups ug
+            JOIN reservation_round_groups g ON g.group_id = ug.group_id
+            WHERE ug.user_id = $1 AND g.round_id = $2
         ) AS "ok!"
         "#,
         owner_id,

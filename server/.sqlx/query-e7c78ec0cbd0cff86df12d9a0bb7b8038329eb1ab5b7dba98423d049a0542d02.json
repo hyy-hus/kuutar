@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO news_reads (user_id, news_id)\n        SELECT $2, n.id\n        FROM news n\n        WHERE n.deleted_at IS NULL\n          AND n.published_at IS NOT NULL AND n.published_at <= NOW()\n          AND ($1 OR n.visibility IN ('public', 'users')\n              OR (n.visibility = 'groups' AND EXISTS (\n                  SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = ANY($3)\n              )))\n        ON CONFLICT DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e7c78ec0cbd0cff86df12d9a0bb7b8038329eb1ab5b7dba98423d049a0542d02"
+}
