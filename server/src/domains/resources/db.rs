@@ -17,11 +17,11 @@ use crate::{
 
 /// Fetches resources. Non-admins get public resources, plus non-public ones their group can
 /// see (visibility groups) or reserve, and the ones they moderate.
-/// `group_id` is the requesting user's group, used to compute `can_reserve`.
+/// `group_ids` are the requesting user's groups, used to compute `can_reserve`.
 pub async fn list_all(
     pool: &PgPool,
     is_admin: bool,
-    group_id: Option<Uuid>,
+    group_ids: &[Uuid],
     user_id: Option<Uuid>,
 ) -> Result<Vec<Resource>, AppError> {
     let resources = sqlx::query_as!(
@@ -40,27 +40,27 @@ pub async fn list_all(
                COALESCE(ARRAY(SELECT rg.group_id FROM resource_groups rg WHERE rg.resource_id = r.id ORDER BY rg.group_id), '{}') AS "reservable_group_ids!",
                COALESCE(ARRAY(SELECT ag.group_id FROM resource_auto_confirm_groups ag WHERE ag.resource_id = r.id ORDER BY ag.group_id), '{}') AS "auto_confirm_group_ids!",
                ($1 OR NOT r.reservation_restricted OR EXISTS (
-                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = $2
+                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = ANY($2)
                )) AS "can_reserve!",
                r.created_at, r.updated_at, r.deleted_at
         FROM resources r
         JOIN collections c ON c.id = r.collection_id
         WHERE r.deleted_at IS NULL
           AND ($1 = TRUE OR r.is_public = TRUE
-               OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = r.id AND vg.group_id = $2)
+               OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = r.id AND vg.group_id = ANY($2))
                OR (r.reservation_restricted AND EXISTS (
-                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = $2
+                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = ANY($2)
                ))
                -- Moderators always see what they moderate
                OR EXISTS (
                    SELECT 1 FROM moderators m
                    WHERE (m.resource_id = r.id OR m.collection_id = r.collection_id)
-                     AND (m.user_id = $3 OR m.group_id = $2)
+                     AND (m.user_id = $3 OR m.group_id = ANY($2))
                ))
         ORDER BY r.name ASC
         "#,
         is_admin,
-        group_id,
+        group_ids,
         user_id
     )
     .fetch_all(pool)
@@ -74,7 +74,7 @@ pub async fn find_by_id(
     pool: &PgPool,
     id: Uuid,
     is_admin: bool,
-    group_id: Option<Uuid>,
+    group_ids: &[Uuid],
     user_id: Option<Uuid>,
 ) -> Result<Resource, AppError> {
     let resource = sqlx::query_as!(
@@ -93,7 +93,7 @@ pub async fn find_by_id(
                COALESCE(ARRAY(SELECT rg.group_id FROM resource_groups rg WHERE rg.resource_id = r.id ORDER BY rg.group_id), '{}') AS "reservable_group_ids!",
                COALESCE(ARRAY(SELECT ag.group_id FROM resource_auto_confirm_groups ag WHERE ag.resource_id = r.id ORDER BY ag.group_id), '{}') AS "auto_confirm_group_ids!",
                ($1 OR NOT r.reservation_restricted OR EXISTS (
-                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = $2
+                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = ANY($2)
                )) AS "can_reserve!",
                r.created_at, r.updated_at, r.deleted_at
         FROM resources r
@@ -101,19 +101,19 @@ pub async fn find_by_id(
         WHERE r.id = $3
           AND r.deleted_at IS NULL
           AND ($1 = TRUE OR r.is_public = TRUE
-               OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = r.id AND vg.group_id = $2)
+               OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = r.id AND vg.group_id = ANY($2))
                OR (r.reservation_restricted AND EXISTS (
-                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = $2
+                   SELECT 1 FROM resource_groups rg WHERE rg.resource_id = r.id AND rg.group_id = ANY($2)
                ))
                -- Moderators always see what they moderate
                OR EXISTS (
                    SELECT 1 FROM moderators m
                    WHERE (m.resource_id = r.id OR m.collection_id = r.collection_id)
-                     AND (m.user_id = $4 OR m.group_id = $2)
+                     AND (m.user_id = $4 OR m.group_id = ANY($2))
                ))
         "#,
         is_admin,
-        group_id,
+        group_ids,
         id,
         user_id
     )
@@ -284,7 +284,7 @@ pub async fn create(pool: &PgPool, dto: CreateResource) -> Result<Resource, AppE
 
     tx.commit().await?;
 
-    find_by_id(pool, id, true, None, None).await
+    find_by_id(pool, id, true, &[], None).await
 }
 
 pub async fn update(pool: &PgPool, id: Uuid, dto: UpdateResource) -> Result<Resource, AppError> {
@@ -392,7 +392,7 @@ pub async fn update(pool: &PgPool, id: Uuid, dto: UpdateResource) -> Result<Reso
 
     tx.commit().await?;
 
-    find_by_id(pool, id, true, None, None).await
+    find_by_id(pool, id, true, &[], None).await
 }
 
 pub async fn soft_delete(pool: &PgPool, id: Uuid) -> Result<(), AppError> {

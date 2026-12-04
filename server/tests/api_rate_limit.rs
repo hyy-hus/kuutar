@@ -40,7 +40,10 @@ async fn login(app: &Router, ip: &str, email: &str, password: &str) -> Response 
 async fn create_user(pool: &PgPool, email: &str, pw: &str) {
     let group_id = create_group(pool).await;
     let hash = password::hash_password(pw).unwrap();
-    sqlx::query("INSERT INTO users (group_id, email, password_hash) VALUES ($1, $2, $3)")
+    sqlx::query(
+        "WITH u AS (INSERT INTO users (email, password_hash) VALUES ($2, $3) RETURNING id) \
+         INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u",
+    )
         .bind(group_id)
         .bind(email)
         .bind(hash)
@@ -165,7 +168,7 @@ async fn registrations_are_limited_per_ip(pool: PgPool) {
             "/auth/register",
             "203.0.113.7",
             json!({
-                "group_id": group_id,
+                "group_ids": [group_id],
                 "name": "Test User",
                 "email": format!("new{n}-{}@example.test", Uuid::new_v4()),
                 "password": "securepassword123"

@@ -592,9 +592,11 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
             )
         });
         let id: Uuid = sqlx::query_scalar(
-            "INSERT INTO users (group_id, email, password_hash, role, name, default_contact_person, \
+            "WITH u AS (INSERT INTO users (email, password_hash, role, name, default_contact_person, \
              default_contact_email, default_contact_phone, language, created_at) \
-             VALUES ($1, $2, $3, $4::text::user_role, $5, $6, $7, $8, $9, $10) RETURNING id",
+             VALUES ($2, $3, $4::text::user_role, $5, $6, $7, $8, $9, $10) RETURNING id), \
+             m AS (INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u) \
+             SELECT id FROM u",
         )
         .bind(group_id)
         .bind(&email)
@@ -618,6 +620,30 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
     }
     summary.users = users.len();
     let admin_id = users[0].id;
+
+    // Groups are tags: every tenth ordinary user is also in the next organisation group.
+    // Chosen by position, so the dataset stays the same.
+    for (i, user) in users.iter().enumerate().skip(4) {
+        if i % 10 == 0 {
+            let next = org_groups[(i / 10) % org_groups.len()];
+            if next != user.group_id {
+                sqlx::query("INSERT INTO user_groups (user_id, group_id) VALUES ($1, $2)")
+                    .bind(user.id)
+                    .bind(next)
+                    .execute(&mut *tx)
+                    .await?;
+            }
+        }
+    }
+    // And one account in no group at all, with no reservations of its own
+    sqlx::query(
+        "INSERT INTO users (email, password_hash, role, name, language) \
+         VALUES ($1, $2, 'user', 'Ryhmätön Käyttäjä', 'fi')",
+    )
+    .bind(format!("ryhmaton@{MOCK_DOMAIN}"))
+    .bind(&opts.password_hash)
+    .execute(&mut *tx)
+    .await?;
 
     // --- Collections ----------------------------------------------------------------------
     let collection_icons = ["party", "meeting", "lecture", "projector", "truck", "lab"];
@@ -919,8 +945,10 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
     // moderator@example.test decides the party venues (the whole Juhlatilat collection), and the
     // staff group the projector. Added outside the random user loop to keep the rest stable.
     let moderator_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO users (group_id, email, password_hash, role, name, language) \
-         VALUES ($1, $2, $3, 'user', 'Dev Moderator', 'fi') RETURNING id",
+        "WITH u AS (INSERT INTO users (email, password_hash, role, name, language) \
+         VALUES ($2, $3, 'user', 'Dev Moderator', 'fi') RETURNING id), \
+         m AS (INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u) \
+         SELECT id FROM u",
     )
     .bind(staff_group)
     .bind(MODERATOR_EMAIL)

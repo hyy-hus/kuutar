@@ -10,7 +10,6 @@ use crate::{domains::users::models::Role, errors::AppError};
 #[derive(Debug, Clone)]
 pub struct AuthUser {
     pub id: Uuid,
-    pub group_id: Uuid,
     pub role: Role,
     /// Session this access token belongs to (None for tokens issued before sessions existed)
     pub session_id: Option<Uuid>,
@@ -55,7 +54,6 @@ where
 
         Ok(AuthUser {
             id: claims.sub,
-            group_id: claims.group_id,
             role: claims.role,
             session_id: claims.sid,
             impersonator_id: claims.act,

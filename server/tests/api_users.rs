@@ -28,9 +28,12 @@ async fn setup_authenticated_user(pool: &PgPool) -> (Uuid, Uuid, String) {
 
     let user = sqlx::query!(
         r#"
-        INSERT INTO users (group_id, email, password_hash, role) 
-        VALUES ($1, $2, $3, 'admin'::user_role) 
-        RETURNING id, role AS "role: Role"
+        WITH u AS (
+            INSERT INTO users (email, password_hash, role)
+            VALUES ($2, $3, 'admin'::user_role)
+            RETURNING id, role
+        ), m AS (INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u)
+        SELECT id AS "id!", role AS "role!: Role" FROM u
         "#,
         group.id,
         format!("admin_{}@example.com", Uuid::new_v4()),
@@ -42,7 +45,6 @@ async fn setup_authenticated_user(pool: &PgPool) -> (Uuid, Uuid, String) {
 
     let token = encode_jwt(
         user.id,
-        group.id,
         user.role,
         &config.jwt_secret,
         config.jwt_expiration_seconds,
@@ -127,7 +129,7 @@ async fn test_create_user(pool: PgPool) {
     let app = app(pool, test_config());
 
     let payload = json!({
-        "group_id": group_id,
+        "group_ids": [group_id],
         "name": "Test User",
         "email": "new_created_user@example.com",
         "password": "Password123!"
@@ -166,7 +168,7 @@ async fn test_create_user_with_language(pool: PgPool) {
         ("xx", StatusCode::UNPROCESSABLE_ENTITY),
     ] {
         let payload = json!({
-            "group_id": group_id,
+            "group_ids": [group_id],
             "name": "Lang User",
             "email": format!("lang_{language}@example.com"),
             "password": "Password123!",
@@ -237,7 +239,7 @@ async fn test_update_me_ignores_group_and_saves_contact_defaults(pool: PgPool) {
     let app = app(pool, test_config());
 
     let payload = json!({
-        "group_id": other_group_id,
+        "group_ids": [other_group_id],
         "default_contact_person": "Pat Contact",
         "default_contact_phone": "+358401234567"
     });
@@ -260,7 +262,7 @@ async fn test_update_me_ignores_group_and_saves_contact_defaults(pool: PgPool) {
     let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
     let json: Value = serde_json::from_slice(&body).unwrap();
 
-    assert_eq!(json["group_id"], group_id.to_string());
+    assert_eq!(json["group_ids"], json!([group_id]));
     assert_eq!(json["default_contact_person"], "Pat Contact");
     assert_eq!(json["default_contact_phone"], "+358401234567");
 }
@@ -399,7 +401,9 @@ async fn test_delete_user_by_id_success(pool: PgPool) {
 
     // Create a target user to delete
     let target_user = sqlx::query!(
-        "INSERT INTO users (group_id, email, password_hash) VALUES ($1, $2, $3) RETURNING id",
+        r#"WITH u AS (INSERT INTO users (email, password_hash) VALUES ($2, $3) RETURNING id),
+           m AS (INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u)
+           SELECT id AS "id!" FROM u"#,
         group_id,
         "to_be_deleted@example.com",
         "hash"
@@ -459,7 +463,7 @@ async fn test_create_user_validation_error(pool: PgPool) {
     let app = app(pool, test_config());
 
     let payload = json!({
-        "group_id": group_id,
+        "group_ids": [group_id],
         "name": "Test User",
         "email": "invalid-email-format",
         "password": "short"
@@ -487,7 +491,7 @@ async fn test_create_user_non_existent_group(pool: PgPool) {
     let app = app(pool, test_config());
 
     let payload = json!({
-        "group_id": Uuid::new_v4(),
+        "group_ids": [Uuid::new_v4()],
         "name": "Test User",
         "email": "valid_email@example.com",
         "password": "ValidPassword123"

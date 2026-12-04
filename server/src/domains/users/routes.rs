@@ -143,7 +143,7 @@ pub async fn create_user(
     security(("bearer_auth" = [])),
     request_body = UpdateUser,
     responses(
-        (status = 200, description = "Current user updated (group_id is ignored)", body = MeResponse),
+        (status = 200, description = "Current user updated (group_ids is ignored)", body = MeResponse),
         (status = 403, description = "Email or password change while acting as another user"),
         (status = 409, description = "Email already in use")
     )
@@ -170,8 +170,8 @@ pub async fn update_me(
         }
     }
 
-    // Users cannot move themselves between groups; that is an admin action
-    payload.group_id = None;
+    // Users cannot change their own groups; that is an admin action
+    payload.group_ids = None;
 
     let new_password_hash = match &payload.password {
         Some(pwd) => Some(password::hash_password(pwd)?),

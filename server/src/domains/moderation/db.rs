@@ -10,17 +10,17 @@ use crate::errors::AppError;
 pub async fn moderated_resource_ids(
     pool: &PgPool,
     user_id: Uuid,
-    group_id: Uuid,
 ) -> Result<HashSet<Uuid>, AppError> {
     let ids = sqlx::query_scalar!(
         r#"
         SELECT DISTINCT r.id
         FROM resources r
         JOIN moderators m ON m.resource_id = r.id OR m.collection_id = r.collection_id
-        WHERE r.deleted_at IS NULL AND (m.user_id = $1 OR m.group_id = $2)
+        WHERE r.deleted_at IS NULL
+          AND (m.user_id = $1
+               OR m.group_id IN (SELECT group_id FROM user_groups WHERE user_id = $1))
         "#,
-        user_id,
-        group_id
+        user_id
     )
     .fetch_all(pool)
     .await?;

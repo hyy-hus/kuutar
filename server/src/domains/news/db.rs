@@ -1,6 +1,6 @@
 //! Database queries for the `news` domain.
 //!
-//! Every read takes the viewer as `(is_admin, user_id, group_id)`; guests pass `(false, None,
+//! Every read takes the viewer as `(is_admin, user_id, group_ids)`; guests pass `(false, None,
 //! None)`. Non-admins only see published items (`published_at <= NOW()`) whose visibility admits
 //! them; hidden items behave as if they did not exist.
 //!
@@ -14,11 +14,12 @@ use super::models::{News, NewsInput, NewsSummary, NewsVisibility};
 use crate::{errors::AppError, utils::rich_text};
 
 /// Requesting user, as far as visibility and read state are concerned.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub struct Viewer {
     pub is_admin: bool,
     pub user_id: Option<Uuid>,
-    pub group_id: Option<Uuid>,
+    /// The user's groups (none for guests)
+    pub group_ids: Vec<Uuid>,
 }
 
 /// Visible items, newest first. Admins also get drafts and scheduled items (those without a
@@ -42,7 +43,7 @@ pub async fn list(pool: &PgPool, viewer: Viewer) -> Result<Vec<NewsSummary>, App
               OR ($2::uuid IS NOT NULL AND (
                   n.visibility = 'users'
                   OR (n.visibility = 'groups' AND EXISTS (
-                      SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = $3
+                      SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = ANY($3)
                   ))
               ))
           )))
@@ -50,7 +51,7 @@ pub async fn list(pool: &PgPool, viewer: Viewer) -> Result<Vec<NewsSummary>, App
         "#,
         viewer.is_admin,
         viewer.user_id,
-        viewer.group_id
+        &viewer.group_ids
     )
     .fetch_all(pool)
     .await?;
@@ -82,7 +83,7 @@ pub async fn list_highlights(
               OR ($2::uuid IS NOT NULL AND (
                   n.visibility = 'users'
                   OR (n.visibility = 'groups' AND EXISTS (
-                      SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = $3
+                      SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = ANY($3)
                   ))
               )))
           AND ($2::uuid IS NULL OR NOT EXISTS (
@@ -93,7 +94,7 @@ pub async fn list_highlights(
         "#,
         viewer.is_admin,
         viewer.user_id,
-        viewer.group_id,
+        &viewer.group_ids,
         limit
     )
     .fetch_all(pool)
@@ -126,14 +127,14 @@ pub async fn find_by_id(pool: &PgPool, id: Uuid, viewer: Viewer) -> Result<News,
               OR ($2::uuid IS NOT NULL AND (
                   n.visibility = 'users'
                   OR (n.visibility = 'groups' AND EXISTS (
-                      SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = $3
+                      SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = ANY($3)
                   ))
               ))
           )))
         "#,
         viewer.is_admin,
         viewer.user_id,
-        viewer.group_id,
+        &viewer.group_ids,
         id
     )
     .fetch_optional(pool)
@@ -152,13 +153,13 @@ pub async fn unread_count(pool: &PgPool, viewer: Viewer, user_id: Uuid) -> Resul
           AND n.published_at >= COALESCE((SELECT u.created_at FROM users u WHERE u.id = $2), '-infinity')
           AND ($1 OR n.visibility IN ('public', 'users')
               OR (n.visibility = 'groups' AND EXISTS (
-                  SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = $3
+                  SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = ANY($3)
               )))
           AND NOT EXISTS (SELECT 1 FROM news_reads r WHERE r.news_id = n.id AND r.user_id = $2)
         "#,
         viewer.is_admin,
         user_id,
-        viewer.group_id
+        &viewer.group_ids
     )
     .fetch_one(pool)
     .await?;
@@ -189,13 +190,13 @@ pub async fn mark_all_read(pool: &PgPool, viewer: Viewer, user_id: Uuid) -> Resu
           AND n.published_at IS NOT NULL AND n.published_at <= NOW()
           AND ($1 OR n.visibility IN ('public', 'users')
               OR (n.visibility = 'groups' AND EXISTS (
-                  SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = $3
+                  SELECT 1 FROM news_visibility_groups g WHERE g.news_id = n.id AND g.group_id = ANY($3)
               )))
         ON CONFLICT DO NOTHING
         "#,
         viewer.is_admin,
         user_id,
-        viewer.group_id
+        &viewer.group_ids
     )
     .execute(pool)
     .await?;

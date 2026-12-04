@@ -161,7 +161,7 @@ pub async fn list_reservations(
             query.round_id,
             true,
             None,
-            None,
+            &[],
             touching,
         )
         .await?;
@@ -202,7 +202,7 @@ pub async fn list_reservations(
         None if upcoming => start_date + chrono::TimeDelta::days(UPCOMING_HORIZON_DAYS),
         None => start_date + chrono::TimeDelta::days(30),
     };
-    let viewer_group_id = opt_user.0.as_ref().map(|u| u.group_id);
+    let viewer_group_ids = users_db::group_ids_of(&auth_state.pool, opt_user.0.as_ref()).await?;
 
     // Pending and cancelled reservations are for admins and moderators: they show who asked
     // for what before (or without) a decision. Users see their own through `/reservations/me`.
@@ -234,7 +234,7 @@ pub async fn list_reservations(
         query.round_id,
         staff_view,
         None,
-        viewer_group_id,
+        &viewer_group_ids,
         touching,
     )
     .await?;
@@ -290,7 +290,7 @@ pub async fn list_my_reservations(
         query.round_id,
         is_admin,
         Some(auth_user.id),
-        Some(auth_user.group_id),
+        &users_db::group_ids(&auth_state.pool, auth_user.id).await?,
         None,
     )
     .await?;

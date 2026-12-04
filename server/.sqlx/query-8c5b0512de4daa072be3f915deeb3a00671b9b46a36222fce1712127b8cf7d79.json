@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT DISTINCT r.id\n        FROM resources r\n        JOIN moderators m ON m.resource_id = r.id OR m.collection_id = r.collection_id\n        WHERE r.deleted_at IS NULL\n          AND (m.user_id = $1\n               OR m.group_id IN (SELECT group_id FROM user_groups WHERE user_id = $1))\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "resources",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "8c5b0512de4daa072be3f915deeb3a00671b9b46a36222fce1712127b8cf7d79"
+}

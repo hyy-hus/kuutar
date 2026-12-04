@@ -365,8 +365,9 @@ pub async fn admin_stats(
             (SUM(EXTRACT(EPOCH FROM occ.end_time - occ.start_time)) / 3600)::float8 AS "hours!"
         FROM occurrences occ
         JOIN reservations r ON r.id = occ.reservation_id
-        JOIN users u ON u.id = r.user_id
-        JOIN groups g ON g.id = u.group_id
+        -- A booker in several groups counts for each of them
+        JOIN user_groups ug ON ug.user_id = r.user_id
+        JOIN groups g ON g.id = ug.group_id
         WHERE r.deleted_at IS NULL AND r.status <> 'cancelled'
           AND occ.start_time <= now()
           AND ($1::timestamptz IS NULL OR occ.start_time >= $1)
