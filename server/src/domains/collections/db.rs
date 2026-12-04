@@ -4,6 +4,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::models::{Collection, CreateCollection, UpdateCollection};
+use crate::domains::moderation::db::{self as moderation_db, Target};
 use crate::{errors::AppError, utils::rich_text};
 
 /// Fetches all active collections.
@@ -40,6 +41,7 @@ pub async fn find_by_id(pool: &PgPool, id: Uuid) -> Result<Collection, AppError>
 
 /// Inserts a new collection.
 pub async fn create(pool: &PgPool, dto: CreateCollection) -> Result<Collection, AppError> {
+    let mut tx = pool.begin().await?;
     let collection = sqlx::query_as!(
         Collection,
         r#"
@@ -51,8 +53,17 @@ pub async fn create(pool: &PgPool, dto: CreateCollection) -> Result<Collection, 
         dto.description.map(rich_text::to_json),
         dto.icon.filter(|i| !i.is_empty())
     )
-    .fetch_one(pool)
+    .fetch_one(&mut *tx)
     .await?;
+
+    moderation_db::replace(
+        &mut tx,
+        Target::Collection(collection.id),
+        dto.moderator_user_ids.as_deref(),
+        dto.moderator_group_ids.as_deref(),
+    )
+    .await?;
+    tx.commit().await?;
 
     Ok(collection)
 }
@@ -63,6 +74,7 @@ pub async fn update(
     id: Uuid,
     dto: UpdateCollection,
 ) -> Result<Collection, AppError> {
+    let mut tx = pool.begin().await?;
     let collection = sqlx::query_as!(
         Collection,
         r#"
@@ -79,9 +91,18 @@ pub async fn update(
         dto.icon,
         id
     )
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await?
     .ok_or(AppError::NotFound)?;
+
+    moderation_db::replace(
+        &mut tx,
+        Target::Collection(id),
+        dto.moderator_user_ids.as_deref(),
+        dto.moderator_group_ids.as_deref(),
+    )
+    .await?;
+    tx.commit().await?;
 
     Ok(collection)
 }

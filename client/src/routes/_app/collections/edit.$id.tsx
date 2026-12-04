@@ -4,7 +4,12 @@ import { BackLink } from "#/components/BackLink";
 import { CollectionForm } from "#/components/CollectionForm";
 import { FormLayout } from "#/components/FormLayout";
 import { PageHeader } from "#/components/PageHeader";
-import { useCollection, useUpdateCollection } from "#/hooks/useCollections";
+import {
+	type CreateCollection,
+	useCollection,
+	useUpdateCollection,
+} from "#/hooks/useCollections";
+import { useModerators } from "#/hooks/useModerators";
 import { requireAdminGuard } from "#/utils/authGuard";
 
 export const Route = createFileRoute("/_app/collections/edit/$id")({
@@ -18,7 +23,12 @@ function EditCollectionPage() {
 	const { t } = useTranslation();
 	const { id } = Route.useParams();
 	const navigate = useNavigate();
-	const { data: collection, isLoading } = useCollection(id);
+	const { data: collection, isLoading: loadingCollection } = useCollection(id);
+	const { data: moderators, isLoading: loadingModerators } = useModerators({
+		kind: "collection",
+		id,
+	});
+	const isLoading = loadingCollection || loadingModerators;
 	const updateCollection = useUpdateCollection();
 
 	if (isLoading)
@@ -34,7 +44,7 @@ function EditCollectionPage() {
 			</p>
 		);
 
-	const handleSubmit = async (values: { name: string }) => {
+	const handleSubmit = async (values: CreateCollection) => {
 		await updateCollection.mutateAsync({
 			id: collection.id,
 			payload: values,
@@ -57,6 +67,8 @@ function EditCollectionPage() {
 					name: collection.name,
 					description: collection.description,
 					icon: collection.icon,
+					moderator_user_ids: moderators?.user_ids ?? [],
+					moderator_group_ids: moderators?.group_ids ?? [],
 				}}
 				onSubmit={handleSubmit}
 				onCancel={() =>

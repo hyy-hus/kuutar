@@ -23,6 +23,7 @@ use crate::{
             extractor::{AuthUser, OptionalAuthUser, RequireAdmin},
         },
         email_templates::{models::EmailTemplateKey, notify},
+        moderation::Viewer,
         reservations::models::{BatchImportReport, PortableReservationImport},
         users::{db as users_db, models::Role},
     },
@@ -78,12 +79,15 @@ async fn validate_recurring_permission(
 
 /// Helper function to strip admin-only fields for non-admin callers.
 /// Contact details stay visible to the reservation's owner.
+/// Leaves out admin-only fields unless the viewer is an admin or moderates one of the
+/// reservation's resources; owners keep their own contact details
 fn sanitize_reservation_for_role(
     mut res: ReservationWithOccurrences,
-    is_admin: bool,
-    viewer_id: Option<Uuid>,
+    viewer: &Viewer,
 ) -> ReservationWithOccurrences {
-    if !is_admin {
+    let viewer_id = viewer.user_id;
+    let resource_ids: Vec<Uuid> = res.occurrences.iter().map(|o| o.resource_id).collect();
+    if !viewer.moderates_any(&resource_ids) {
         res.reservation.user_email = None;
         res.reservation.admin_notes = None;
         if viewer_id != Some(res.reservation.user_id) {
@@ -116,18 +120,26 @@ pub async fn list_reservations(
 ) -> Result<Json<Vec<ReservationWithOccurrences>>, AppError> {
     query.validate()?;
 
-    let is_admin = opt_user
-        .0
-        .as_ref()
-        .map(|u| u.role == Role::Admin)
-        .unwrap_or(false);
+    let viewer = Viewer::load(&auth_state.pool, opt_user.0.as_ref()).await?;
+    let is_admin = viewer.is_admin;
+    let moderated = query.moderated.unwrap_or(false);
+    if moderated && !viewer.is_staff() {
+        return Err(AppError::Forbidden(
+            "Only admins and moderators can list moderated reservations.".to_string(),
+        ));
+    }
+    // Admins always, moderators when they ask for their resources' reservations
+    let staff_view = is_admin || moderated;
+    // A moderator's listing holds only reservations touching their resources
+    let moderated_ids: Vec<Uuid> = viewer.moderated.iter().copied().collect();
+    let touching = (!is_admin && moderated).then_some(moderated_ids.as_slice());
     let upcoming = query.upcoming.unwrap_or(false);
     let ended = query.ended.unwrap_or(false);
 
     if ended {
-        if !is_admin {
+        if !staff_view {
             return Err(AppError::Forbidden(
-                "Only admins can list ended requests.".to_string(),
+                "Only admins and moderators can list ended requests.".to_string(),
             ));
         }
         if upcoming
@@ -150,6 +162,7 @@ pub async fn list_reservations(
             true,
             None,
             None,
+            touching,
         )
         .await?;
         // The listing only holds occurrences up to now; drop requests that also have later ones
@@ -159,14 +172,15 @@ pub async fn list_reservations(
             listed
                 .into_iter()
                 .filter(|r| !still_ahead.contains(&r.reservation.id))
+                .map(|r| sanitize_reservation_for_role(r, &viewer))
                 .collect(),
         ));
     }
 
     if upcoming {
-        if !is_admin {
+        if !staff_view {
             return Err(AppError::Forbidden(
-                "Only admins can list upcoming requests.".to_string(),
+                "Only admins and moderators can list upcoming requests.".to_string(),
             ));
         }
         // Open-ended only for the (small) pending queue, never for every status
@@ -190,21 +204,21 @@ pub async fn list_reservations(
     };
     let viewer_group_id = opt_user.0.as_ref().map(|u| u.group_id);
 
-    // Pending and cancelled reservations are admin-only: they show who asked for what before
-    // (or without) a decision. Users see their own through `/reservations/me`.
-    if !is_admin
+    // Pending and cancelled reservations are for admins and moderators: they show who asked
+    // for what before (or without) a decision. Users see their own through `/reservations/me`.
+    if !staff_view
         && query
             .status
             .is_some_and(|s| s != ReservationStatus::Confirmed)
     {
         return Err(AppError::Forbidden(
-            "Only admins can list pending or cancelled reservations.".to_string(),
+            "Only admins and moderators can list pending or cancelled reservations.".to_string(),
         ));
     }
 
-    // Admins see every status unless they ask for one; everyone else sees confirmed only
+    // Staff see every status unless they ask for one; everyone else sees confirmed only
     let effective_status = query.status.or_else(|| {
-        if is_admin {
+        if staff_view {
             None
         } else {
             Some(ReservationStatus::Confirmed)
@@ -218,13 +232,22 @@ pub async fn list_reservations(
         query.resource_id,
         effective_status,
         query.round_id,
-        is_admin,
+        staff_view,
         None,
         viewer_group_id,
+        touching,
     )
     .await?;
 
-    Ok(Json(reservations))
+    Ok(Json(if is_admin {
+        reservations
+    } else {
+        // A moderator's listing: contact details only where they moderate a resource
+        reservations
+            .into_iter()
+            .map(|r| sanitize_reservation_for_role(r, &viewer))
+            .collect()
+    }))
 }
 
 #[utoipa::path(
@@ -268,6 +291,7 @@ pub async fn list_my_reservations(
         is_admin,
         Some(auth_user.id),
         Some(auth_user.group_id),
+        None,
     )
     .await?;
 
@@ -292,19 +316,9 @@ pub async fn get_reservation(
     Path(id): Path<Uuid>,
     opt_user: OptionalAuthUser,
 ) -> Result<Json<ReservationWithOccurrences>, AppError> {
-    let is_admin = opt_user
-        .0
-        .as_ref()
-        .map(|u| u.role == Role::Admin)
-        .unwrap_or(false);
-    let viewer_id = opt_user.0.as_ref().map(|u| u.id);
-
+    let viewer = Viewer::load(&auth_state.pool, opt_user.0.as_ref()).await?;
     let reservation = db::find_by_id(&auth_state.pool, id, true).await?;
-    Ok(Json(sanitize_reservation_for_role(
-        reservation,
-        is_admin,
-        viewer_id,
-    )))
+    Ok(Json(sanitize_reservation_for_role(reservation, &viewer)))
 }
 
 #[utoipa::path(
@@ -434,7 +448,8 @@ pub async fn create_reservation(
         );
     }
 
-    let sanitized = sanitize_reservation_for_role(reservation, is_admin, Some(auth_user.id));
+    let viewer = Viewer::load(&auth_state.pool, Some(&auth_user)).await?;
+    let sanitized = sanitize_reservation_for_role(reservation, &viewer);
 
     Ok((StatusCode::CREATED, Json(sanitized)))
 }
@@ -500,6 +515,29 @@ pub async fn update_reservation(
     let is_admin = auth_user.role == Role::Admin;
     let existing = db::find_by_id(&auth_state.pool, id, true).await?;
 
+    // A moderator of every resource may decide (approve, return to pending), annotate and mark
+    // the contract printed, like an admin, but not change what was asked for
+    let viewer = Viewer::load(&auth_state.pool, Some(&auth_user)).await?;
+    let decision_only = payload.title.is_none()
+        && payload.description.is_none()
+        && payload.message_to_admins.is_none()
+        && payload.occurrences.is_none()
+        && payload.rrule.is_none()
+        && payload.contact_person.is_none()
+        && payload.contact_email.is_none()
+        && payload.contact_phone.is_none();
+    let moderates = !is_admin
+        && existing.reservation.round_id.is_none()
+        && viewer.can_decide(existing.occurrences.iter().map(|o| &o.resource_id));
+    if moderates && !decision_only && existing.reservation.user_id != auth_user.id {
+        return Err(AppError::Forbidden(
+            "Moderaattori voi vain hyväksyä, palauttaa odottavaksi tai kirjoittaa muistiinpanoja."
+                .to_string(),
+        ));
+    }
+    // Owners who also moderate the resources decide their own requests the same way
+    let acts_as_admin = is_admin || (moderates && decision_only);
+
     if existing.reservation.source == "outlook" {
         // Outlook is the source of truth; only the internal notes are editable here
         let only_notes = payload.admin_notes.is_some()
@@ -512,7 +550,7 @@ pub async fn update_reservation(
             && payload.contact_person.is_none()
             && payload.contact_email.is_none()
             && payload.contact_phone.is_none();
-        if !is_admin || !only_notes {
+        if !acts_as_admin || !only_notes {
             return Err(AppError::Conflict(
                 "Tämä varaus tulee Outlookista. Muokkaa tai peru se Outlookissa.".to_string(),
             ));
@@ -543,7 +581,7 @@ pub async fn update_reservation(
         ));
     }
 
-    if !is_admin {
+    if !acts_as_admin {
         if existing.reservation.user_id != auth_user.id {
             return Err(AppError::Forbidden(
                 "Et voi muokata toisen käyttäjän varausta.".to_string(),
@@ -645,7 +683,7 @@ pub async fn update_reservation(
         .await?;
     }
 
-    let reservation = db::update(&auth_state.pool, id, payload, !is_admin).await?;
+    let reservation = db::update(&auth_state.pool, id, payload, !acts_as_admin).await?;
 
     // Notify on confirmation and cancellation. Falling back to pending (e.g. after
     // an edit that needs re-approval) is deliberately silent.
@@ -660,7 +698,7 @@ pub async fn update_reservation(
         }
     }
 
-    let sanitized = sanitize_reservation_for_role(reservation, is_admin, Some(auth_user.id));
+    let sanitized = sanitize_reservation_for_role(reservation, &viewer);
 
     Ok(Json(sanitized))
 }
@@ -692,7 +730,8 @@ pub async fn cancel_reservation(
     let payload = payload.map(|Json(p)| p).unwrap_or_default();
     payload.validate()?;
 
-    let is_admin = auth_user.role == Role::Admin;
+    let viewer = Viewer::load(&auth_state.pool, Some(&auth_user)).await?;
+    let is_admin = viewer.is_admin;
     let existing = db::find_by_id(&auth_state.pool, id, true).await?;
 
     if existing.reservation.source == "outlook" {
@@ -700,7 +739,13 @@ pub async fn cancel_reservation(
             "Tämä varaus tulee Outlookista. Peru se Outlookissa.".to_string(),
         ));
     }
-    if !is_admin && existing.reservation.user_id != auth_user.id {
+    let is_owner = existing.reservation.user_id == auth_user.id;
+    // Moderators reject (cancel) reservations whose every resource they moderate; round
+    // applications are decided by the round, so they stay with admins and their owners
+    let moderates = !is_admin
+        && existing.reservation.round_id.is_none()
+        && viewer.can_decide(existing.occurrences.iter().map(|o| &o.resource_id));
+    if !is_admin && !is_owner && !moderates {
         return Err(AppError::Forbidden(
             "Et voi perua toisen käyttäjän varausta.".to_string(),
         ));
@@ -723,11 +768,7 @@ pub async fn cancel_reservation(
         id,
     );
 
-    Ok(Json(sanitize_reservation_for_role(
-        reservation,
-        is_admin,
-        Some(auth_user.id),
-    )))
+    Ok(Json(sanitize_reservation_for_role(reservation, &viewer)))
 }
 
 #[utoipa::path(
@@ -782,7 +823,8 @@ pub async fn split_reservation(
     let new_reservation =
         db::split(&auth_state.pool, id, payload.occurrence_ids, payload.rrule).await?;
 
-    let sanitized = sanitize_reservation_for_role(new_reservation, is_admin, Some(auth_user.id));
+    let viewer = Viewer::load(&auth_state.pool, Some(&auth_user)).await?;
+    let sanitized = sanitize_reservation_for_role(new_reservation, &viewer);
 
     Ok((StatusCode::CREATED, Json(sanitized)))
 }

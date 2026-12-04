@@ -18,5 +18,6 @@ pub fn router(state: AuthState) -> Router {
                 .patch(routes::update_resource)
                 .delete(routes::delete_resource),
         )
+        .route("/{id}/moderators", get(routes::get_resource_moderators))
         .with_state(state)
 }

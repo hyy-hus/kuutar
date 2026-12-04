@@ -18,6 +18,7 @@ import {
 	useReservations,
 } from "#/hooks/useReservations";
 import { useResources } from "#/hooks/useResorces";
+import { requireAdminGuard } from "#/utils/authGuard";
 import {
 	addDays,
 	formatYYYYMMDD,
@@ -27,6 +28,9 @@ import {
 } from "#/utils/date";
 
 export const Route = createFileRoute("/_app/admin/reservations")({
+	beforeLoad: async ({ context }) => {
+		await requireAdminGuard(context);
+	},
 	component: AdminReservationsSyncPage,
 });
 

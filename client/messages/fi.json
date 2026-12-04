@@ -1071,5 +1071,13 @@
 	"asetustenTallennusEpaonnistui": "Asetusten tallentaminen epäonnistui.",
 	"ikkunaPaivaan": "Päivämäärään asti",
 	"ikkunaPaivaanKuvaus": "Varata voi {{date}} asti, esimerkiksi ennen kuin resurssi poistuu käytöstä.",
-	"viimeinenVarattavaPaiva": "Viimeinen varattava päivä"
+	"viimeinenVarattavaPaiva": "Viimeinen varattava päivä",
+	"moderaattorit": "Moderaattorit",
+	"moderaattoritOhje": "Moderaattorit hyväksyvät ja hylkäävät resurssin varaukset ja tulostavat sopimukset. Muita asetuksia he eivät voi muuttaa.",
+	"kokoelmanModeraattoritOhje": "Moderaattorit hyväksyvät ja hylkäävät kaikkien kokoelman resurssien varaukset ja tulostavat sopimukset.",
+	"kokoelmanModeraattorit": "Kokoelman moderaattorit: {{names}}",
+	"moderaattoritKayttajat": "Käyttäjät",
+	"moderaattoritRyhmat": "Ryhmät (kaikki jäsenet)",
+	"sisaltaaMuitaResursseja": "Sisältää resursseja, joita et moderoi",
+	"moderaattorienHakuEpaonnistui": "Moderaattorien hakeminen epäonnistui."
 }

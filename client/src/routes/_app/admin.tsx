@@ -19,7 +19,12 @@ export const Route = createFileRoute("/_app/admin")({
 			}
 		}
 
-		if (!user || user.role !== "admin") {
+		// Moderators use Hyväksynnät and Aikataulu; every other page under /admin has its own
+		// admin guard (requireAdminGuard)
+		if (
+			!user ||
+			(user.role !== "admin" && user.moderated_resource_ids.length === 0)
+		) {
 			throw redirect({
 				to: "/",
 				replace: true,

@@ -8,6 +8,8 @@ interface ResourceFilterFieldProps {
 	value: string[] | undefined;
 	/** Called with the new selection, or undefined when it covers every resource */
 	onChange: (next: string[] | undefined) => void;
+	/** Offers only these resources (a moderator's); default: every resource */
+	only?: ReadonlySet<string>;
 	className?: string;
 }
 
@@ -18,9 +20,14 @@ interface ResourceFilterFieldProps {
 export function ResourceFilterField({
 	value,
 	onChange,
+	only,
 	className,
 }: ResourceFilterFieldProps) {
-	const { data: resources } = useResources();
+	const { data: allResources } = useResources();
+	const resources = useMemo(
+		() => (only ? allResources?.filter((r) => only.has(r.id)) : allResources),
+		[allResources, only],
+	);
 	const { data: collections } = useCollections();
 	const allIds = useMemo(() => (resources ?? []).map((r) => r.id), [resources]);
 	const selected = value ?? allIds;

@@ -47,3 +47,19 @@ export async function requireAdminGuard(
 
 	return user;
 }
+
+/** Admins and moderators: the pages for deciding and printing reservations */
+export async function requireStaffGuard(
+	context: Parameters<typeof requireAuthGuard>[0],
+) {
+	const user = await requireAuthGuard(context);
+
+	if (user.role !== "admin" && user.moderated_resource_ids.length === 0) {
+		throw redirect({
+			to: "/",
+			replace: true,
+		});
+	}
+
+	return user;
+}

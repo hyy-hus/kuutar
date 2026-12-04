@@ -231,6 +231,22 @@ export interface paths {
         patch: operations["update_collection"];
         trace?: never;
     };
+    "/collections/{id}/moderators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_collection_moderators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contracts": {
         parameters: {
             query?: never;
@@ -753,6 +769,22 @@ export interface paths {
         patch: operations["update_resource"];
         trace?: never;
     };
+    "/resources/{id}/moderators": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_resource_moderators"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/restrictions": {
         parameters: {
             query?: never;
@@ -1158,6 +1190,13 @@ export interface components {
                 [key: string]: unknown;
             } | null;
             icon?: string | null;
+            /** @description Groups whose members decide them; replaces the set when given */
+            moderator_group_ids?: string[] | null;
+            /**
+             * @description Users who decide the reservations of every resource in the collection; replaces the
+             *     set when given
+             */
+            moderator_user_ids?: string[] | null;
             name: string;
         };
         CreateContract: {
@@ -1254,6 +1293,10 @@ export interface components {
             max_duration_minutes?: number | null;
             /** Format: int32 */
             min_duration_minutes?: number | null;
+            /** @description Groups whose members decide this resource's reservations; replaces the set when given */
+            moderator_group_ids?: string[] | null;
+            /** @description Users who decide this resource's reservations; replaces the set when given */
+            moderator_user_ids?: string[] | null;
             name: string;
             /** @description Outlook room/equipment mailbox whose invites are shown as reservations of this resource */
             outlook_email?: string | null;
@@ -1387,6 +1430,16 @@ export interface components {
         /** @description The current user, plus the admin behind the session when an admin is acting as them */
         MeResponse: components["schemas"]["User"] & {
             impersonator?: null | components["schemas"]["Impersonator"];
+            /**
+             * @description Resources whose reservations this user decides as a moderator (empty for admins,
+             *     who decide all of them, and for everyone else)
+             */
+            moderated_resource_ids: string[];
+        };
+        /** @description Who moderates a resource or a collection directly */
+        Moderators: {
+            group_ids: string[];
+            user_ids: string[];
         };
         MonthlyStat: {
             /** Format: int64 */
@@ -1955,6 +2008,13 @@ export interface components {
             } | null;
             /** @description Icon key; an empty string clears the icon */
             icon?: string | null;
+            /** @description Groups whose members decide them; replaces the set when given */
+            moderator_group_ids?: string[] | null;
+            /**
+             * @description Users who decide the reservations of every resource in the collection; replaces the
+             *     set when given
+             */
+            moderator_user_ids?: string[] | null;
             name?: string | null;
         };
         UpdateContract: {
@@ -2043,6 +2103,10 @@ export interface components {
              * @description Minutes; 0 clears the setting
              */
             min_duration_minutes?: number | null;
+            /** @description Groups whose members decide this resource's reservations; replaces the set when given */
+            moderator_group_ids?: string[] | null;
+            /** @description Users who decide this resource's reservations; replaces the set when given */
+            moderator_user_ids?: string[] | null;
             name?: string | null;
             /** @description Outlook mailbox; an empty string clears it */
             outlook_email?: string | null;
@@ -2744,6 +2808,36 @@ export interface operations {
             };
             /** @description Validation error */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_collection_moderators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Collection UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Users and groups who moderate the collection directly */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Moderators"];
+                };
+            };
+            /** @description Admin required */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4013,6 +4107,12 @@ export interface operations {
                  *     already ended, so they can be cleaned up from the approval queue.
                  */
                 ended?: boolean | null;
+                /**
+                 * @description Admins and moderators: reservations of every status, with contact details. For a
+                 *     moderator only those touching a resource they moderate (all of their occurrences in
+                 *     the range are listed, so the client can tell whether they may decide).
+                 */
+                moderated?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -4195,6 +4295,12 @@ export interface operations {
                  *     already ended, so they can be cleaned up from the approval queue.
                  */
                 ended?: boolean | null;
+                /**
+                 * @description Admins and moderators: reservations of every status, with contact details. For a
+                 *     moderator only those touching a resource they moderate (all of their occurrences in
+                 *     the range are listed, so the client can tell whether they may decide).
+                 */
+                moderated?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -4677,6 +4783,36 @@ export interface operations {
             };
             /** @description Validation error */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_resource_moderators: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Users and groups who moderate the resource directly */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Moderators"];
+                };
+            };
+            /** @description Admin required */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

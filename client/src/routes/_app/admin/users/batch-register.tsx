@@ -18,8 +18,12 @@ import {
 	useBatchUpsertUsers,
 	useUsers,
 } from "#/hooks/useUsers";
+import { requireAdminGuard } from "#/utils/authGuard";
 
 export const Route = createFileRoute("/_app/admin/users/batch-register")({
+	beforeLoad: async ({ context }) => {
+		await requireAdminGuard(context);
+	},
 	component: BatchRegisterUserPage,
 });
 

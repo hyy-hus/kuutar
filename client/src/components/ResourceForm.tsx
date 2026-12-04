@@ -8,9 +8,11 @@ import { FormSection } from "#/components/FormSection";
 import { GroupChecklist } from "#/components/GroupChecklist";
 import { GuidedFormLayout } from "#/components/GuidedFormLayout";
 import { LocalizedRichTextEditor } from "#/components/LocalizedRichTextEditor";
+import { ModeratorFields } from "#/components/ModeratorFields";
 import { useCollections } from "#/hooks/useCollections";
 import { getLocalizedText, useContracts } from "#/hooks/useContracts";
 import { useGroups } from "#/hooks/useGroups";
+import { useModerators } from "#/hooks/useModerators";
 import type { CreateResource } from "#/hooks/useResorces";
 import { useBookingSettings } from "#/hooks/useSettings";
 import { cn } from "#/utils/cn";
@@ -90,6 +92,8 @@ export function ResourceForm({
 			color: defaultValues?.color ?? "",
 			outlook_email: defaultValues?.outlook_email ?? "",
 			booking_window: defaultValues?.booking_window ?? { type: "default" },
+			moderator_user_ids: defaultValues?.moderator_user_ids ?? [],
+			moderator_group_ids: defaultValues?.moderator_group_ids ?? [],
 			contract_ids: defaultValues?.contract_ids ?? [],
 		},
 		onSubmit: async ({ value }) => {
@@ -107,6 +111,10 @@ export function ResourceForm({
 		form.store,
 		(state) => state.values.collection_id,
 	);
+	const { data: collectionModerators } = useModerators({
+		kind: "collection",
+		id: collectionValue,
+	});
 
 	if (loadingCollections) {
 		return (
@@ -554,6 +562,42 @@ export function ResourceForm({
 							</div>
 						)}
 					</form.Field>
+
+					<div className="space-y-2 border-t border-stone-200 pt-4 dark:border-stone-800">
+						<h3 className="text-sm font-semibold text-stone-900 dark:text-stone-100">
+							{t("moderaattorit", "Moderaattorit")}
+						</h3>
+						<p className="text-xs text-stone-600 dark:text-stone-400">
+							{t(
+								"moderaattoritOhje",
+								"Moderaattorit hyväksyvät ja hylkäävät resurssin varaukset ja tulostavat sopimukset. Muita asetuksia he eivät voi muuttaa.",
+							)}
+						</p>
+						<form.Field name="moderator_user_ids">
+							{(usersField) => (
+								<form.Field name="moderator_group_ids">
+									{(groupsField) => (
+										<ModeratorFields
+											value={{
+												userIds: usersField.state.value ?? [],
+												groupIds: groupsField.state.value ?? [],
+											}}
+											onChange={({ userIds, groupIds }) => {
+												usersField.handleChange(userIds);
+												groupsField.handleChange(groupIds);
+											}}
+											inherited={
+												collectionModerators && {
+													userIds: collectionModerators.user_ids,
+													groupIds: collectionModerators.group_ids,
+												}
+											}
+										/>
+									)}
+								</form.Field>
+							)}
+						</form.Field>
+					</div>
 				</FormSection>
 
 				<FormSection

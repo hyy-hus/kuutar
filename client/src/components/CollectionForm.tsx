@@ -5,6 +5,7 @@ import { Button } from "#/components/Button";
 import { FormActions } from "#/components/FormActions";
 import { Input } from "#/components/Input";
 import { LocalizedRichTextEditor } from "#/components/LocalizedRichTextEditor";
+import { ModeratorFields } from "#/components/ModeratorFields";
 import type { CreateCollection } from "#/hooks/useCollections";
 import { cn } from "#/utils/cn";
 import { COLLECTION_ICONS, getCollectionIcon } from "#/utils/collectionIcons";
@@ -34,6 +35,8 @@ export function CollectionForm({
 			name: defaultValues?.name ?? "",
 			description: toLocalizedRichText(defaultValues?.description),
 			icon: defaultValues?.icon ?? "",
+			moderator_user_ids: defaultValues?.moderator_user_ids ?? [],
+			moderator_group_ids: defaultValues?.moderator_group_ids ?? [],
 		},
 		onSubmit: async ({ value }) => {
 			await onSubmit({
@@ -149,6 +152,36 @@ export function CollectionForm({
 					</fieldset>
 				)}
 			</form.Field>
+
+			<fieldset className="space-y-2">
+				<legend className="text-sm font-medium text-stone-900 dark:text-stone-100">
+					{t("moderaattorit", "Moderaattorit")}
+				</legend>
+				<p className="text-xs text-stone-600 dark:text-stone-400">
+					{t(
+						"kokoelmanModeraattoritOhje",
+						"Moderaattorit hyväksyvät ja hylkäävät kaikkien kokoelman resurssien varaukset ja tulostavat sopimukset.",
+					)}
+				</p>
+				<form.Field name="moderator_user_ids">
+					{(usersField) => (
+						<form.Field name="moderator_group_ids">
+							{(groupsField) => (
+								<ModeratorFields
+									value={{
+										userIds: usersField.state.value ?? [],
+										groupIds: groupsField.state.value ?? [],
+									}}
+									onChange={({ userIds, groupIds }) => {
+										usersField.handleChange(userIds);
+										groupsField.handleChange(groupIds);
+									}}
+								/>
+							)}
+						</form.Field>
+					)}
+				</form.Field>
+			</fieldset>
 
 			<form.Subscribe
 				selector={(state) => [state.canSubmit, state.isSubmitting]}

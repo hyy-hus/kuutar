@@ -40,6 +40,12 @@ pub struct CreateCollection {
 
     #[validate(custom(function = "validate_icon"))]
     pub icon: Option<String>,
+
+    /// Users who decide the reservations of every resource in the collection; replaces the
+    /// set when given
+    pub moderator_user_ids: Option<Vec<Uuid>>,
+    /// Groups whose members decide them; replaces the set when given
+    pub moderator_group_ids: Option<Vec<Uuid>>,
 }
 
 #[derive(Debug, Deserialize, Validate, ToSchema)]
@@ -61,6 +67,12 @@ pub struct UpdateCollection {
     /// Icon key; an empty string clears the icon
     #[validate(custom(function = "validate_icon"))]
     pub icon: Option<String>,
+
+    /// Users who decide the reservations of every resource in the collection; replaces the
+    /// set when given
+    pub moderator_user_ids: Option<Vec<Uuid>>,
+    /// Groups whose members decide them; replaces the set when given
+    pub moderator_group_ids: Option<Vec<Uuid>>,
 }
 
 /// Icon keys; must match the CHECK constraint on `collections.icon`
@@ -124,6 +136,8 @@ mod tests {
             name: "Valid Collection Name".to_string(),
             description: None,
             icon: None,
+            moderator_user_ids: None,
+            moderator_group_ids: None,
         };
 
         assert!(dto.validate().is_ok());
@@ -135,6 +149,8 @@ mod tests {
             name: "".to_string(),
             description: None,
             icon: None,
+            moderator_user_ids: None,
+            moderator_group_ids: None,
         };
         let result = dto.validate();
         assert!(result.is_err());
@@ -153,6 +169,8 @@ mod tests {
             name: None,
             description: None,
             icon: None,
+            moderator_user_ids: None,
+            moderator_group_ids: None,
         };
         // Option::None should pass validation for partial updates
         assert!(dto.validate().is_ok());

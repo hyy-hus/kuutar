@@ -10,6 +10,10 @@ use super::{
     db,
     models::{Collection, CreateCollection, UpdateCollection},
 };
+use crate::domains::moderation::{
+    db::{self as moderation_db, Target},
+    models::Moderators,
+};
 use crate::{
     domains::auth::{AuthState, extractor::RequireAdmin},
     errors::AppError,
@@ -135,4 +139,28 @@ pub async fn delete_collection(
 ) -> Result<StatusCode, AppError> {
     db::soft_delete(&auth_state.pool, id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    get,
+    path = "/collections/{id}/moderators",
+    tag = "Collections",
+    security(("bearer_auth" = [])),
+    params(("id" = Uuid, Path, description = "Collection UUID")),
+    responses(
+        (status = 200, description = "Users and groups who moderate the collection directly", body = Moderators),
+        (status = 403, description = "Admin required")
+    )
+)]
+pub async fn get_collection_moderators(
+    State(state): State<AuthState>,
+    RequireAdmin(_admin): RequireAdmin,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Moderators>, AppError> {
+    let (user_ids, group_ids) =
+        moderation_db::assigned(&state.pool, Target::Collection(id)).await?;
+    Ok(Json(Moderators {
+        user_ids,
+        group_ids,
+    }))
 }

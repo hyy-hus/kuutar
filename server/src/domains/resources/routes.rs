@@ -10,6 +10,10 @@ use super::{
     db,
     models::{CreateResource, Resource, UpdateResource},
 };
+use crate::domains::moderation::{
+    db::{self as moderation_db, Target},
+    models::Moderators,
+};
 use crate::{
     domains::{
         auth::{
@@ -37,7 +41,8 @@ pub async fn list_resources(
 ) -> Result<Json<Vec<Resource>>, AppError> {
     let is_admin = opt_user.0.as_ref().is_some_and(|u| u.role == Role::Admin);
     let group_id = opt_user.0.as_ref().map(|u| u.group_id);
-    let resources = db::list_all(&auth_state.pool, is_admin, group_id).await?;
+    let user_id = opt_user.0.as_ref().map(|u| u.id);
+    let resources = db::list_all(&auth_state.pool, is_admin, group_id, user_id).await?;
     Ok(Json(resources))
 }
 
@@ -62,7 +67,8 @@ pub async fn get_resource(
 ) -> Result<Json<Resource>, AppError> {
     let is_admin = opt_user.0.as_ref().is_some_and(|u| u.role == Role::Admin);
     let group_id = opt_user.0.as_ref().map(|u| u.group_id);
-    let resource = db::find_by_id(&auth_state.pool, id, is_admin, group_id).await?;
+    let user_id = opt_user.0.as_ref().map(|u| u.id);
+    let resource = db::find_by_id(&auth_state.pool, id, is_admin, group_id, user_id).await?;
     Ok(Json(resource))
 }
 
@@ -149,4 +155,27 @@ pub async fn delete_resource(
 ) -> Result<StatusCode, AppError> {
     db::soft_delete(&auth_state.pool, id).await?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+#[utoipa::path(
+    get,
+    path = "/resources/{id}/moderators",
+    tag = "Resources",
+    security(("bearer_auth" = [])),
+    params(("id" = Uuid, Path, description = "Resource UUID")),
+    responses(
+        (status = 200, description = "Users and groups who moderate the resource directly", body = Moderators),
+        (status = 403, description = "Admin required")
+    )
+)]
+pub async fn get_resource_moderators(
+    State(state): State<AuthState>,
+    RequireAdmin(_admin): RequireAdmin,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Moderators>, AppError> {
+    let (user_ids, group_ids) = moderation_db::assigned(&state.pool, Target::Resource(id)).await?;
+    Ok(Json(Moderators {
+        user_ids,
+        group_ids,
+    }))
 }

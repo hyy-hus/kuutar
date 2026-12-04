@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import i18next from "i18next";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { api, refreshAuthToken } from "#/api/client";
 import type { components } from "#/api/schema";
+import { canDecide, isStaff } from "#/utils/moderation";
 import { retryAfterMinutes } from "#/utils/rateLimit";
 import {
 	beginImpersonation,
@@ -146,6 +147,34 @@ export function getDefaultContact(
 		contact_person: user?.default_contact_person ?? "",
 		contact_email: user?.default_contact_email ?? "",
 		contact_phone: user?.default_contact_phone ?? "",
+	};
+}
+
+/**
+ * What the user may do with reservations: everything as an admin, or decide those whose every
+ * resource they moderate. Moderation is read from `/users/me`, so it follows changes on the
+ * next refetch.
+ */
+export function useModeration() {
+	const { data: user, isLoading } = useMe();
+	const scope = useMemo(
+		() => ({
+			isAdmin: user?.role === "admin",
+			moderatedIds: new Set(user?.moderated_resource_ids ?? []),
+		}),
+		[user],
+	);
+	const decide = useCallback(
+		(reservation: Parameters<typeof canDecide>[0]) =>
+			canDecide(reservation, scope),
+		[scope],
+	);
+	return {
+		...scope,
+		isLoading,
+		isModerator: scope.moderatedIds.size > 0,
+		isStaff: isStaff(scope),
+		canDecide: decide,
 	};
 }
 

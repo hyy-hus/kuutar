@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM moderators\n            WHERE resource_id IS NOT DISTINCT FROM $1 AND collection_id IS NOT DISTINCT FROM $2\n              AND user_id IS NOT NULL\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "892cc5654a2d7591af16ab0c3d62c1efadf994ba2cdcf7e66b54f0773e6a342e"
+}

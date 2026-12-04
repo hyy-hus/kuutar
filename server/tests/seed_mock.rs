@@ -86,6 +86,17 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     .unwrap();
     assert_eq!(overrides, 3);
 
+    // A moderator user for a collection, and a group for one resource
+    let (by_user, by_group): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE m.collection_id IS NOT NULL AND u.email = 'moderator@example.test'), \
+                COUNT(*) FILTER (WHERE m.resource_id IS NOT NULL AND m.group_id IS NOT NULL) \
+         FROM moderators m LEFT JOIN users u ON u.id = m.user_id",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((by_user, by_group), (1, 1));
+
     // News covers every visibility level, a draft, a scheduled item and both highlight states,
     // and the dev user has unread news.
     assert_eq!(s.news, 12);

@@ -82,7 +82,14 @@ async fn me_response(
         }
         None => None,
     };
-    Ok(MeResponse { user, impersonator })
+    let viewer = crate::domains::moderation::Viewer::load(&state.pool, Some(auth_user)).await?;
+    let mut moderated_resource_ids: Vec<_> = viewer.moderated.into_iter().collect();
+    moderated_resource_ids.sort();
+    Ok(MeResponse {
+        user,
+        impersonator,
+        moderated_resource_ids,
+    })
 }
 
 #[utoipa::path(

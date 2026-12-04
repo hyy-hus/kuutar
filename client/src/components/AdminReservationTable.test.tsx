@@ -108,4 +108,29 @@ describe("ReservationTable", () => {
 		).toBe(false);
 		error.mockRestore();
 	});
+
+	it("shows a row the viewer cannot decide as read-only", () => {
+		renderWithProviders(
+			<div className="@container">
+				<ReservationTable
+					rows={[
+						row("Mixed request", "2026-12-07T08:00:00Z", { status: "pending" }),
+					]}
+					resourceMap={new Map([[RESOURCE, "Kristallisali"]])}
+					onStatusChange={vi.fn()}
+					onMarkPrinted={vi.fn(async () => {})}
+					isUpdating={false}
+					conflictSource={null}
+					onConflictSourceChange={vi.fn()}
+					selectable
+					canDecide={() => false}
+				/>
+			</div>,
+		);
+		expect(
+			screen.getByText("Includes resources you don't moderate"),
+		).toBeVisible();
+		expect(screen.queryByRole("button", { name: /Approve/ })).toBeNull();
+		expect(screen.queryByRole("checkbox")).toBeNull();
+	});
 });

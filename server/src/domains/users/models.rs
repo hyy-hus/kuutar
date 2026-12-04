@@ -40,6 +40,9 @@ pub struct MeResponse {
     #[serde(flatten)]
     pub user: User,
     pub impersonator: Option<Impersonator>,
+    /// Resources whose reservations this user decides as a moderator (empty for admins,
+    /// who decide all of them, and for everyone else)
+    pub moderated_resource_ids: Vec<uuid::Uuid>,
 }
 
 #[derive(Deserialize, Validate, ToSchema)]
