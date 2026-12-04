@@ -1340,8 +1340,8 @@ export interface components {
         };
         CreateUser: {
             email: string;
-            /** Format: uuid */
-            group_id: string;
+            /** @description Groups the user joins; none is fine */
+            group_ids?: string[];
             /** @description Preferred language code (`fi`, `sv` or `en`); defaults to `fi`. */
             language?: string | null;
             name: string;
@@ -1616,8 +1616,8 @@ export interface components {
         };
         RegisterPayload: {
             email: string;
-            /** Format: uuid */
-            group_id: string;
+            /** @description Groups the new user joins; none is fine */
+            group_ids?: string[];
             name: string;
             password: string;
         };
@@ -2147,8 +2147,8 @@ export interface components {
             /** @description Empty string clears the value; omitted leaves it unchanged. */
             default_contact_phone?: string | null;
             email?: string | null;
-            /** Format: uuid */
-            group_id?: string | null;
+            /** @description Replaces the user's groups when given */
+            group_ids?: string[] | null;
             /** @description Preferred language code: `fi`, `sv` or `en`. */
             language?: string | null;
             name?: string | null;
@@ -2172,8 +2172,8 @@ export interface components {
             default_contact_person?: string | null;
             default_contact_phone?: string | null;
             email: string;
-            /** Format: uuid */
-            group_id: string;
+            /** @description Groups the user belongs to (any number, including none) */
+            group_ids: string[];
             /** Format: uuid */
             id: string;
             /** @description Preferred language code (`fi`, `sv` or `en`), used for emails. */
@@ -5085,7 +5085,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Rounds the caller's group can apply to right now (application window open) */
+            /** @description Rounds the caller can apply to through any of their groups right now (application window open) */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -5578,7 +5578,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Current user updated (group_id is ignored) */
+            /** @description Current user updated (group_ids is ignored) */
             200: {
                 headers: {
                     [name: string]: unknown;

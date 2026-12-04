@@ -25,7 +25,7 @@ function CreateUserPage() {
 		await createUser.mutateAsync({
 			name: values.name,
 			email: values.email,
-			group_id: values.group_id,
+			group_ids: values.group_ids,
 			language: values.language,
 			password: values.password,
 		});

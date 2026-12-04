@@ -34,7 +34,7 @@ test("admin sets a default booking window that limits members", async ({
 		});
 		const email = `window-${suffix}@example.com`;
 		await post("/users", {
-			group_id: group.body.id,
+			group_ids: [group.body.id],
 			name: `Window member ${suffix}`,
 			email,
 			password: "member-password",

@@ -40,7 +40,7 @@ function EditUserPage() {
 			payload: {
 				name: values.name,
 				email: values.email,
-				group_id: values.group_id,
+				group_ids: values.group_ids,
 				language: values.language,
 				...(values.password ? { password: values.password } : {}),
 			},
@@ -62,7 +62,7 @@ function EditUserPage() {
 				defaultValues={{
 					name: user.name,
 					email: user.email,
-					group_id: user.group_id,
+					group_ids: user.group_ids,
 					language: user.language,
 				}}
 				onSubmit={handleSubmit}

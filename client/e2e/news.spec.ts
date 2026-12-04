@@ -99,7 +99,7 @@ async function setUpMemberNews(request: APIRequestContext) {
 	const otherGroup = await post("/groups", { name: `Others ${suffix}` });
 	const email = `reader-${suffix}@example.com`;
 	const member = await post("/users", {
-		group_id: group.id,
+		group_ids: [group.id],
 		name: `Reader ${suffix}`,
 		email,
 		password: MEMBER_PASSWORD,

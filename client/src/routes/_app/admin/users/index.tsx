@@ -9,7 +9,7 @@ import {
 	Search,
 	Shield,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
@@ -102,12 +102,22 @@ function UserList() {
 		[groups],
 	);
 
+	/** A user's group names, joined: "Kuutamo ry, Henkilökunta" */
+	const groupNames = useCallback(
+		(u: { group_ids: string[] }) =>
+			u.group_ids
+				.map((id) => groupsMap.get(id))
+				.filter(Boolean)
+				.join(", "),
+		[groupsMap],
+	);
+
 	const rows = useMemo(() => {
 		const needle = query.trim().toLowerCase();
 		const collator = new Intl.Collator(i18n.language, { sensitivity: "base" });
 		const keyOf = (u: NonNullable<typeof users>[number]) =>
 			sort.key === "group"
-				? (groupsMap.get(u.group_id) ?? "")
+				? groupNames(u)
 				: sort.key === "language"
 					? u.language
 					: u.name || u.email;
@@ -117,13 +127,13 @@ function UserList() {
 					!needle ||
 					u.name.toLowerCase().includes(needle) ||
 					u.email.toLowerCase().includes(needle) ||
-					(groupsMap.get(u.group_id) ?? "").toLowerCase().includes(needle),
+					groupNames(u).toLowerCase().includes(needle),
 			)
 			.sort(
 				(a, b) =>
 					(sort.dir === "asc" ? 1 : -1) * collator.compare(keyOf(a), keyOf(b)),
 			);
-	}, [users, query, sort, groupsMap, i18n.language]);
+	}, [users, query, sort, groupNames, i18n.language]);
 
 	// Drop selections for users that no longer exist (e.g. after a refetch)
 	const selectedUsers = useMemo(
@@ -186,7 +196,7 @@ function UserList() {
 			await bulkUpdate.mutateAsync({
 				users: selectedUsers,
 				changes: {
-					group_id: targetGroupId || undefined,
+					addGroupId: targetGroupId || undefined,
 					language: targetLanguage || undefined,
 				},
 			});
@@ -272,12 +282,12 @@ function UserList() {
 						<Select
 							size="sm"
 							wrapperClassName="w-auto"
-							aria-label={t("siirraRyhmaan", "Siirrä ryhmään")}
+							aria-label={t("lisaaRyhmaan", "Lisää ryhmään")}
 							value={targetGroupId}
 							onChange={(e) => setTargetGroupId(e.target.value)}
 						>
 							<option value="">
-								{t("siirraRyhmaanPlaceholder", "-- Siirrä ryhmään --")}
+								{t("lisaaRyhmaanPlaceholder", "-- Lisää ryhmään --")}
 							</option>
 							{groups?.map((g) => (
 								<option key={g.id} value={g.id}>
@@ -395,11 +405,11 @@ function UserList() {
 											</p>
 										)}
 										<p className="text-xs text-stone-600 sm:hidden dark:text-stone-400">
-											{groupsMap.get(u.group_id) ?? t("eiRyhmaa", "Ei ryhmää")}
+											{groupNames(u) || t("eiRyhmaa", "Ei ryhmää")}
 										</p>
 									</td>
 									<td className="hidden px-3 py-2 sm:table-cell">
-										{groupsMap.get(u.group_id) ?? t("eiRyhmaa", "Ei ryhmää")}
+										{groupNames(u) || t("eiRyhmaa", "Ei ryhmää")}
 									</td>
 									<td className="hidden px-3 py-2 md:table-cell">
 										{LANGUAGE_LABELS[u.language] ?? u.language}
