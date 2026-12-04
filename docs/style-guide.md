@@ -156,6 +156,7 @@ and summary on wide screens, and `StickyFormActions`.
 | Tooltip | `Tooltip` (the collapsed sidebar uses it for labels) |
 | Reservations in an admin list | `ReservationTable` (`AdminReservationTable.tsx`): rows with the reservation, resource, time and actions (approve/reject, print), stacked as cards below the `@4xl` container width. `groupByDay` adds sticky day headers; a printed contract shows a neutral "Tulostettu" `StatusChip`. Used by Hyväksynnät (the pending queue) and Aikataulu (the week or month, one row per occurrence). Wrap it in an `@container` |
 | Booking window | `BookingWindowFields`: a `SegmentedControl` (Oletus for resources, Ei rajaa, Liukuva, Jaksoittain, Päivämäärään asti), the numbers for the chosen type and a muted sentence describing the rule. `WindowSummary` turns a saved window's state from the API into "Nyt voi varata … asti. Helmikuu avautuu …". Used on Varausasetukset and in the resource form |
+| Pick moderators | `ModeratorFields`: two searchable `GroupChecklist`s, ordinary users and groups, plus a muted line with the moderators inherited from the collection. In the resource and collection forms |
 | Period of a list | `PeriodNavigator` in a `FilterBar`: arrows, a start date and a length. Lengths default to 1/3/6/12 months; pass `lengths={["week", 1]}` for a week or a month |
 | Admin acting as a user | `ImpersonationBanner`: a full-width warning-tinted strip above the header (icon, "Toimit käyttäjänä …", "Palaa omaan istuntoon"). The only use of the status tokens outside `StatusChip` and `Callout`, because it describes the whole session, not page content. Don't add other global banners next to it |
 
@@ -167,7 +168,7 @@ reusable component gets a `*.stories.tsx` and, if it has logic, a `*.test.tsx`.
 The sidebar (`SideBar.tsx`) has two groups, "Varaaminen" and "Ylläpito", each with a mono uppercase
 label. Items are `text-sm font-medium` with a 16px icon. The active item is inverted
 (`bg-stone-800 text-stone-100`, light in dark mode). When collapsed, the sidebar becomes an icon rail
-with tooltips. Each nav item has an access level (`public` / `auth` / `admin`). A 2px dark border
+with tooltips. Each nav item has an access level (`public` / `auth` / `staff` / `admin`). `staff` is admins and moderators (users who decide some resources' reservations): only Hyväksynnät and Aikataulu use it. Pages a moderator can open check `requireStaffGuard`, every other admin page `requireAdminGuard`, and rows they may not decide stay read-only (`ReservationTable`'s `canDecide`). A 2px dark border
 (`border-stone-800 dark:border-stone-600`) separates the header and sidebar from the content.
 
 A nav item can carry a `badge` count, e.g. unread news: an accent pill on the right

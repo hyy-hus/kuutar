@@ -1,11 +1,11 @@
 import { Search } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { Group } from "#/hooks/useGroups";
 import { cn } from "#/utils/cn";
 
 interface GroupChecklistProps {
-	groups: Group[] | undefined;
+	/** Groups, or anything else with an id and a name (e.g. users) */
+	groups: { id: string; name: string }[] | undefined;
 	loading?: boolean;
 	value: string[];
 	onChange: (value: string[]) => void;
@@ -14,6 +14,8 @@ interface GroupChecklistProps {
 	checkboxClassName?: string;
 	/** Show the search field from this many groups upwards (default 8); `0` always shows it */
 	searchThreshold?: number;
+	/** Label and placeholder of the search field (default "Hae ryhmiä") */
+	searchLabel?: string;
 }
 
 /** Scrollable checkbox list for picking a set of groups, with a search field for long lists */
@@ -25,6 +27,7 @@ export function GroupChecklist({
 	className,
 	checkboxClassName = "text-purple-600 focus:ring-purple-500",
 	searchThreshold = 8,
+	searchLabel,
 }: GroupChecklistProps) {
 	const { t } = useTranslation();
 	const [query, setQuery] = useState("");
@@ -62,8 +65,8 @@ export function GroupChecklist({
 						type="search"
 						value={query}
 						onChange={(e) => setQuery(e.target.value)}
-						placeholder={t("haeRyhmia", "Hae ryhmiä")}
-						aria-label={t("haeRyhmia", "Hae ryhmiä")}
+						placeholder={searchLabel ?? t("haeRyhmia", "Hae ryhmiä")}
+						aria-label={searchLabel ?? t("haeRyhmia", "Hae ryhmiä")}
 						className="h-8 min-w-0 flex-1 bg-transparent text-sm text-stone-900 outline-none placeholder:text-stone-500 dark:text-stone-100 dark:placeholder:text-stone-400"
 					/>
 					<span className="shrink-0 text-xs tabular-nums text-stone-600 dark:text-stone-400">

@@ -22,7 +22,7 @@ import { PageContainer } from "#/components/PageContainer";
 import { PageHeader } from "#/components/PageHeader";
 import { RoundNotice } from "#/components/RoundNotice";
 import { StatusChip } from "#/components/StatusChip";
-import { useAuth, useIsAdmin } from "#/hooks/useAuth";
+import { useAuth, useModeration } from "#/hooks/useAuth";
 import { useMarkNewsRead, useNewsHighlights } from "#/hooks/useNews";
 import {
 	useMyReservations,
@@ -48,7 +48,6 @@ function HomePage() {
 	const { t, i18n } = useTranslation();
 	const { formatRange } = useDateFormatter();
 	const { user } = useAuth();
-	const { isAdmin } = useIsAdmin();
 	const { data: resources, isLoading: loadingResources } = useResources();
 	const { data: highlights = [] } = useNewsHighlights();
 	const markNewsRead = useMarkNewsRead();
@@ -94,10 +93,12 @@ function HomePage() {
 
 	// The approval queue: every upcoming request. Round applications are handled on their
 	// round page, so they are left out here too to keep the count equal to the queue's
-	const { data: pendingQueue } = usePendingQueue({ enabled: isAdmin });
+	const { isStaff, canDecide } = useModeration();
+	const { data: pendingQueue } = usePendingQueue({ enabled: isStaff });
 	const pendingCount = useMemo(
-		() => pendingQueue?.filter((r) => !r.round_id).length ?? 0,
-		[pendingQueue],
+		// Only what this user can decide: a moderator's queue also lists mixed requests
+		() => pendingQueue?.filter((r) => !r.round_id && canDecide(r)).length ?? 0,
+		[pendingQueue, canDecide],
 	);
 
 	const resourceNames = useMemo(
@@ -291,7 +292,7 @@ function HomePage() {
 							}
 						/>
 
-						{isAdmin && pendingCount > 0 && (
+						{isStaff && pendingCount > 0 && (
 							<Callout
 								variant="warning"
 								title={t(

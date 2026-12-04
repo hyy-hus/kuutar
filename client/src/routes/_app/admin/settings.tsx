@@ -16,9 +16,13 @@ import {
 	useBookingSettings,
 	useUpdateBookingSettings,
 } from "#/hooks/useSettings";
+import { requireAdminGuard } from "#/utils/authGuard";
 import type { WindowRule } from "#/utils/bookingWindow";
 
 export const Route = createFileRoute("/_app/admin/settings")({
+	beforeLoad: async ({ context }) => {
+		await requireAdminGuard(context);
+	},
 	component: BookingSettingsPage,
 });
 

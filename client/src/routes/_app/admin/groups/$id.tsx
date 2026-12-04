@@ -8,12 +8,12 @@ import { RichTextContent } from "#/components/RichTextContent";
 import { useIsAdmin } from "#/hooks/useAuth";
 import { useDeleteGroup, useGroup } from "#/hooks/useGroups";
 import { useUsers } from "#/hooks/useUsers";
-import { requireAuthGuard } from "#/utils/authGuard";
+import { requireAdminGuard } from "#/utils/authGuard";
 import { getLocalizedPlainText } from "#/utils/richText";
 
 export const Route = createFileRoute("/_app/admin/groups/$id")({
 	beforeLoad: async ({ context }) => {
-		await requireAuthGuard(context);
+		await requireAdminGuard(context);
 	},
 	component: ViewGroupPage,
 });

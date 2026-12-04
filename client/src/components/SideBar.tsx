@@ -25,7 +25,7 @@ import { useTranslation } from "react-i18next";
 import { AccountArea } from "#/components/AccountArea";
 import type { Theme } from "#/components/ThemeSwitcher";
 import { Tooltip } from "#/components/Tooltip";
-import { useAuth, useIsAdmin } from "#/hooks/useAuth";
+import { useAuth, useIsAdmin, useModeration } from "#/hooks/useAuth";
 import { useUnreadNewsCount } from "#/hooks/useNews";
 import { cn } from "#/utils/cn";
 import { formatUnreadCount } from "#/utils/news";
@@ -45,11 +45,13 @@ export function SideBar({
 	const { t } = useTranslation();
 	const { user } = useAuth();
 	const { isAdmin } = useIsAdmin();
+	const { isStaff } = useModeration();
 	const { data: unreadNews = 0 } = useUnreadNewsCount({
 		enabled: Boolean(user),
 	});
 
-	type Access = "public" | "auth" | "admin";
+	/** Who sees a link: everyone, signed-in users, admins and moderators, or admins only */
+	type Access = "public" | "auth" | "staff" | "admin";
 	interface NavItem {
 		to: string;
 		label: string;
@@ -116,13 +118,13 @@ export function SideBar({
 					to: "/admin/dashboard",
 					label: t("hyvaksynnat", "Hyväksynnät"),
 					icon: Shield,
-					access: "admin",
+					access: "staff",
 				},
 				{
 					to: "/admin/schedule",
 					label: t("aikataulu", "Aikataulu"),
 					icon: CalendarRange,
-					access: "admin",
+					access: "staff",
 				},
 				{
 					to: "/admin/rounds",
@@ -191,6 +193,7 @@ export function SideBar({
 	const isVisible = (item: NavItem) => {
 		if (item.access === "public") return true;
 		if (item.access === "admin") return isAdmin;
+		if (item.access === "staff") return isStaff;
 		return Boolean(user);
 	};
 

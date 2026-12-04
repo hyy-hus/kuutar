@@ -1071,5 +1071,13 @@
 	"asetustenTallennusEpaonnistui": "Det gick inte att spara inställningarna.",
 	"ikkunaPaivaan": "Till ett datum",
 	"ikkunaPaivaanKuvaus": "Man kan boka till och med {{date}}, till exempel innan resursen tas ur bruk.",
-	"viimeinenVarattavaPaiva": "Sista bokningsbara dag"
+	"viimeinenVarattavaPaiva": "Sista bokningsbara dag",
+	"moderaattorit": "Moderatorer",
+	"moderaattoritOhje": "Moderatorer godkänner och avslår resursens bokningar och skriver ut avtal. Andra inställningar kan de inte ändra.",
+	"kokoelmanModeraattoritOhje": "Moderatorer godkänner och avslår bokningar för alla resurser i samlingen och skriver ut avtal.",
+	"kokoelmanModeraattorit": "Samlingens moderatorer: {{names}}",
+	"moderaattoritKayttajat": "Användare",
+	"moderaattoritRyhmat": "Grupper (alla medlemmar)",
+	"sisaltaaMuitaResursseja": "Innehåller resurser som du inte modererar",
+	"moderaattorienHakuEpaonnistui": "Det gick inte att hämta moderatorerna."
 }

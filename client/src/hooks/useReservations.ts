@@ -41,6 +41,8 @@ export interface ReservationFilterParams {
 	resourceId?: string;
 	status?: ReservationStatus;
 	roundId?: string;
+	/** Staff pages: every status of the reservations the caller decides (admins: all) */
+	moderated?: boolean;
 }
 
 export const reservationKeys = {
@@ -64,6 +66,7 @@ async function fetchReservations(params: ReservationFilterParams) {
 				resource_id: params.resourceId,
 				status: params.status,
 				round_id: params.roundId,
+				moderated: params.moderated,
 			},
 		},
 	});
@@ -108,6 +111,7 @@ export function useReservationsInChunks({
 				startDate: chunk.startISO,
 				endDate: chunk.endISO,
 				status,
+				moderated: true,
 			};
 			return {
 				queryKey: reservationKeys.list(params),
@@ -123,7 +127,8 @@ export function useReservationsInChunks({
 }
 
 /**
- * Every pending request from now on, however far ahead (admins only). The approval queue
+ * Every pending request from now on, however far ahead, that the caller decides (admins: all,
+ * moderators: those touching their resources). The approval queue
  * uses this instead of a date period, so no request falls outside the view.
  */
 export function usePendingQueue(options?: { enabled?: boolean }) {
@@ -131,7 +136,9 @@ export function usePendingQueue(options?: { enabled?: boolean }) {
 		queryKey: [...reservationKeys.lists(), "pending-queue"] as const,
 		queryFn: async () => {
 			const { data, error } = await api.GET("/reservations", {
-				params: { query: { status: "pending", upcoming: true } },
+				params: {
+					query: { status: "pending", upcoming: true, moderated: true },
+				},
 			});
 			if (error || !data)
 				throw new Error(
@@ -153,7 +160,9 @@ export function useEndedPending(options?: { enabled?: boolean }) {
 		queryKey: [...reservationKeys.lists(), "pending-ended"] as const,
 		queryFn: async () => {
 			const { data, error } = await api.GET("/reservations", {
-				params: { query: { status: "pending", ended: true } },
+				params: {
+					query: { status: "pending", ended: true, moderated: true },
+				},
 			});
 			if (error || !data)
 				throw new Error(

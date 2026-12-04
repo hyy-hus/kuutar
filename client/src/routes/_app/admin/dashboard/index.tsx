@@ -29,6 +29,7 @@ import { ResourceFilterField } from "#/components/ResourceFilterField";
 import { Select } from "#/components/Select";
 import { StatusChip } from "#/components/StatusChip";
 import { Textarea } from "#/components/Textarea";
+import { useModeration } from "#/hooks/useAuth";
 import {
 	type ReservationStatus,
 	type ReservationWithOccurrences,
@@ -39,6 +40,7 @@ import {
 	useUpdateReservation,
 } from "#/hooks/useReservations";
 import { useResources } from "#/hooks/useResorces";
+import { requireStaffGuard } from "#/utils/authGuard";
 import { useDateFormatter } from "#/utils/date";
 import {
 	findConflicts,
@@ -69,6 +71,9 @@ function lastEnd(reservations: ReservationWithOccurrences[]): Date | null {
 }
 
 export const Route = createFileRoute("/_app/admin/dashboard/")({
+	beforeLoad: async ({ context }) => {
+		await requireStaffGuard(context);
+	},
 	validateSearch: (search: Record<string, unknown>): AdminDashboardSearch => ({
 		resources: parseResourceList(search.resources, search.resource_id),
 	}),
@@ -170,6 +175,7 @@ function AdminDashboardPage() {
 	const [bulkError, setBulkError] = useState<string | null>(null);
 
 	const { data: resources } = useResources();
+	const { isAdmin, moderatedIds, canDecide } = useModeration();
 	const updateReservation = useUpdateReservation();
 	const cancelReservation = useCancelReservation();
 
@@ -257,8 +263,11 @@ function AdminDashboardPage() {
 
 	// Only visible rows that can actually be decided here are selectable
 	const selectableIds = useMemo(
-		() => visiblePending.filter(isDecidableHere).map((r) => r.id),
-		[visiblePending],
+		() =>
+			visiblePending
+				.filter((r) => isDecidableHere(r) && canDecide(r))
+				.map((r) => r.id),
+		[visiblePending, canDecide],
 	);
 	// Drop selections for rows that disappeared (decided, filtered away)
 	const activeSelected = useMemo(
@@ -343,7 +352,7 @@ function AdminDashboardPage() {
 	const handleRejectEnded = (reason: string) =>
 		runBulk(
 			(id) => cancelReservation.mutateAsync({ id, reason }),
-			endedPending.map((r) => r.id),
+			endedPending.filter(canDecide).map((r) => r.id),
 		);
 
 	const tableProps = {
@@ -353,6 +362,7 @@ function AdminDashboardPage() {
 		isUpdating: updateReservation.isPending || bulkBusy,
 		conflictSource,
 		onConflictSourceChange: setConflictSource,
+		canDecide,
 	};
 
 	return (
@@ -365,12 +375,14 @@ function AdminDashboardPage() {
 				)}
 				actions={
 					<>
-						<Button variant="outline" asChild>
-							<Link to="/admin/reservations">
-								<FileJson size={16} aria-hidden="true" />
-								{t("varaustenTuontiJaVienti", "Varausten tuonti ja vienti")}
-							</Link>
-						</Button>
+						{isAdmin && (
+							<Button variant="outline" asChild>
+								<Link to="/admin/reservations">
+									<FileJson size={16} aria-hidden="true" />
+									{t("varaustenTuontiJaVienti", "Varausten tuonti ja vienti")}
+								</Link>
+							</Button>
+						)}
 						<Button variant="outline" asChild>
 							<Link
 								to="/admin/schedule"
@@ -387,6 +399,7 @@ function AdminDashboardPage() {
 			<ResourceFilterField
 				value={selectedResources}
 				onChange={(resources) => updateSearch({ resources })}
+				only={isAdmin ? undefined : moderatedIds}
 			/>
 
 			{isLoading ? (

@@ -13,7 +13,7 @@ import { OutlookBadge } from "#/components/OutlookBadge";
 import { PageContainer } from "#/components/PageContainer";
 import { ReservationStatusChip } from "#/components/ReservationStatusChip";
 import { RichTextContent } from "#/components/RichTextContent";
-import { useAuth, useIsAdmin } from "#/hooks/useAuth";
+import { useAuth, useIsAdmin, useModeration } from "#/hooks/useAuth";
 import {
 	useDeleteReservation,
 	useReservation,
@@ -45,6 +45,7 @@ function ViewReservationPage() {
 	const { id } = Route.useParams();
 	const navigate = useNavigate();
 	const { isAdmin } = useIsAdmin();
+	const { canDecide: mayDecide } = useModeration();
 	const { user } = useAuth();
 
 	const { data: reservation, isLoading, isError } = useReservation(id);
@@ -76,18 +77,22 @@ function ViewReservationPage() {
 		);
 	}
 
-	// Contact details are only returned by the server to admins and the owner
-	const canSeeContact = isAdmin || (!!user && user.id === reservation.user_id);
 	const isOutlook = reservation.source === "outlook";
+	// Round applications are decided by the round's allocation, never approved one by one
+	const isRoundApplication = !!reservation.round_id;
+	// Admins, and moderators of every resource in it, decide and annotate it
+	const decides = mayDecide(reservation) && !isOutlook && !isRoundApplication;
+	const staffView = isAdmin || decides;
+	// Contact details are only returned by the server to staff and the owner
+	const canSeeContact =
+		staffView || (!!user && user.id === reservation.user_id);
 	// Outlook is the source of truth for imported reservations
 	const canEdit =
 		!isOutlook && (isAdmin || (!!user && user.id === reservation.user_id));
 	const isCancelled = reservation.status === "cancelled";
 	const isPending = reservation.status === "pending";
-	// Round applications are decided by the round's allocation, never approved one by one
-	const isRoundApplication = !!reservation.round_id;
-	const canDecide = isAdmin && isPending && !isOutlook && !isRoundApplication;
-	const canCancel = canEdit && !isCancelled;
+	const canDecide = decides && isPending;
+	const canCancel = (canEdit || decides) && !isCancelled;
 	const occurrences = reservation.occurrences || [];
 	const resourceNames = new Map(resources?.map((r) => [r.id, r.name]));
 
@@ -119,7 +124,7 @@ function ViewReservationPage() {
 		reservation.contact_person ||
 		reservation.contact_email ||
 		reservation.contact_phone ||
-		(isAdmin && reservation.admin_notes);
+		(staffView && reservation.admin_notes);
 
 	const actions = (
 		<>
@@ -157,7 +162,7 @@ function ViewReservationPage() {
 					}
 				/>
 			)}
-			{isAdmin && isCancelled && !isOutlook && (
+			{(isAdmin || decides) && isCancelled && !isOutlook && (
 				<Button
 					variant="outline"
 					disabled={updateReservation.isPending}
@@ -184,7 +189,7 @@ function ViewReservationPage() {
 			subtitle={
 				reservation.user_name
 					? `${t("varaaja", "Varaaja")}: ${reservation.user_name}${
-							isAdmin && reservation.user_email
+							staffView && reservation.user_email
 								? ` (${reservation.user_email})`
 								: ""
 						}`
@@ -315,7 +320,7 @@ function ViewReservationPage() {
 								</dd>
 							</>
 						)}
-						{isAdmin && reservation.admin_notes && (
+						{staffView && reservation.admin_notes && (
 							<>
 								<dt className="text-stone-600 dark:text-stone-400">
 									{t("muistiinpanot", "Muistiinpanot")}

@@ -8,6 +8,7 @@ import {
 	type ResourceFormValues,
 } from "#/components/ResourceForm";
 import { useContracts } from "#/hooks/useContracts";
+import { useModerators } from "#/hooks/useModerators";
 import { useResource, useUpdateResource } from "#/hooks/useResorces";
 import { requireAdminGuard } from "#/utils/authGuard";
 
@@ -34,9 +35,14 @@ function EditResourcePage() {
 		},
 	);
 
+	const { data: moderators, isLoading: loadingModerators } = useModerators({
+		kind: "resource",
+		id: resourceId,
+	});
+
 	const updateResource = useUpdateResource();
 
-	if (loadingResource || loadingContracts) {
+	if (loadingResource || loadingContracts || loadingModerators) {
 		return (
 			<p className="text-sm text-stone-600 dark:text-stone-400">
 				{t("ladataanResurssia", "Ladataan resurssia...")}
@@ -80,6 +86,8 @@ function EditResourcePage() {
 				// An empty string clears the mailbox
 				outlook_email: values.outlook_email ?? "",
 				booking_window: values.booking_window ?? { type: "default" },
+				moderator_user_ids: values.moderator_user_ids ?? [],
+				moderator_group_ids: values.moderator_group_ids ?? [],
 				contract_ids: values.contract_ids,
 			},
 		});
@@ -116,6 +124,8 @@ function EditResourcePage() {
 					color: resource.color,
 					outlook_email: resource.outlook_email,
 					booking_window: resource.booking_window,
+					moderator_user_ids: moderators?.user_ids ?? [],
+					moderator_group_ids: moderators?.group_ids ?? [],
 					contract_ids: initialContractIds,
 				}}
 				onSubmit={handleSubmit}

@@ -15,7 +15,7 @@ import {
 import type { ReservationWithOccurrences } from "#/hooks/useReservations";
 import { useResources } from "#/hooks/useResorces";
 import { SUPPORTED_LANGUAGES } from "#/i18n";
-import { requireAdminGuard } from "#/utils/authGuard";
+import { requireStaffGuard } from "#/utils/authGuard";
 import { type DateFormatter, getDateFormatter } from "#/utils/date";
 import { getLocalizedPlainText } from "#/utils/richText";
 
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/contracts/batch-print")({
 				: [],
 	}),
 	beforeLoad: async ({ context }) => {
-		await requireAdminGuard(context);
+		await requireStaffGuard(context);
 	},
 	component: BatchPrintPage,
 });

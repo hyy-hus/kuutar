@@ -1071,5 +1071,13 @@
 	"asetustenTallennusEpaonnistui": "Saving the settings failed.",
 	"ikkunaPaivaan": "Until a date",
 	"ikkunaPaivaanKuvaus": "Reservations can be made until {{date}}, for example before the resource is retired.",
-	"viimeinenVarattavaPaiva": "Last day that can be reserved"
+	"viimeinenVarattavaPaiva": "Last day that can be reserved",
+	"moderaattorit": "Moderators",
+	"moderaattoritOhje": "Moderators approve and reject the resource's reservations and print contracts. They cannot change other settings.",
+	"kokoelmanModeraattoritOhje": "Moderators approve and reject the reservations of every resource in the collection and print contracts.",
+	"kokoelmanModeraattorit": "Collection moderators: {{names}}",
+	"moderaattoritKayttajat": "Users",
+	"moderaattoritRyhmat": "Groups (all members)",
+	"sisaltaaMuitaResursseja": "Includes resources you don't moderate",
+	"moderaattorienHakuEpaonnistui": "Loading the moderators failed."
 }

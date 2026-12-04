@@ -61,6 +61,7 @@ function AdminReservationRow({
 	selected,
 	onToggleSelected,
 	conflictItems,
+	decidable,
 }: {
 	reservationWithOcc: ReservationWithOccurrences;
 	resourceMap: Map<string, string>;
@@ -75,6 +76,8 @@ function AdminReservationRow({
 	onToggleSelected: () => void;
 	/** What this pending reservation clashes with (empty for none) */
 	conflictItems: ConflictItem[];
+	/** May decide and print it: an admin, or a moderator of every resource in it */
+	decidable: boolean;
 }) {
 	const { t } = useTranslation();
 	const { formatDateTime, formatRange } = useDateFormatter();
@@ -84,7 +87,7 @@ function AdminReservationRow({
 	const isOutlook = reservationWithOcc.source === "outlook";
 	// Decided by the round's allocation, never approved one by one
 	const isRoundApplication = isPending && Boolean(reservationWithOcc.round_id);
-	const canSelect = isDecidableHere(reservationWithOcc);
+	const canSelect = decidable && isDecidableHere(reservationWithOcc);
 
 	const isConflictSource = conflictSource?.id === reservationWithOcc.id;
 
@@ -261,60 +264,71 @@ function AdminReservationRow({
 
 			{/* Actions */}
 			<td className="block @4xl:table-cell @4xl:whitespace-nowrap @4xl:px-3 @4xl:py-2 @4xl:text-right @4xl:align-top">
-				<div className="flex items-center justify-end gap-2">
-					<Button
-						variant="ghost"
-						size="iconSm"
-						onClick={handlePrintSingle}
-						aria-label={t("tulostaSopimukset", "Tulosta sopimukset")}
-						title={t("tulostaSopimukset", "Tulosta sopimukset")}
-					>
-						<Printer size={16} />
-					</Button>
-
-					{isOutlook ? null : isRoundApplication ? (
-						<Button variant="outline" size="sm" asChild>
-							<Link
-								to="/admin/rounds/$id"
-								params={{ id: reservationWithOcc.round_id ?? "" }}
-							>
-								{t("kasitteleKierroksella", "Käsittele kierroksella")}
-							</Link>
+				{!decidable ? (
+					<p className="text-xs text-stone-600 @4xl:max-w-48 @4xl:text-right @4xl:whitespace-normal dark:text-stone-400">
+						{t(
+							"sisaltaaMuitaResursseja",
+							"Sisältää resursseja, joita et moderoi",
+						)}
+					</p>
+				) : (
+					<div className="flex items-center justify-end gap-2">
+						<Button
+							variant="ghost"
+							size="iconSm"
+							onClick={handlePrintSingle}
+							aria-label={t("tulostaSopimukset", "Tulosta sopimukset")}
+							title={t("tulostaSopimukset", "Tulosta sopimukset")}
+						>
+							<Printer size={16} />
 						</Button>
-					) : isPending ? (
-						<>
-							<CancelReservationDialog
-								reservationId={reservationWithOcc.id}
-								reservationTitle={reservationWithOcc.title}
-								trigger={
-									<Button variant="ghost" size="sm" disabled={isUpdating}>
-										<X size={14} aria-hidden="true" />
-										{t("hylk", "Hylkää")}
-									</Button>
-								}
-							/>
+
+						{isOutlook ? null : isRoundApplication ? (
+							<Button variant="outline" size="sm" asChild>
+								<Link
+									to="/admin/rounds/$id"
+									params={{ id: reservationWithOcc.round_id ?? "" }}
+								>
+									{t("kasitteleKierroksella", "Käsittele kierroksella")}
+								</Link>
+							</Button>
+						) : isPending ? (
+							<>
+								<CancelReservationDialog
+									reservationId={reservationWithOcc.id}
+									reservationTitle={reservationWithOcc.title}
+									trigger={
+										<Button variant="ghost" size="sm" disabled={isUpdating}>
+											<X size={14} aria-hidden="true" />
+											{t("hylk", "Hylkää")}
+										</Button>
+									}
+								/>
+								<Button
+									variant="outline"
+									size="sm"
+									disabled={isUpdating}
+									onClick={() =>
+										onStatusChange("confirmed" as ReservationStatus)
+									}
+								>
+									<Check size={14} aria-hidden="true" />
+									{t("hyvksy", "Hyväksy")}
+								</Button>
+							</>
+						) : (
 							<Button
 								variant="outline"
 								size="sm"
 								disabled={isUpdating}
-								onClick={() => onStatusChange("confirmed" as ReservationStatus)}
+								onClick={() => onStatusChange("pending" as ReservationStatus)}
 							>
-								<Check size={14} aria-hidden="true" />
-								{t("hyvksy", "Hyväksy")}
+								<RotateCcw size={14} aria-hidden="true" />
+								{t("palautaOdottavaksi", "Palauta odottavaksi")}
 							</Button>
-						</>
-					) : (
-						<Button
-							variant="outline"
-							size="sm"
-							disabled={isUpdating}
-							onClick={() => onStatusChange("pending" as ReservationStatus)}
-						>
-							<RotateCcw size={14} aria-hidden="true" />
-							{t("palautaOdottavaksi", "Palauta odottavaksi")}
-						</Button>
-					)}
-				</div>
+						)}
+					</div>
+				)}
 			</td>
 		</tr>
 	);
@@ -338,6 +352,8 @@ export interface ReservationTableProps {
 	conflicts?: Map<string, ConflictItem[]>;
 	/** Inserts a sticky day header before the first row of each day (rows must be time-sorted) */
 	groupByDay?: boolean;
+	/** Whether the viewer may decide a row (default: yes, for admins) */
+	canDecide?: (row: ReservationWithOccurrences) => boolean;
 }
 
 /** Local-day key and label of a reservation's first occurrence */
@@ -360,6 +376,7 @@ export function ReservationTable({
 	selectable,
 	conflicts,
 	groupByDay,
+	canDecide = () => true,
 	...rowProps
 }: ReservationTableProps) {
 	const { t } = useTranslation();
@@ -412,6 +429,7 @@ export function ReservationTable({
 								selectable={selectable}
 								selected={selectedIds?.has(res.id) ?? false}
 								onToggleSelected={() => onToggleSelected?.(res.id)}
+								decidable={canDecide(res)}
 								conflictItems={conflicts?.get(res.id) ?? []}
 								{...rowProps}
 							/>

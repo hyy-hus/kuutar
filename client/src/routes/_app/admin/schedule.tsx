@@ -15,6 +15,7 @@ import { PageContainer } from "#/components/PageContainer";
 import { PageHeader } from "#/components/PageHeader";
 import { PeriodNavigator } from "#/components/PeriodNavigator";
 import { ResourceFilterField } from "#/components/ResourceFilterField";
+import { useModeration } from "#/hooks/useAuth";
 import {
 	type ReservationStatus,
 	type ReservationWithOccurrences,
@@ -22,6 +23,7 @@ import {
 	useUpdateReservation,
 } from "#/hooks/useReservations";
 import { useResources } from "#/hooks/useResorces";
+import { requireStaffGuard } from "#/utils/authGuard";
 import { useDateFormatter } from "#/utils/date";
 import { getPeriodRange, getWeekRange } from "#/utils/period";
 import { parseResourceList, touchesResources } from "#/utils/resourceSearch";
@@ -38,6 +40,9 @@ export interface ScheduleSearch {
 }
 
 export const Route = createFileRoute("/_app/admin/schedule")({
+	beforeLoad: async ({ context }) => {
+		await requireStaffGuard(context);
+	},
 	validateSearch: (search: Record<string, unknown>): ScheduleSearch => ({
 		start_date:
 			typeof search.start_date === "string" ? search.start_date : undefined,
@@ -83,6 +88,7 @@ function SchedulePage() {
 		useState<ReservationWithOccurrences | null>(null);
 
 	const { data: resources } = useResources();
+	const { isAdmin, moderatedIds, canDecide } = useModeration();
 	const updateReservation = useUpdateReservation();
 
 	const resourceMap = useMemo(
@@ -106,7 +112,11 @@ function SchedulePage() {
 		data: reservations,
 		isLoading,
 		isError,
-	} = useReservations({ startDate: startDateISO, endDate: endDateISO });
+	} = useReservations({
+		startDate: startDateISO,
+		endDate: endDateISO,
+		moderated: true,
+	});
 
 	const { confirmed, pending, cancelled } = useMemo(() => {
 		const all = (reservations ?? []).filter((r) =>
@@ -124,10 +134,22 @@ function SchedulePage() {
 		};
 	}, [reservations, selectedResources]);
 
-	const toPrint = useMemo(() => uniqueIds(confirmed), [confirmed]);
+	// A row lists one occurrence; whether it can be printed depends on the whole reservation
+	const decidableIds = useMemo(
+		() =>
+			new Set(
+				(reservations ?? []).filter((r) => canDecide(r)).map((r) => r.id),
+			),
+		[reservations, canDecide],
+	);
+	const printable = useMemo(
+		() => confirmed.filter((r) => decidableIds.has(r.id)),
+		[confirmed, decidableIds],
+	);
+	const toPrint = useMemo(() => uniqueIds(printable), [printable]);
 	const unprinted = useMemo(
-		() => uniqueIds(confirmed.filter((r) => !r.contract_printed_at)),
-		[confirmed],
+		() => uniqueIds(printable.filter((r) => !r.contract_printed_at)),
+		[printable],
 	);
 
 	const updateSearch = (next: {
@@ -180,6 +202,7 @@ function SchedulePage() {
 		onConflictSourceChange: setConflictSource,
 		selectable: false,
 		groupByDay: true,
+		canDecide: (row: ReservationWithOccurrences) => decidableIds.has(row.id),
 	};
 
 	return (
@@ -229,6 +252,7 @@ function SchedulePage() {
 			<ResourceFilterField
 				value={selectedResources}
 				onChange={(resources) => updateSearch({ resources })}
+				only={isAdmin ? undefined : moderatedIds}
 			/>
 
 			{isLoading ? (

@@ -11,12 +11,12 @@ import { PageHeader } from "#/components/PageHeader";
 import { useIsAdmin } from "#/hooks/useAuth";
 import { useGroups } from "#/hooks/useGroups";
 import { useUsers } from "#/hooks/useUsers";
-import { requireAuthGuard } from "#/utils/authGuard";
+import { requireAdminGuard } from "#/utils/authGuard";
 import { getLocalizedPlainText } from "#/utils/richText";
 
 export const Route = createFileRoute("/_app/admin/groups/")({
 	beforeLoad: async ({ context }) => {
-		await requireAuthGuard(context);
+		await requireAdminGuard(context);
 	},
 	component: GroupList,
 });
