@@ -4,7 +4,7 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Uutta
 
-- Käyttäjä voi kuulua useaan ryhmään. Hän saa kaikkien ryhmiensä oikeudet (näkyvyys, varausoikeus, automaattinen vahvistus, rajoituksista vapautus, varauskierrokset, tiedotteet ja moderointi). Käyttäjälistan joukkotoiminto ja käyttäjien tuonti lisäävät käyttäjät ryhmään poistamatta muita ryhmiä. Tilastoissa usean ryhmän jäsenen varaukset lasketaan jokaiselle hänen ryhmälleen. (#PR)
+- Käyttäjä voi kuulua useaan ryhmään. Hän saa kaikkien ryhmiensä oikeudet (näkyvyys, varausoikeus, automaattinen vahvistus, rajoituksista vapautus, varauskierrokset, tiedotteet ja moderointi). Käyttäjälistan joukkotoiminto ja käyttäjien tuonti lisäävät käyttäjät ryhmään poistamatta muita ryhmiä. Tilastoissa usean ryhmän jäsenen varaukset lasketaan jokaiselle hänen ryhmälleen. (#173)
 
 - Moderaattorit: resurssille tai kokoelmalle voi nimetä käyttäjiä tai ryhmiä, jotka hyväksyvät ja hylkäävät sen varaukset, kirjoittavat muistiinpanoja ja tulostavat sopimukset Hyväksynnät- ja Aikataulu-sivuilla. Moderaattori voi päättää varauksesta vain, jos hän moderoi sen kaikkia resursseja. Muita asetuksia moderaattorit eivät voi muuttaa. Moderaattorit nimetään resurssin tai kokoelman muokkauslomakkeessa. (#172)
 
@@ -19,7 +19,7 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Huomioitavaa päivitettäessä
 
-- Uusi migraatio siirtää jokaisen käyttäjän nykyisen ryhmän uuteen `user_groups`-tauluun, eikä jäsenyyksiä menetetä. Vanha `users.group_id`-sarake säilyy tietoineen, mutta sovellus ei enää käytä sitä. Ryhmän poistaminen ei enää poista sen käyttäjiä. Kirjautuneet käyttäjät pysyvät kirjautuneina. (#PR)
+- Uusi migraatio siirtää jokaisen käyttäjän nykyisen ryhmän uuteen `user_groups`-tauluun, eikä jäsenyyksiä menetetä. Vanha `users.group_id`-sarake säilyy tietoineen, mutta sovellus ei enää käytä sitä. Ryhmän poistaminen ei enää poista sen käyttäjiä. Kirjautuneet käyttäjät pysyvät kirjautuneina. (#173)
 
 - Uusi migraatio lisää taulun `moderators`. Olemassa olevaan dataan se ei koske. (#172)
 
