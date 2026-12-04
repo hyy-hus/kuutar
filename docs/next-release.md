@@ -4,7 +4,7 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Uutta
 
-- Varausikkuna rajaa, kuinka pitkälle eteenpäin käyttäjät voivat varata. Ikkuna voi olla liukuva (esimerkiksi 14 päivää eteenpäin) tai jaksoittainen (esimerkiksi kaksi kuukautta auki, ja seuraava kuukausi avautuu kuun 1. päivänä klo 9). Oletus asetetaan uudella Varausasetukset-sivulla, ja resurssi voi käyttää omaa ikkunaansa. Resurssin aiempi "Varattavissa enintään päivämäärään asti" -kenttä on nyt ikkunan tyyppi "Päivämäärään asti". Ylläpitäjiä ja varauskierrosten hakemuksia ikkuna ei rajoita. (#PR)
+- Varausikkuna rajaa, kuinka pitkälle eteenpäin käyttäjät voivat varata. Ikkuna voi olla liukuva (esimerkiksi 14 päivää eteenpäin) tai jaksoittainen (esimerkiksi kaksi kuukautta auki, ja seuraava kuukausi avautuu kuun 1. päivänä klo 9). Oletus asetetaan uudella Varausasetukset-sivulla, ja resurssi voi käyttää omaa ikkunaansa. Resurssin aiempi "Varattavissa enintään päivämäärään asti" -kenttä on nyt ikkunan tyyppi "Päivämäärään asti". Ylläpitäjiä ja varauskierrosten hakemuksia ikkuna ei rajoita. (#171)
 
 - Hyväksynnät näyttää nyt kaikki tulevat varauspyynnöt ilman aikarajaa, joten vuoden vaihteessa seuraavan vuoden pyynnöt eivät enää jää näkymättä. Pyynnöt, joiden aika on jo mennyt ilman päätöstä, näkyvät omana kohtanaan, ja ne voi hylätä kerralla. Vahvistetut ja perutut varaukset siirtyivät uudelle Aikataulu-sivulle. (#170)
 - Uusi Aikataulu-sivu näyttää valittujen resurssien varaukset viikolta tai kuukaudelta päivittäin. Sivulta voi tulostaa jakson sopimukset, ja jo tulostetut sopimukset on merkitty, joten tulostamattomat voi tulostaa erikseen. (#170)
@@ -15,4 +15,4 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Huomioitavaa päivitettäessä
 
-- Uusi migraatio lisää resursseille varausikkunan sarakkeet ja taulun `booking_settings`. Oletuksena ikkunaa ei ole, joten varaaminen toimii päivityksen jälkeen kuten ennenkin, kunnes ylläpitäjä asettaa ikkunan. Resurssien olemassa olevat viimeiset varauspäivät siirretään ikkunoiksi "Päivämäärään asti", eikä niitä menetetä. Ero aiempaan: raja koskee nyt varauksen alkua eikä loppua, eikä se rajoita varauskierrosten hakemuksia. (#PR)
+- Uusi migraatio lisää resursseille varausikkunan sarakkeet ja taulun `booking_settings`. Oletuksena ikkunaa ei ole, joten varaaminen toimii päivityksen jälkeen kuten ennenkin, kunnes ylläpitäjä asettaa ikkunan. Resurssien olemassa olevat viimeiset varauspäivät siirretään ikkunoiksi "Päivämäärään asti", eikä niitä menetetä. Ero aiempaan: raja koskee nyt varauksen alkua eikä loppua, eikä se rajoita varauskierrosten hakemuksia. (#171)
