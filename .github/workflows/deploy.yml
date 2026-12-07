@@ -136,9 +136,12 @@ jobs:
           AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
           BUCKET: ${{ secrets.S3_BUCKET_NAME }}
         run: |
+          # The order matters: new files go up first, index.html points to them
+          # after that, and old files are deleted only at the end. If a step
+          # fails midway, the live index.html still finds all of its files.
+
           # Hashed static assets: cache for a year
           aws s3 sync client/dist "s3://${BUCKET}" \
-            --delete \
             --acl public-read \
             --cache-control "public, max-age=31536000, immutable" \
             --exclude "index.html" \
@@ -166,3 +169,18 @@ jobs:
           aws s3 cp client/dist/index.html "s3://${BUCKET}/index.html" \
             --acl public-read \
             --cache-control "no-cache, no-store, must-revalidate"
+
+          # Delete files the new build no longer has. Everything is already
+          # uploaded, so this only removes; the excludes match the first sync
+          # so index.html, icons and the manifest are never touched here.
+          aws s3 sync client/dist "s3://${BUCKET}" \
+            --delete \
+            --acl public-read \
+            --cache-control "public, max-age=31536000, immutable" \
+            --exclude "index.html" \
+            --exclude "favicon.*" \
+            --exclude "app-icon.svg" \
+            --exclude "pwa-*.png" \
+            --exclude "maskable-icon-*.png" \
+            --exclude "apple-touch-icon-*.png" \
+            --exclude "manifest.webmanifest"
