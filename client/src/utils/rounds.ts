@@ -45,6 +45,31 @@ export function roundForSlot<T extends RoundSlotFields>(
 }
 
 /**
+ * The unfinished round that keeps a slot out of normal booking: one that covers the resource,
+ * is not completed and whose booking period overlaps the slot. Mirrors the server's guard for
+ * non-admins on blocks-only resources. A slot the user can apply for in an open round
+ * (`roundForSlot` over their open rounds) is not held, since booking it sends an application.
+ */
+export function holdingRound<T extends RoundSlotFields & { id: string }>(
+	unfinished: readonly T[],
+	openForUser: readonly (RoundSlotFields & { id: string })[],
+	slot: { resource_id: string; start_time: string; end_time: string },
+	now: Date = new Date(),
+): T | undefined {
+	const start = new Date(slot.start_time).getTime();
+	const end = new Date(slot.end_time).getTime();
+	if (Number.isNaN(start) || Number.isNaN(end)) return undefined;
+	if (roundForSlot(openForUser, slot, now)) return undefined;
+	return unfinished.find(
+		(r) =>
+			r.status !== "completed" &&
+			r.resource_ids.includes(slot.resource_id) &&
+			new Date(r.period_start).getTime() < end &&
+			new Date(r.period_end).getTime() > start,
+	);
+}
+
+/**
  * The latest booking-period end among open rounds covering a resource, so a block picker can
  * reach every block the user may apply for. Undefined when no open round covers it.
  */

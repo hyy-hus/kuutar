@@ -41,7 +41,7 @@ import {
 } from "#/hooks/useReservations";
 import { useResources } from "#/hooks/useResorces";
 import { useRestrictions } from "#/hooks/useRestrictions";
-import type { Round } from "#/hooks/useRounds";
+import { type Round, useUnfinishedRounds } from "#/hooks/useRounds";
 import { useUsers } from "#/hooks/useUsers";
 import {
 	lastReservableDay,
@@ -65,7 +65,12 @@ import {
 	compactLocalizedRichText,
 	type LocalizedRichText,
 } from "#/utils/richText";
-import { openRoundPeriodEnd, roundForSlot } from "#/utils/rounds";
+import {
+	holdingRound,
+	openRoundPeriodEnd,
+	roundForSlot,
+	roundPhase,
+} from "#/utils/rounds";
 import {
 	generateOccurrences,
 	listSeriesStarts,
@@ -219,23 +224,35 @@ export function ReservationForm({
 				if (generatedRrule) rruleString = generatedRrule;
 			}
 
-			await onSubmit({
-				user_id: value.user_id || undefined,
-				title: value.title,
-				description: compactLocalizedRichText(value.description) ?? {},
-				message_to_admins: value.message_to_admins.trim(),
-				status: value.status,
-				// Empty strings let the edit page clear these fields
-				admin_notes: value.admin_notes?.trim() ?? "",
-				contact_person: value.contact_person?.trim() ?? "",
-				contact_email: value.contact_email?.trim() ?? "",
-				contact_phone: value.contact_phone?.trim() ?? "",
-				resource_ids: value.resource_ids,
-				start_time: value.start_time,
-				end_time: value.end_time,
-				rrule: rruleString,
-				occurrences: allOccurrences,
-			});
+			setSubmitError(null);
+			try {
+				await onSubmit({
+					user_id: value.user_id || undefined,
+					title: value.title,
+					description: compactLocalizedRichText(value.description) ?? {},
+					message_to_admins: value.message_to_admins.trim(),
+					status: value.status,
+					// Empty strings let the edit page clear these fields
+					admin_notes: value.admin_notes?.trim() ?? "",
+					contact_person: value.contact_person?.trim() ?? "",
+					contact_email: value.contact_email?.trim() ?? "",
+					contact_phone: value.contact_phone?.trim() ?? "",
+					resource_ids: value.resource_ids,
+					start_time: value.start_time,
+					end_time: value.end_time,
+					rrule: rruleString,
+					occurrences: allOccurrences,
+				});
+			} catch (e) {
+				setSubmitError(
+					e instanceof Error && e.message
+						? e.message
+						: t(
+								"varauksenTallennusEpaonnistui",
+								"Varauksen tallentaminen epäonnistui.",
+							),
+				);
+			}
 		},
 	});
 
@@ -251,6 +268,20 @@ export function ReservationForm({
 		(id) => resources?.find((r) => r.id === id)?.blocks_only,
 	);
 	const blocksOnlyMode = !isAdmin && blocksOnlyResourceId !== undefined;
+
+	// Until a round is completed, its slots can be booked only through it. Rounds the user
+	// can apply to right now are in `rounds`; the rest hold their slots and are explained.
+	const { data: unfinishedRounds } = useUnfinishedRounds({
+		enabled: blocksOnlyMode,
+	});
+	const holdingRounds = blocksOnlyMode
+		? (unfinishedRounds ?? []).filter(
+				(r) =>
+					r.resource_ids.includes(blocksOnlyResourceId) &&
+					!(roundPhase(r) === "open" && rounds.some((o) => o.id === r.id)),
+			)
+		: [];
+	const [submitError, setSubmitError] = useState<string | null>(null);
 
 	/** Resources the user may pick: those they can reserve, plus any already on the reservation */
 	const selectableResources = (selectedIds: string[]) =>
@@ -334,7 +365,17 @@ export function ReservationForm({
 					Boolean(inRound) ||
 					!startsAfterWindow(opt.start, resource?.booking_window_state)
 				);
-			});
+			})
+			.filter(
+				(opt) =>
+					!blocksOnlyMode ||
+					blocksOnlyResourceId === undefined ||
+					!holdingRound(holdingRounds, rounds, {
+						resource_id: blocksOnlyResourceId,
+						start_time: opt.start.toISOString(),
+						end_time: opt.end.toISOString(),
+					}),
+			);
 	}, [
 		blocks,
 		startTime,
@@ -343,6 +384,8 @@ export function ReservationForm({
 		blocksOnlyResourceId,
 		rounds,
 		isAdmin,
+		blocksOnlyMode,
+		holdingRounds,
 	]);
 
 	const hasSelectedBlock = blockOptions.some((opt) => opt.selected);
@@ -633,17 +676,68 @@ export function ReservationForm({
 					</form.Field>
 
 					{blocksOnlyMode ? (
-						<BlockPicker
-							options={blockOptions}
-							isLoading={loadingBlocks}
-							onSelect={(opt) => {
-								form.setFieldValue(
-									"start_time",
-									formatDateTimeLocal(opt.start),
+						<>
+							{holdingRounds.map((round) => {
+								const phase = roundPhase(round);
+								const canApply = round.group_ids.some((g) =>
+									(currentUser?.group_ids ?? []).includes(g),
 								);
-								form.setFieldValue("end_time", formatDateTimeLocal(opt.end));
-							}}
-						/>
+								const status =
+									phase === "allocating"
+										? t(
+												"kierrosHakuKasittelyssa",
+												"Haku on päättynyt, ja hakemuksia käsitellään.",
+											)
+										: canApply
+											? t(
+													"kierrosHakuTulossaVoitHakea",
+													"Haku on auki {{open}}–{{close}}, ja voit silloin hakea niitä.",
+													{
+														open: formatDateTime(round.applications_open_at),
+														close: formatDateTime(round.applications_close_at),
+													},
+												)
+											: t(
+													"kierrosHakuVainRyhmille",
+													"Kierrokseen voivat hakea vain tiettyjen ryhmien jäsenet.",
+												);
+								return (
+									<Callout key={round.id} variant="info" icon={CalendarCheck}>
+										{[
+											t(
+												"kierrosJakaaJaksot",
+												'Ajan {{period}} jaksot jaetaan varauskierroksella "{{name}}".',
+												{
+													name: round.name,
+													period: `${formatDateOnly(round.period_start)}–${formatDateOnly(
+														// period_end is exclusive
+														new Date(
+															new Date(round.period_end).getTime() - 1000,
+														),
+													)}`,
+												},
+											),
+											status,
+											t(
+												"kierroksenJalkeenVapaatVarattavissa",
+												"Kierroksen jälkeen vapaiksi jääneet jaksot voi varata tavalliseen tapaan.",
+											),
+										].join(" ")}
+									</Callout>
+								);
+							})}
+							<BlockPicker
+								options={blockOptions}
+								isLoading={loadingBlocks}
+								onSelect={(opt) => {
+									form.setFieldValue(
+										"start_time",
+										formatDateTimeLocal(opt.start),
+									);
+									form.setFieldValue("end_time", formatDateTimeLocal(opt.end));
+								}}
+							/>
+						</>
 					) : (
 						<>
 							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1227,6 +1321,7 @@ export function ReservationForm({
 						)}
 					</Callout>
 				)}
+				{submitError && <Callout variant="danger">{submitError}</Callout>}
 				{/* Submit Button */}
 				<form.Subscribe
 					selector={(state) => [state.canSubmit, state.isSubmitting] as const}

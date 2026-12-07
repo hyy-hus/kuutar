@@ -1005,5 +1005,11 @@
 	"riviVirheellinenYhteyssahkoposti": "Row {{row}} ({{email}}): Invalid contact email.",
 	"vahvistaJaTallennaKayttajat": "Confirm and save users",
 	"sisallaSopimukset": "Include contract attachments",
-	"yhteystietojenTallennusEpaonnistui": "The user was created, but the contact details could not be saved."
+	"yhteystietojenTallennusEpaonnistui": "The user was created, but the contact details could not be saved.",
+	"varauksenTallennusEpaonnistui": "Could not save the booking.",
+	"kierrosJakaaJaksot": "Slots in {{period}} are allocated in the booking round \"{{name}}\".",
+	"kierrosHakuTulossaVoitHakea": "Applications are open {{open}}–{{close}}, and you can apply for them then.",
+	"kierrosHakuVainRyhmille": "Only members of certain groups can apply in this round.",
+	"kierrosHakuKasittelyssa": "Applications have closed and are being processed.",
+	"kierroksenJalkeenVapaatVarattavissa": "Slots still free after the round can be booked as usual."
 }

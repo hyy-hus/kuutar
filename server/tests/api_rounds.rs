@@ -658,3 +658,105 @@ async fn round_applications_ignore_the_booking_window(pool: PgPool) {
     .await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
 }
+
+#[sqlx::test]
+async fn upcoming_round_blocks_normal_booking_with_an_explanation(pool: PgPool) {
+    let env = setup(pool).await;
+    let (outsider, _, _) = setup_user_token(&env.pool, Role::User).await;
+    let other_resource = create_resource(&env.pool, true).await;
+    let period_start = Utc::now() + Duration::days(30);
+    let slot = (
+        period_start + Duration::days(1),
+        period_start + Duration::days(1) + Duration::hours(2),
+    );
+    let after = (
+        period_start + Duration::days(20),
+        period_start + Duration::days(20) + Duration::hours(2),
+    );
+    for s in [slot, after] {
+        let (status, _) = request(
+            &env.app,
+            "POST",
+            "/reservable-blocks",
+            Some(&env.admin),
+            Some(json!({
+                "title": "Slot",
+                "occurrences": [{ "resource_id": other_resource, "start_time": s.0, "end_time": s.1 }]
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+    }
+    let (status, upcoming) = request(
+        &env.app,
+        "POST",
+        "/rounds",
+        Some(&env.admin),
+        Some(json!({
+            "name": "Spring round",
+            "applications_open_at": Utc::now() + Duration::days(7),
+            "applications_close_at": Utc::now() + Duration::days(14),
+            "period_start": period_start,
+            "period_end": period_start + Duration::days(10),
+            "max_pending_per_resource": 2,
+            "resource_ids": [other_resource],
+            "group_ids": [env.group_id]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "{upcoming}");
+
+    // Every signed-in user sees the unfinished rounds, also outside their groups
+    let (status, unfinished) =
+        request(&env.app, "GET", "/rounds/unfinished", Some(&outsider), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let names: Vec<&str> = unfinished
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, vec!["Autumn round", "Spring round"]);
+
+    // A slot in the period is refused, and the message says when applications open
+    let (status, body) = request(
+        &env.app,
+        "POST",
+        "/reservations",
+        Some(&outsider),
+        Some(booking(other_resource, slot)),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let message = body["error"].as_str().unwrap();
+    assert!(message.contains("Spring round"), "{message}");
+    assert!(message.contains("Haku alkaa"), "{message}");
+
+    // A slot after the period is not affected by the round
+    let (status, body) = request(
+        &env.app,
+        "POST",
+        "/reservations",
+        Some(&outsider),
+        Some(booking(other_resource, after)),
+    )
+    .await;
+    assert_ne!(status, StatusCode::FORBIDDEN, "{body}");
+
+    // Once the round is completed, the slot can be booked normally
+    sqlx::query!(
+        "UPDATE reservation_rounds SET status = 'completed', completed_at = NOW() WHERE name = 'Spring round'"
+    )
+    .execute(&env.pool)
+    .await
+    .unwrap();
+    let (status, body) = request(
+        &env.app,
+        "POST",
+        "/reservations",
+        Some(&outsider),
+        Some(booking(other_resource, slot)),
+    )
+    .await;
+    assert_ne!(status, StatusCode::FORBIDDEN, "{body}");
+}

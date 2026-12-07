@@ -429,19 +429,23 @@ pub async fn soft_delete(pool: &PgPool, id: Uuid) -> Result<(), AppError> {
 }
 
 /// Rejects a normal (non-round) booking of a resource during a round that covers it and has not
-/// been completed. Once the round is completed the normal rules apply again.
+/// been completed. Once the round is completed the normal rules apply again. The message says
+/// when applications are taken and that free slots can be booked after the round.
 pub async fn ensure_not_under_round(
     conn: &mut PgConnection,
     occurrences: &[CreateOccurrencePayload],
 ) -> Result<(), AppError> {
+    use chrono_tz::Europe::Helsinki;
+
     if occurrences.is_empty() {
         return Ok(());
     }
     let (resource_ids, starts, ends) =
         crate::domains::reservations::db::occurrence_columns(occurrences);
-    let round = sqlx::query_scalar!(
+    let round = sqlx::query!(
         r#"
-        SELECT r.name
+        SELECT r.name, r.applications_open_at, r.applications_close_at,
+               r.period_start, r.period_end
         FROM UNNEST($1::uuid[], $2::timestamptz[], $3::timestamptz[])
             WITH ORDINALITY AS p(resource_id, start_time, end_time, idx)
         JOIN reservation_round_resources x ON x.resource_id = p.resource_id
@@ -459,12 +463,57 @@ pub async fn ensure_not_under_round(
     )
     .fetch_optional(&mut *conn)
     .await?;
-    if let Some(name) = round {
-        return Err(AppError::Forbidden(format!(
-            "Resurssille on käynnissä varauskierros '{name}'. Varausjakso on haettavissa vain kierroksen kautta."
-        )));
-    }
-    Ok(())
+    let Some(round) = round else {
+        return Ok(());
+    };
+    let day = |t: DateTime<Utc>| t.with_timezone(&Helsinki).format("%-d.%-m.%Y").to_string();
+    // period_end is exclusive, so its last day is the one before
+    let period = format!(
+        "{}–{}",
+        day(round.period_start),
+        day(round.period_end - chrono::Duration::seconds(1))
+    );
+    let now = Utc::now();
+    let phase = if now < round.applications_open_at {
+        format!(
+            "Haku alkaa {} ja päättyy {}.",
+            day(round.applications_open_at),
+            day(round.applications_close_at)
+        )
+    } else if now < round.applications_close_at {
+        format!("Haku on auki {} asti.", day(round.applications_close_at))
+    } else {
+        "Haku on päättynyt, ja hakemuksia käsitellään.".to_string()
+    };
+    Err(AppError::Forbidden(format!(
+        "Ajan {period} jaksot jaetaan varauskierroksella '{}'. {phase} Kierroksen jälkeen vapaiksi jääneet jaksot voi varata tavalliseen tapaan.",
+        round.name
+    )))
+}
+
+/// Active rounds whose booking period has not ended. Until such a round is completed, its
+/// resources can be booked in that period only through it, so the booking form uses this list
+/// to explain why a slot is not available, also to users who cannot apply to the round.
+pub async fn list_unfinished(pool: &PgPool) -> Result<Vec<Round>, AppError> {
+    let rows = sqlx::query_as!(
+        RoundRow,
+        r#"
+        SELECT r.id, r.name, r.description, r.applications_open_at, r.applications_close_at,
+               r.period_start, r.period_end, r.max_pending_per_resource,
+               r.status AS "status: RoundStatus", r.completed_at, r.allocation_saved_at,
+               ARRAY(SELECT resource_id FROM reservation_round_resources WHERE round_id = r.id ORDER BY resource_id) AS "resource_ids!",
+               ARRAY(SELECT group_id FROM reservation_round_groups WHERE round_id = r.id ORDER BY group_id) AS "group_ids!",
+               r.created_at
+        FROM reservation_rounds r
+        WHERE r.deleted_at IS NULL
+          AND r.status = 'active'
+          AND r.period_end > NOW()
+        ORDER BY r.period_start
+        "#
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(rows.into_iter().map(Round::from).collect())
 }
 
 /// Validates an application against its round inside the caller's transaction and returns the
