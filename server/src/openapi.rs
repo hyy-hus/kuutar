@@ -131,6 +131,7 @@ impl Modify for SecurityAddon {
         reservable_blocks::routes::delete_reservable_block,
         rounds::routes::list_rounds,
         rounds::routes::list_open_rounds,
+        rounds::routes::list_unfinished_rounds,
         rounds::routes::get_round,
         rounds::routes::create_round,
         rounds::routes::update_round,

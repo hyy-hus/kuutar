@@ -1005,5 +1005,11 @@
 	"riviVirheellinenYhteyssahkoposti": "Rivi {{row}} ({{email}}): Virheellinen yhteyssähköposti.",
 	"vahvistaJaTallennaKayttajat": "Vahvista ja tallenna käyttäjät",
 	"sisallaSopimukset": "Sisällytä sopimusliitteet",
-	"yhteystietojenTallennusEpaonnistui": "Käyttäjä luotiin, mutta yhteystietojen tallentaminen epäonnistui."
+	"yhteystietojenTallennusEpaonnistui": "Käyttäjä luotiin, mutta yhteystietojen tallentaminen epäonnistui.",
+	"varauksenTallennusEpaonnistui": "Varauksen tallentaminen epäonnistui.",
+	"kierrosJakaaJaksot": "Ajan {{period}} jaksot jaetaan varauskierroksella \"{{name}}\".",
+	"kierrosHakuTulossaVoitHakea": "Haku on auki {{open}}–{{close}}, ja voit silloin hakea niitä.",
+	"kierrosHakuVainRyhmille": "Kierrokseen voivat hakea vain tiettyjen ryhmien jäsenet.",
+	"kierrosHakuKasittelyssa": "Haku on päättynyt, ja hakemuksia käsitellään.",
+	"kierroksenJalkeenVapaatVarattavissa": "Kierroksen jälkeen vapaiksi jääneet jaksot voi varata tavalliseen tapaan."
 }

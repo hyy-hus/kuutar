@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE reservation_rounds SET status = 'completed', completed_at = NOW() WHERE name = 'Spring round'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "c8244ab5a3c591ddead98ba7a178d6ab492462fc1837e2e50634dbc208e41072"
+}

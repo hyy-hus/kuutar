@@ -15,6 +15,7 @@ export const roundKeys = {
 	all: ["rounds"] as const,
 	list: () => [...roundKeys.all, "list"] as const,
 	open: () => [...roundKeys.all, "open"] as const,
+	unfinished: () => [...roundKeys.all, "unfinished"] as const,
 	detail: (id: string) => [...roundKeys.all, "detail", id] as const,
 	applications: (id: string) => [...roundKeys.all, "applications", id] as const,
 	allocation: (id: string) => [...roundKeys.all, "allocation", id] as const,
@@ -54,6 +55,23 @@ export function useOpenRounds(options?: { enabled?: boolean }) {
 		queryKey: roundKeys.open(),
 		queryFn: async () => {
 			const { data, error } = await api.GET("/rounds/open");
+			if (error || !data) throw loadFailed();
+			return data;
+		},
+		enabled: options?.enabled ?? true,
+		staleTime: 1000 * 30,
+	});
+}
+
+/**
+ * Rounds that still hold their resources: until a round is completed, its slots can be booked
+ * only through it. Lists them for every signed-in user, also those who cannot apply.
+ */
+export function useUnfinishedRounds(options?: { enabled?: boolean }) {
+	return useQuery({
+		queryKey: roundKeys.unfinished(),
+		queryFn: async () => {
+			const { data, error } = await api.GET("/rounds/unfinished");
 			if (error || !data) throw loadFailed();
 			return data;
 		},

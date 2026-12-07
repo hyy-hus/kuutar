@@ -14,6 +14,7 @@ pub fn router(state: AuthState) -> Router {
     Router::new()
         .route("/", get(routes::list_rounds).post(routes::create_round))
         .route("/open", get(routes::list_open_rounds))
+        .route("/unfinished", get(routes::list_unfinished_rounds))
         .route(
             "/{id}",
             get(routes::get_round)

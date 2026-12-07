@@ -8,6 +8,7 @@ import i18next from "i18next";
 import { api } from "#/api/client";
 import type { components } from "#/api/schema";
 import { reservableBlockKeys } from "#/hooks/useReservableBlocks";
+import { apiErrorMessage } from "#/utils/apiError";
 import { formatYYYYMMDD } from "#/utils/date";
 import { mergeReservations } from "#/utils/mergeReservations";
 import { splitRange } from "#/utils/period";
@@ -245,14 +246,15 @@ export function useCreateReservation() {
 			});
 
 			if (error) {
-				const message =
-					typeof error === "object" && error !== null && "message" in error
-						? (error as { message: string }).message
-						: i18next.t(
-								"varauksenLuominenEponnistui",
-								"Varauksen luominen epäonnistui.",
-							);
-				throw new Error(message);
+				throw new Error(
+					apiErrorMessage(
+						error,
+						i18next.t(
+							"varauksenLuominenEponnistui",
+							"Varauksen luominen epäonnistui.",
+						),
+					),
+				);
 			}
 			if (!data)
 				throw new Error(
@@ -288,9 +290,12 @@ export function useUpdateReservation() {
 			});
 			if (error || !data)
 				throw new Error(
-					i18next.t(
-						"varauksenPaivitysEpaonnistui",
-						"Varauksen päivitys epäonnistui.",
+					apiErrorMessage(
+						error,
+						i18next.t(
+							"varauksenPaivitysEpaonnistui",
+							"Varauksen päivitys epäonnistui.",
+						),
 					),
 				);
 			return data;
@@ -435,14 +440,15 @@ export function useBatchImportReservations() {
 			});
 
 			if (error || !data) {
-				const message =
-					typeof error === "object" && error !== null && "message" in error
-						? String((error as { message: unknown }).message)
-						: i18next.t(
-								"varaustenMassatuontiEpaonnistui",
-								"Varausten massatuonti epäonnistui.",
-							);
-				throw new Error(message);
+				throw new Error(
+					apiErrorMessage(
+						error,
+						i18next.t(
+							"varaustenMassatuontiEpaonnistui",
+							"Varausten massatuonti epäonnistui.",
+						),
+					),
+				);
 			}
 
 			return data;

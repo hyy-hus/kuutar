@@ -56,6 +56,20 @@ pub async fn list_open_rounds(
 
 #[utoipa::path(
     get,
+    path = "/rounds/unfinished",
+    tag = "Rounds",
+    security(("bearer_auth" = [])),
+    responses((status = 200, description = "Active rounds whose booking period has not ended. Their resources can be booked in the period only through the round until it is completed.", body = [Round]))
+)]
+pub async fn list_unfinished_rounds(
+    State(auth_state): State<AuthState>,
+    _auth_user: AuthUser,
+) -> Result<Json<Vec<Round>>, AppError> {
+    Ok(Json(db::list_unfinished(&auth_state.pool).await?))
+}
+
+#[utoipa::path(
+    get,
     path = "/rounds/{id}",
     tag = "Rounds",
     security(("bearer_auth" = [])),

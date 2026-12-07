@@ -3,6 +3,7 @@ import i18next from "i18next";
 import { api } from "#/api/client";
 import type { components } from "#/api/schema";
 import { authKeys } from "#/hooks/useAuth";
+import { apiErrorMessage } from "#/utils/apiError";
 
 export type User = components["schemas"]["User"];
 export type CreateUserPayload = components["schemas"]["CreateUser"];
@@ -187,12 +188,6 @@ export type BatchUserOperation =
 			contact?: UpdateUserPayload;
 	  }
 	| { kind: "update"; id: string; email: string; payload: UpdateUserPayload };
-
-function apiErrorMessage(error: unknown, fallback: string) {
-	return typeof error === "object" && error !== null && "error" in error
-		? String((error as { error: unknown }).error)
-		: fallback;
-}
 
 /** Creates new users and/or updates existing ones; failures are collected per user. */
 export function useBatchUpsertUsers() {

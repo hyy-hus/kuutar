@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	competingApplications,
 	findConflicts,
+	holdingRound,
 	moveItem,
 	openRoundPeriodEnd,
 	remainingApplications,
@@ -183,5 +184,71 @@ describe("roundPreselection", () => {
 
 	it("leaves several resources for the user to pick", () => {
 		expect(roundPreselection({ resource_ids: ["a", "b"] })).toBeUndefined();
+	});
+});
+
+describe("holdingRound", () => {
+	const spring = {
+		...round,
+		id: "spring",
+		resource_ids: ["hall"],
+		period_start: "2027-01-11T00:00:00Z",
+		period_end: "2027-06-22T00:00:00Z",
+	};
+	const before = new Date("2026-11-09T10:00:00Z");
+	const during = new Date("2026-11-11T10:00:00Z");
+	const slot = (start: string, end: string, resource_id = "hall") => ({
+		resource_id,
+		start_time: start,
+		end_time: end,
+	});
+	const inPeriod = slot("2027-02-01T10:00:00Z", "2027-02-01T12:00:00Z");
+
+	it("holds a slot in the period before applications open", () => {
+		expect(holdingRound([spring], [], inPeriod, before)?.id).toBe("spring");
+	});
+
+	it("holds a slot that only overlaps the period", () => {
+		expect(
+			holdingRound(
+				[spring],
+				[],
+				slot("2027-01-10T22:00:00Z", "2027-01-11T02:00:00Z"),
+				before,
+			)?.id,
+		).toBe("spring");
+	});
+
+	it("does not hold slots outside the period or on other resources", () => {
+		expect(
+			holdingRound(
+				[spring],
+				[],
+				slot("2027-06-23T10:00:00Z", "2027-06-23T12:00:00Z"),
+				before,
+			),
+		).toBeUndefined();
+		expect(
+			holdingRound(
+				[spring],
+				[],
+				slot("2027-02-01T10:00:00Z", "2027-02-01T12:00:00Z", "studio"),
+				before,
+			),
+		).toBeUndefined();
+	});
+
+	it("does not hold a slot the user can apply for right now", () => {
+		expect(holdingRound([spring], [spring], inPeriod, during)).toBeUndefined();
+	});
+
+	it("still holds it for users who cannot apply to the open round", () => {
+		expect(holdingRound([spring], [], inPeriod, during)?.id).toBe("spring");
+	});
+
+	it("releases the slot once the round is completed", () => {
+		expect(
+			holdingRound([{ ...spring, status: "completed" }], [], inPeriod, during),
+		).toBeUndefined();
 	});
 });

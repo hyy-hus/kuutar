@@ -865,6 +865,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/rounds/unfinished": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_unfinished_rounds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/rounds/{id}": {
         parameters: {
             query?: never;
@@ -5086,6 +5102,26 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Rounds the caller can apply to through any of their groups right now (application window open) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Round"][];
+                };
+            };
+        };
+    };
+    list_unfinished_rounds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active rounds whose booking period has not ended. Their resources can be booked in the period only through the round until it is completed. */
             200: {
                 headers: {
                     [name: string]: unknown;

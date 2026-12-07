@@ -1005,5 +1005,11 @@
 	"riviVirheellinenYhteyssahkoposti": "Rad {{row}} ({{email}}): Ogiltig kontakt-e-post.",
 	"vahvistaJaTallennaKayttajat": "Bekräfta och spara användarna",
 	"sisallaSopimukset": "Ta med avtalsbilagorna",
-	"yhteystietojenTallennusEpaonnistui": "Användaren skapades, men kontaktuppgifterna kunde inte sparas."
+	"yhteystietojenTallennusEpaonnistui": "Användaren skapades, men kontaktuppgifterna kunde inte sparas.",
+	"varauksenTallennusEpaonnistui": "Det gick inte att spara bokningen.",
+	"kierrosJakaaJaksot": "Bokningsblocken under perioden {{period}} fördelas i bokningsomgången ”{{name}}”.",
+	"kierrosHakuTulossaVoitHakea": "Ansökningstiden är {{open}}–{{close}}, och då kan du ansöka om dem.",
+	"kierrosHakuVainRyhmille": "Bara medlemmar i vissa grupper kan ansöka i omgången.",
+	"kierrosHakuKasittelyssa": "Ansökningstiden har gått ut och ansökningarna behandlas.",
+	"kierroksenJalkeenVapaatVarattavissa": "Block som är lediga efter omgången kan bokas som vanligt."
 }
