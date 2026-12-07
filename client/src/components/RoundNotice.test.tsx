@@ -11,9 +11,9 @@ describe("RoundNotice", () => {
 		renderWithProviders(
 			<RoundNotice round={round} now={new Date("2026-11-11T09:00:00Z")} />,
 		);
-		expect(screen.getByText(/each block you pick is one application/i));
+		expect(screen.getByText(/each slot is a separate application/i));
 		expect(
-			screen.getByRole("link", { name: "Apply for a block" }),
+			screen.getByRole("link", { name: "Apply for a slot" }),
 		).toHaveAttribute("href", expect.stringContaining(round.resource_ids[0]));
 	});
 
@@ -25,7 +25,7 @@ describe("RoundNotice", () => {
 			/>,
 		);
 		expect(
-			screen.getByRole("link", { name: "Apply for a block" }),
+			screen.getByRole("link", { name: "Apply for a slot" }),
 		).not.toHaveAttribute("href", expect.stringContaining("resource_ids"));
 	});
 

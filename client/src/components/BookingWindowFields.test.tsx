@@ -25,9 +25,11 @@ describe("BookingWindowFields", () => {
 			<BookingWindowFields value={steps} onChange={onChange} />,
 		);
 		expect(
-			screen.getByText(/2 months are open, counting the current month/),
+			screen.getByText(
+				/Users can book 2 months ahead, counting the current month/,
+			),
 		).toBeVisible();
-		fireEvent.change(screen.getByLabelText("Opens on day of month"), {
+		fireEvent.change(screen.getByLabelText("Opening day of the month"), {
 			target: { value: "15" },
 		});
 		expect(onChange).toHaveBeenLastCalledWith({ ...steps, open_day: 15 });
@@ -70,7 +72,7 @@ describe("WindowSummary", () => {
 				}}
 			/>,
 		);
-		expect(screen.getByText(/Reservations are open until/)).toHaveTextContent(
+		expect(screen.getByText(/Bookings are open until/)).toHaveTextContent(
 			/31.*01.*2027.*February 2027 opens/,
 		);
 	});
@@ -90,10 +92,8 @@ describe("BookingWindowFields last date", () => {
 				onChange={onChange}
 			/>,
 		);
-		expect(
-			screen.getByText(/Reservations can be made until 31\/07\/2027/),
-		).toBeVisible();
-		fireEvent.change(screen.getByLabelText("Last day that can be reserved"), {
+		expect(screen.getByText(/Users can book until 31\/07\/2027/)).toBeVisible();
+		fireEvent.change(screen.getByLabelText("Last bookable day"), {
 			target: { value: "2027-06-30" },
 		});
 		expect(onChange).toHaveBeenCalledWith({

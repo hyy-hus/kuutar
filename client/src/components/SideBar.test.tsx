@@ -46,7 +46,7 @@ describe("SideBar", () => {
 		renderWithProviders(<SideBar theme="light" onThemeChange={() => {}} />);
 		expect(await screen.findByRole("link", { name: "Calendar" })).toBeVisible();
 		expect(screen.getByText("Calendar")).toBeVisible();
-		expect(screen.getByRole("button", { name: "Log In" })).toBeVisible();
+		expect(screen.getByRole("button", { name: "Sign in" })).toBeVisible();
 		expect(screen.queryByRole("button", { name: /collapse menu/i })).toBeNull();
 	});
 
@@ -57,20 +57,22 @@ describe("SideBar", () => {
 		const link = await screen.findByRole("link", { name: "Calendar" });
 		expect(link).toHaveTextContent("");
 		expect(screen.queryByText("Calendar")).toBeNull();
-		expect(screen.getByRole("button", { name: "Log In" })).toBeVisible();
+		expect(screen.getByRole("button", { name: "Sign in" })).toBeVisible();
 		expect(screen.getByRole("button", { name: "Settings" })).toBeVisible();
 	});
 
 	it("shows news to guests without an unread badge", async () => {
 		renderWithProviders(<SideBar theme="light" onThemeChange={() => {}} />);
-		const link = await screen.findByRole("link", { name: "News" });
-		expect(link).toHaveTextContent(/^News$/);
+		const link = await screen.findByRole("link", { name: "Announcements" });
+		expect(link).toHaveTextContent(/^Announcements$/);
 	});
 
 	it("shows the unread news count to signed-in users", async () => {
 		signIn(3);
 		renderWithProviders(<SideBar theme="light" onThemeChange={() => {}} />);
-		const link = await screen.findByRole("link", { name: "News, 3 unread" });
+		const link = await screen.findByRole("link", {
+			name: "Announcements, 3 unread",
+		});
 		expect(link).toHaveTextContent("3");
 	});
 
@@ -80,7 +82,7 @@ describe("SideBar", () => {
 			<SideBar collapsed theme="light" onThemeChange={() => {}} />,
 		);
 		const link = await screen.findByRole("link", {
-			name: "News, 120 unread",
+			name: "Announcements, 120 unread",
 		});
 		expect(link).toHaveTextContent("");
 	});
@@ -89,8 +91,8 @@ describe("SideBar", () => {
 		signIn(0);
 		renderWithProviders(<SideBar theme="light" onThemeChange={() => {}} />);
 		expect(await screen.findByText("Test User")).toBeVisible();
-		expect(screen.getByRole("link", { name: "News" })).toHaveTextContent(
-			/^News$/,
-		);
+		expect(
+			screen.getByRole("link", { name: "Announcements" }),
+		).toHaveTextContent(/^Announcements$/);
 	});
 });

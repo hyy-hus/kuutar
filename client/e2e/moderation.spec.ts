@@ -25,11 +25,11 @@ async function signedInPage(browser: Browser, email: string) {
 	});
 	const page = await context.newPage();
 	await page.goto("/");
-	await page.getByRole("button", { name: "Log In", exact: true }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Sign in with password" }).click();
 	await page.getByLabel("Email").fill(email);
 	await page.getByLabel("Password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Log In", exact: true }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page.getByRole("button", { name: "User account" })).toBeVisible();
 	return page;
 }
@@ -93,7 +93,7 @@ test("a moderator approves requests for their resource only", async ({
 	await page.goto(`/resources/edit/${room.id}`);
 	await page.getByRole("searchbox", { name: "Search users" }).fill(suffix);
 	await page.getByLabel(`Moderator ${suffix} (${moderator.email})`).check();
-	await page.getByRole("button", { name: "Save Changes" }).click();
+	await page.getByRole("button", { name: "Save changes" }).click();
 	await expect(page).toHaveURL(new RegExp(`/resources/${room.id}$`));
 
 	// The moderator sees the staff pages, and only their room's request

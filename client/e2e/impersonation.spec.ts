@@ -52,7 +52,7 @@ test("admin acts as a user and returns to their own session", async ({
 	await expect(page.getByLabel("Email", { exact: true }).first()).toBeDisabled();
 	await expect(page.getByText("Sessions", { exact: true })).toHaveCount(0);
 
-	await page.getByRole("button", { name: "Return to your own session" }).click();
+	await page.getByRole("button", { name: "Back to your own account" }).click();
 	await expect(page).toHaveURL(new RegExp(`/admin/users/${user.id}$`));
 	await expect(page.getByText(/You are acting as/)).toHaveCount(0);
 	await expect(page.getByRole("button", { name: "Act as user" })).toBeVisible();
