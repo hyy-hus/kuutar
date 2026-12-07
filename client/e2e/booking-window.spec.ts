@@ -21,9 +21,9 @@ test("admin sets a default booking window that limits members", async ({
 		await page.goto("/admin/settings");
 		await page.getByRole("button", { name: "Rolling" }).click();
 		await page.getByLabel("Days ahead").fill("3");
-		await page.getByRole("button", { name: "Save Changes" }).click();
+		await page.getByRole("button", { name: "Save changes" }).click();
 		await expect(page.getByText("Settings saved.")).toBeVisible();
-		await expect(page.getByText(/Reservations are open until/)).toBeVisible();
+		await expect(page.getByText(/Bookings are open until/)).toBeVisible();
 
 		// A member can book inside the window but not past it
 		const group = await post("/groups", { name: `Window group ${suffix}` });

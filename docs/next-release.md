@@ -6,4 +6,6 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Korjattua
 
+- Käyttöliittymän tekstit on käyty läpi kaikilla kolmella kielellä, ja ne ovat nyt selkeämpiä ja yhtenäisempiä. Englanniksi käytetään kaikkialla sanaa "booking". Samalla korjattiin virheitä: ruotsiksi ja englanniksi tila näkyi sanana "huone", käyttäjien tuonnissa ja sopimusten tulostuksessa osa teksteistä näkyi suomeksi kaikilla kielillä, ja resurssin tiedoissa luki, että kirjautumattomat voivat varata. (#177)
+
 ## Huomioitavaa päivitettäessä

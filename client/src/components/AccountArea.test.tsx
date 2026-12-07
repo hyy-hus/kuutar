@@ -23,7 +23,7 @@ describe("AccountMenu", () => {
 		setup();
 		expect(screen.getByText("Test User")).toBeVisible();
 		expect(screen.getByText("test.user@example.test")).toBeVisible();
-		expect(screen.queryByRole("button", { name: "Log Out" })).toBeNull();
+		expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
 	});
 
 	it("opens a menu with profile, language, theme and sign-out", async () => {
@@ -36,7 +36,7 @@ describe("AccountMenu", () => {
 		);
 		await userEvent.click(screen.getByRole("button", { name: /Dark/ }));
 		expect(handlers.onThemeChange).toHaveBeenCalledWith("dark");
-		await userEvent.click(screen.getByRole("button", { name: "Log Out" }));
+		await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
 		expect(handlers.onLogout).toHaveBeenCalled();
 	});
 
@@ -49,7 +49,7 @@ describe("AccountMenu", () => {
 
 	it("shows only a sign-in row and a settings button to guests", async () => {
 		const handlers = setup({ user: null });
-		await userEvent.click(screen.getByRole("button", { name: "Log In" }));
+		await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
 		expect(handlers.onSignIn).toHaveBeenCalled();
 		await userEvent.click(screen.getByRole("button", { name: "Settings" }));
 		expect(screen.getByRole("button", { name: /Light/ })).toBeVisible();

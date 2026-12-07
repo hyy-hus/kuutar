@@ -20,10 +20,13 @@ export function AccessSummary({ summary, groups }: AccessSummaryProps) {
 			.filter(Boolean)
 			.join(", ");
 
-	const audience = (a: ResourceAccessSummary["see"]) => {
+	// Guests can see a public resource, but booking always needs a signed-in user
+	const audience = (a: ResourceAccessSummary["see"], signedInOnly = false) => {
 		switch (a.kind) {
 			case "everyone":
-				return t("kaikkiMyosVieraat", "Kaikki, myös kirjautumattomat");
+				return signedInOnly
+					? t("kaikkiKirjautuneet", "Kaikki kirjautuneet")
+					: t("kaikkiMyosVieraat", "Kaikki, myös kirjautumattomat");
 			case "admins":
 				return t("vainYllapitajat", "Vain ylläpitäjät");
 			case "groups":
@@ -38,7 +41,7 @@ export function AccessSummary({ summary, groups }: AccessSummaryProps) {
 			case "approval":
 				return t("vahvistusYllapitajalta", "Ylläpitäjän hyväksynnällä");
 			case "everyone":
-				return t("vahvistuuHeti", "Heti ilman hyväksyntää");
+				return t("vahvistuuHeti", "Heti, ilman hyväksyntää");
 			case "groups":
 				return t(
 					"vahvistuuHetiRyhmille",
@@ -57,7 +60,7 @@ export function AccessSummary({ summary, groups }: AccessSummaryProps) {
 		{
 			icon: <Users size={14} />,
 			label: t("yhteenvetoVaraa", "Voi varata"),
-			value: audience(summary.reserve),
+			value: audience(summary.reserve, true),
 		},
 		{
 			icon: <CheckCircle2 size={14} />,

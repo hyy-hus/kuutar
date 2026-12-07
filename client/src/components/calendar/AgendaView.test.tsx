@@ -56,6 +56,6 @@ describe("AgendaView", () => {
 
 	it("shows an empty state when the month has nothing", () => {
 		renderWithProviders(<AgendaView monthStart={monthStart} events={[]} />);
-		expect(screen.getByText("No reservations this month")).toBeInTheDocument();
+		expect(screen.getByText("No bookings this month")).toBeInTheDocument();
 	});
 });

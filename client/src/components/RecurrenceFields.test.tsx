@@ -18,10 +18,7 @@ describe("RecurrenceFields", () => {
 				onChange={onChange}
 			/>,
 		);
-		await userEvent.selectOptions(
-			screen.getByLabelText("Recurrence Interval"),
-			"weekly",
-		);
+		await userEvent.selectOptions(screen.getByLabelText("Repeats"), "weekly");
 		expect(onChange).toHaveBeenCalledTimes(1);
 		const next = onChange.mock.calls[0][0];
 		expect(next.freq).toBe("weekly");
@@ -38,10 +35,7 @@ describe("RecurrenceFields", () => {
 				onChange={onChange}
 			/>,
 		);
-		await userEvent.selectOptions(
-			screen.getByLabelText("Recurrence Interval"),
-			"none",
-		);
+		await userEvent.selectOptions(screen.getByLabelText("Repeats"), "none");
 		expect(onChange).toHaveBeenCalledWith(NO_RECURRENCE);
 	});
 
@@ -63,7 +57,7 @@ describe("RecurrenceFields", () => {
 		await userEvent.click(screen.getByRole("checkbox", { name: "Mon" }));
 		expect(onChange.mock.calls[0][0].weekdays).toEqual([1, 3]);
 		await userEvent.click(
-			screen.getByRole("button", { name: "Weekdays Mon–Fri" }),
+			screen.getByRole("button", { name: "Weekdays (Mon–Fri)" }),
 		);
 		expect(onChange.mock.calls[1][0].weekdays).toEqual([1, 2, 3, 4, 5]);
 	});

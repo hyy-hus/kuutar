@@ -12,11 +12,11 @@ test("the reservation form says who sees the title and description", async ({
 	).toBeVisible();
 
 	// The private field is separate from the public description, with its own editor tabs
-	const message = page.getByLabel("Message to administrators");
+	const message = page.getByLabel("Message to admins");
 	await expect(message).toBeVisible();
 	await message.fill("Please set up the projector");
 	await expect(message).toHaveValue("Please set up the projector");
 	await expect(
-		page.getByText("Only admins see this, not the calendar."),
+		page.getByText("Only admins see this. It is not shown in the calendar."),
 	).toBeVisible();
 });

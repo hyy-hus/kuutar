@@ -19,7 +19,7 @@ async function guestPage(browser: Browser) {
 
 const sidebarNews = (page: Page, unread?: number) =>
 	page.getByRole("link", {
-		name: unread ? `News, ${unread} unread` : "News",
+		name: unread ? `Announcements, ${unread} unread` : "Announcements",
 		exact: true,
 	});
 
@@ -31,7 +31,7 @@ test("admin publishes a highlighted news item that guests see on the home page",
 	const blurb = "The building is closed on Friday.";
 
 	await page.goto("/news");
-	await page.getByRole("link", { name: "New news item" }).first().click();
+	await page.getByRole("link", { name: "New announcement" }).first().click();
 	await expect(page).toHaveURL(/\/news\/create$/);
 
 	// Creating without a title shows the validation error and keeps the form
@@ -46,7 +46,7 @@ test("admin publishes a highlighted news item that guests see on the home page",
 	await page.getByRole("button", { name: "Everyone", exact: true }).click();
 	await page.getByRole("button", { name: "Publish", exact: true }).click();
 	await page.getByLabel("Highlight on the home page").check();
-	await page.getByRole("button", { name: "Create news item" }).click();
+	await page.getByRole("button", { name: "Create announcement" }).click();
 
 	await expect(page).toHaveURL(/\/news\/[0-9a-f-]+$/);
 	await expect(page.getByRole("heading", { name: title })).toBeVisible();
@@ -55,7 +55,7 @@ test("admin publishes a highlighted news item that guests see on the home page",
 	// A guest sees the highlight without a dismiss button and can open it
 	const guest = await guestPage(browser);
 	await guest.goto("/");
-	const highlights = guest.getByRole("region", { name: "Highlighted news" });
+	const highlights = guest.getByRole("region", { name: "Highlighted announcements" });
 	await expect(highlights.getByRole("heading", { name: title })).toBeVisible();
 	await expect(highlights.getByText(blurb)).toBeVisible();
 	await expect(
@@ -67,10 +67,10 @@ test("admin publishes a highlighted news item that guests see on the home page",
 
 	// Deleting removes it for guests too
 	page.once("dialog", (dialog) => dialog.accept());
-	await page.getByRole("button", { name: "Delete news item" }).click();
+	await page.getByRole("button", { name: "Delete announcement" }).click();
 	await expect(page).toHaveURL(/\/news$/);
 	await guest.goto("/news");
-	await expect(guest.getByRole("heading", { name: "News" })).toBeVisible();
+	await expect(guest.getByRole("heading", { name: "Announcements" })).toBeVisible();
 	await expect(guest.getByText(title)).toHaveCount(0);
 	await guest.context().close();
 });
@@ -140,11 +140,11 @@ test.describe("a member's unread news", () => {
 			await setUpMemberNews(request);
 
 		await page.goto("/");
-		await page.getByRole("button", { name: "Log In", exact: true }).click();
+		await page.getByRole("button", { name: "Sign in", exact: true }).click();
 		await page.getByRole("button", { name: "Sign in with password" }).click();
 		await page.getByLabel("Email").fill(email);
 		await page.getByLabel("Password").fill(MEMBER_PASSWORD);
-		await page.getByRole("button", { name: "Log In", exact: true }).click();
+		await page.getByRole("button", { name: "Sign in", exact: true }).click();
 		await expect(
 			page.getByRole("button", { name: "User account" }),
 		).toBeVisible();
@@ -153,7 +153,7 @@ test.describe("a member's unread news", () => {
 		await expect(sidebarNews(page, 3)).toBeVisible();
 
 		// Dismissing the highlight marks it read
-		const highlights = page.getByRole("region", { name: "Highlighted news" });
+		const highlights = page.getByRole("region", { name: "Highlighted announcements" });
 		await expect(
 			highlights.getByRole("heading", { name: highlight }),
 		).toBeVisible();
@@ -181,7 +181,7 @@ test.describe("a member's unread news", () => {
 		await expect(page.getByRole("heading", { name: first })).toBeVisible();
 		await expect(sidebarNews(page, 1)).toBeVisible();
 
-		await page.getByRole("link", { name: "Back to news" }).click();
+		await page.getByRole("link", { name: "Back to announcements" }).click();
 		await expect(unreadLink(first)).toHaveCount(0);
 		await expect(unreadLink(second)).toBeVisible();
 

@@ -6,12 +6,12 @@ test("admin limits a resource's visibility to selected groups", async ({
 	const suffix = Date.now();
 
 	await page.goto("/collections/create");
-	await page.getByLabel("Collection Name").fill(`Visibility ${suffix}`);
+	await page.getByLabel("Collection name").fill(`Visibility ${suffix}`);
 	await page.getByRole("button", { name: "Create collection" }).click();
 	await expect(page).toHaveURL(/\/collections\/[0-9a-f-]+$/);
 
 	await page.goto("/resources/create");
-	await page.getByLabel("Resource Name").fill(`Hidden room ${suffix}`);
+	await page.getByLabel("Resource name").fill(`Hidden room ${suffix}`);
 	await page.getByLabel(/^Collection\b/).selectOption({
 		label: `Visibility ${suffix}`,
 	});
@@ -19,7 +19,7 @@ test("admin limits a resource's visibility to selected groups", async ({
 	// Public by default; choosing groups with none selected leaves admins only
 	const summary = page.getByRole("term").filter({ hasText: "Can see" });
 	await expect(summary.locator("xpath=following-sibling::dd[1]")).toHaveText(
-		"Everyone, including logged-out visitors",
+		"Everyone, including people who are not signed in",
 	);
 	await page.getByLabel("Selected groups only").check();
 	await expect(summary.locator("xpath=following-sibling::dd[1]")).toHaveText(

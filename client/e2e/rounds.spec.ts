@@ -14,21 +14,21 @@ test("admin creates a reservation round for a block-based resource", async ({
 	const suffix = Date.now();
 
 	await page.goto("/collections/create");
-	await page.getByLabel("Collection Name").fill(`Rounds ${suffix}`);
+	await page.getByLabel("Collection name").fill(`Rounds ${suffix}`);
 	await page.getByRole("button", { name: "Create collection" }).click();
 	await expect(page).toHaveURL(/\/collections\/[0-9a-f-]+$/);
 
 	await page.goto("/admin/groups/create");
-	await page.getByLabel("Group Name").fill(`Applicants ${suffix}`);
+	await page.getByLabel("Group name").fill(`Applicants ${suffix}`);
 	await page.getByRole("button", { name: "Create group" }).click();
 	await expect(page).toHaveURL(/\/admin\/groups\/[0-9a-f-]+$/);
 
 	await page.goto("/resources/create");
-	await page.getByLabel("Resource Name").fill(`Sauna ${suffix}`);
+	await page.getByLabel("Resource name").fill(`Sauna ${suffix}`);
 	await page
 		.getByLabel(/^Collection\b/)
 		.selectOption({ label: `Rounds ${suffix}` });
-	await page.getByLabel(/only in blocks defined by an admin/i).check();
+	await page.getByLabel(/only in slots set by an admin/i).check();
 	await page.getByRole("button", { name: "Create resource" }).click();
 	await expect(page).toHaveURL(/\/resources\/[0-9a-f-]+$/);
 

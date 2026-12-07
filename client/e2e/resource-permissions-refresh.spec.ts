@@ -65,17 +65,17 @@ async function setUp(request: APIRequestContext) {
 }
 
 async function signIn(page: Page, email: string) {
-	await page.getByRole("button", { name: "Log In", exact: true }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Sign in with password" }).click();
 	await page.getByLabel("Email").fill(email);
 	await page.getByLabel("Password").fill(MEMBER_PASSWORD);
-	await page.getByRole("button", { name: "Log In", exact: true }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page.getByRole("button", { name: "User account" })).toBeVisible();
 }
 
 // In-app navigation on purpose: page.goto would reload and empty the query cache
 async function openFormInApp(page: Page) {
-	await page.getByRole("link", { name: "New Booking" }).first().click();
+	await page.getByRole("link", { name: "New booking" }).first().click();
 	await expect(page).toHaveURL(/\/reservations\/create/);
 }
 

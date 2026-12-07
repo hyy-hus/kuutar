@@ -43,7 +43,7 @@ test("a second group gives a user that group's rooms", async ({
 	await page.goto(`/admin/users/edit/${user.id}`);
 	await expect(page.getByLabel(`Choir ${suffix}`)).toBeChecked();
 	await page.getByLabel(`Band ${suffix}`).check();
-	await page.getByRole("button", { name: "Save Changes" }).click();
+	await page.getByRole("button", { name: "Save changes" }).click();
 	await expect(page).toHaveURL(new RegExp(`/admin/users/${user.id}$`));
 	await expect(page.getByText(`Band ${suffix}`, { exact: true })).toBeVisible();
 	await expect(page.getByText(`Choir ${suffix}`, { exact: true })).toBeVisible();
@@ -57,11 +57,11 @@ test("a second group gives a user that group's rooms", async ({
 	});
 	const singer = await context.newPage();
 	await singer.goto("/");
-	await singer.getByRole("button", { name: "Log In", exact: true }).click();
+	await singer.getByRole("button", { name: "Sign in", exact: true }).click();
 	await singer.getByRole("button", { name: "Sign in with password" }).click();
 	await singer.getByLabel("Email").fill(email);
 	await singer.getByLabel("Password").fill(PASSWORD);
-	await singer.getByRole("button", { name: "Log In", exact: true }).click();
+	await singer.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(singer.getByRole("button", { name: "User account" })).toBeVisible();
 	await singer.goto("/reservations/create");
 	await expect(

@@ -18,7 +18,7 @@ describe("ImpersonationBanner", () => {
 			),
 		);
 		fireEvent.click(
-			screen.getByRole("button", { name: "Return to your own session" }),
+			screen.getByRole("button", { name: "Back to your own account" }),
 		);
 		expect(onStop).toHaveBeenCalledOnce();
 	});
