@@ -25,7 +25,7 @@ test("admin acts as a user and returns to their own session", async ({
 	const created = await request.post(`${API_URL}/users`, {
 		headers,
 		data: {
-			group_id: group.id,
+			group_ids: [group.id],
 			name,
 			email,
 			password: "member-password",

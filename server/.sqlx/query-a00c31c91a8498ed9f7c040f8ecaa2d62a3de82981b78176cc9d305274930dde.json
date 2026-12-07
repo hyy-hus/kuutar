@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "WITH u AS (INSERT INTO users (email, password_hash) VALUES ($2, $3) RETURNING id),\n           m AS (INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u)\n           SELECT id AS \"id!\" FROM u",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a00c31c91a8498ed9f7c040f8ecaa2d62a3de82981b78176cc9d305274930dde"
+}

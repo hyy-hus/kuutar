@@ -5,15 +5,16 @@ import { useTranslation } from "react-i18next";
 import { Button } from "#/components/Button";
 import { FormActions } from "#/components/FormActions";
 import { FormSection } from "#/components/FormSection";
+import { GroupChecklist } from "#/components/GroupChecklist";
 import { Input } from "#/components/Input";
 import { LanguageSelect } from "#/components/LanguageSelect";
-import { Select } from "#/components/Select";
 import { useGroups } from "#/hooks/useGroups";
 
 export interface UserFormValues {
 	name: string;
 	email: string;
-	group_id: string;
+	/** Groups the user belongs to; none is fine */
+	group_ids: string[];
 	language: string;
 	password?: string;
 }
@@ -43,7 +44,7 @@ export function UserForm({
 		defaultValues: {
 			name: defaultValues?.name ?? "",
 			email: defaultValues?.email ?? "",
-			group_id: defaultValues?.group_id ?? "",
+			group_ids: defaultValues?.group_ids ?? [],
 			language: defaultValues?.language ?? "fi",
 			password: defaultValues?.password ?? "",
 		},
@@ -133,37 +134,20 @@ export function UserForm({
 					)}
 				</form.Field>
 
-				<form.Field
-					name="group_id"
-					validators={{
-						onChange: ({ value }) =>
-							!value ? t("valitseRyhma", "Valitse ryhmä") : undefined,
-					}}
-				>
+				<form.Field name="group_ids">
 					{(field) => (
-						<Field
-							id={field.name}
-							label={t("ryhm", "Ryhmä")}
-							required
-							errors={field.state.meta.errors}
-						>
-							<Select
-								id={field.name}
+						<Field id={field.name} label={t("ryhmat", "Ryhmät")}>
+							<GroupChecklist
+								groups={groups}
 								value={field.state.value}
-								onChange={(e) => field.handleChange(e.target.value)}
-								onBlur={field.handleBlur}
-								isError={Boolean(field.state.meta.errors.length)}
-								aria-required="true"
-							>
-								<option value="" disabled>
-									{t("valitseRyhm", "Valitse ryhmä...")}
-								</option>
-								{groups?.map((grp) => (
-									<option key={grp.id} value={grp.id}>
-										{grp.name}
-									</option>
-								))}
-							</Select>
+								onChange={field.handleChange}
+							/>
+							<p className="text-xs text-stone-600 dark:text-stone-400">
+								{t(
+									"ryhmatOhje",
+									"Käyttäjä saa kaikkien ryhmiensä oikeudet. Ryhmättä hän näkee vain kaikille avoimet resurssit.",
+								)}
+							</p>
 						</Field>
 					)}
 				</form.Field>

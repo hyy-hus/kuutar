@@ -272,6 +272,12 @@ export function AdminSection({ stats }: { stats: AdminStats }) {
 
 			<div className={ROW}>
 				<Panel title={t("ryhmienKaytto", "Ryhmien käyttö")}>
+					<p className="mb-2 text-xs text-stone-600 dark:text-stone-400">
+						{t(
+							"ryhmienKayttoOhje",
+							"Usean ryhmän jäsenen varaukset lasketaan jokaiselle hänen ryhmälleen, joten ryhmien summa voi olla kokonaismäärää suurempi.",
+						)}
+					</p>
 					{stats.groups.length ? (
 						<BarList
 							rows={stats.groups.map((g) => ({

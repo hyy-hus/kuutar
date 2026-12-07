@@ -34,7 +34,7 @@ describe("findRestrictionConflicts", () => {
 			findRestrictionConflicts(
 				[proposed("r1", "16:00", "18:00")],
 				[restriction()],
-				"g1",
+				["g1"],
 			),
 		).toEqual([
 			{
@@ -50,9 +50,29 @@ describe("findRestrictionConflicts", () => {
 			findRestrictionConflicts(
 				[proposed("r1", "16:00", "18:00")],
 				[restriction({ exempt_group_ids: ["g1"] })],
-				"g1",
+				["g1"],
 			),
 		).toEqual([]);
+	});
+
+	it("skips restrictions that exempt any of the user's groups", () => {
+		expect(
+			findRestrictionConflicts(
+				[proposed("r1", "16:00", "18:00")],
+				[restriction({ exempt_group_ids: ["g2"] })],
+				["g1", "g2"],
+			),
+		).toEqual([]);
+	});
+
+	it("applies to a user without groups", () => {
+		expect(
+			findRestrictionConflicts(
+				[proposed("r1", "16:00", "18:00")],
+				[restriction({ exempt_group_ids: ["g1"] })],
+				[],
+			),
+		).toHaveLength(1);
 	});
 
 	it("still applies when another group is exempt", () => {
@@ -60,7 +80,7 @@ describe("findRestrictionConflicts", () => {
 			findRestrictionConflicts(
 				[proposed("r1", "16:00", "18:00")],
 				[restriction({ exempt_group_ids: ["g2"] })],
-				"g1",
+				["g1"],
 			),
 		).toHaveLength(1);
 	});
@@ -75,7 +95,7 @@ describe("findRestrictionConflicts", () => {
 			findRestrictionConflicts(
 				[proposed("r9", "15:30", "16:00")],
 				[global],
-				"g1",
+				["g1"],
 			),
 		).toHaveLength(1);
 	});
@@ -85,7 +105,7 @@ describe("findRestrictionConflicts", () => {
 			findRestrictionConflicts(
 				[proposed("r2", "16:00", "18:00"), proposed("r1", "17:00", "18:00")],
 				[restriction()],
-				"g1",
+				["g1"],
 			),
 		).toEqual([]);
 	});
@@ -100,7 +120,7 @@ describe("findRestrictionConflicts", () => {
 			findRestrictionConflicts(
 				[proposed("r1", "16:00", "18:00"), proposed("r2", "16:00", "18:00")],
 				[global],
-				"g1",
+				["g1"],
 			),
 		).toHaveLength(1);
 	});

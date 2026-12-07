@@ -43,14 +43,14 @@ pub async fn list_rounds(
     path = "/rounds/open",
     tag = "Rounds",
     security(("bearer_auth" = [])),
-    responses((status = 200, description = "Rounds the caller's group can apply to right now (application window open)", body = [Round]))
+    responses((status = 200, description = "Rounds the caller can apply to through any of their groups right now (application window open)", body = [Round]))
 )]
 pub async fn list_open_rounds(
     State(auth_state): State<AuthState>,
     auth_user: AuthUser,
 ) -> Result<Json<Vec<Round>>, AppError> {
     Ok(Json(
-        db::list_open_for_group(&auth_state.pool, auth_user.group_id).await?,
+        db::list_open_for_user(&auth_state.pool, auth_user.id).await?,
     ))
 }
 
@@ -69,7 +69,8 @@ pub async fn get_round(
 ) -> Result<Json<Round>, AppError> {
     let round = db::find(&auth_state.pool, id).await?;
     let is_admin = auth_user.role == crate::domains::users::models::Role::Admin;
-    if !is_admin && !round.group_ids.contains(&auth_user.group_id) {
+    let my_groups = crate::domains::users::db::group_ids(&auth_state.pool, auth_user.id).await?;
+    if !is_admin && !round.group_ids.iter().any(|g| my_groups.contains(g)) {
         return Err(AppError::NotFound);
     }
     Ok(Json(round))

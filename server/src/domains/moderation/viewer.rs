@@ -28,7 +28,7 @@ impl Viewer {
         let moderated = if is_admin {
             HashSet::new()
         } else {
-            db::moderated_resource_ids(pool, user.id, user.group_id).await?
+            db::moderated_resource_ids(pool, user.id).await?
         };
         Ok(Self {
             user_id: Some(user.id),

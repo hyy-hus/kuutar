@@ -24,17 +24,17 @@ export interface RestrictionConflict {
 /**
  * Proposed occurrences that fall on a restricted period. Mirrors the server's
  * validate_occurrence_restrictions: a restriction without a resource applies to every
- * resource, and restrictions that exempt the user's group are skipped. Each
+ * resource, and restrictions that exempt any of the user's groups are skipped. Each
  * title/time pair is listed once, even when it overlaps on several resources.
  */
 export function findRestrictionConflicts(
 	proposed: ProposedOccurrence[],
 	restrictions: ConflictRestriction[],
-	userGroupId: string | undefined,
+	userGroupIds: readonly string[],
 ): RestrictionConflict[] {
+	// A user is exempt when any of their groups is
 	const applicable = restrictions.filter(
-		(r) =>
-			userGroupId === undefined || !r.exempt_group_ids.includes(userGroupId),
+		(r) => !r.exempt_group_ids.some((g) => userGroupIds.includes(g)),
 	);
 	const found: RestrictionConflict[] = [];
 

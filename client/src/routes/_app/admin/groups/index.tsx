@@ -35,7 +35,7 @@ function GroupList() {
 	const memberCounts = useMemo(() => {
 		const counts = new Map<string, number>();
 		for (const u of users ?? [])
-			counts.set(u.group_id, (counts.get(u.group_id) ?? 0) + 1);
+			for (const g of u.group_ids) counts.set(g, (counts.get(g) ?? 0) + 1);
 		return counts;
 	}, [users]);
 

@@ -1079,5 +1079,10 @@
 	"moderaattoritKayttajat": "Käyttäjät",
 	"moderaattoritRyhmat": "Ryhmät (kaikki jäsenet)",
 	"sisaltaaMuitaResursseja": "Sisältää resursseja, joita et moderoi",
-	"moderaattorienHakuEpaonnistui": "Moderaattorien hakeminen epäonnistui."
+	"moderaattorienHakuEpaonnistui": "Moderaattorien hakeminen epäonnistui.",
+	"lisaaRyhmaan": "Lisää ryhmään",
+	"lisaaRyhmaanPlaceholder": "-- Lisää ryhmään --",
+	"lisaaOlemassaOlevatRyhmaan": "Lisää myös olemassa olevat käyttäjät valittuun ryhmään (muut ryhmät säilyvät)",
+	"ryhmatOhje": "Käyttäjä saa kaikkien ryhmiensä oikeudet. Ryhmättä hän näkee vain kaikille avoimet resurssit.",
+	"ryhmienKayttoOhje": "Usean ryhmän jäsenen varaukset lasketaan jokaiselle hänen ryhmälleen, joten ryhmien summa voi olla kokonaismäärää suurempi."
 }

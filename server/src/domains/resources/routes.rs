@@ -14,6 +14,7 @@ use crate::domains::moderation::{
     db::{self as moderation_db, Target},
     models::Moderators,
 };
+use crate::domains::users::db as users_db;
 use crate::{
     domains::{
         auth::{
@@ -40,9 +41,9 @@ pub async fn list_resources(
     opt_user: OptionalAuthUser,
 ) -> Result<Json<Vec<Resource>>, AppError> {
     let is_admin = opt_user.0.as_ref().is_some_and(|u| u.role == Role::Admin);
-    let group_id = opt_user.0.as_ref().map(|u| u.group_id);
+    let group_ids = users_db::group_ids_of(&auth_state.pool, opt_user.0.as_ref()).await?;
     let user_id = opt_user.0.as_ref().map(|u| u.id);
-    let resources = db::list_all(&auth_state.pool, is_admin, group_id, user_id).await?;
+    let resources = db::list_all(&auth_state.pool, is_admin, &group_ids, user_id).await?;
     Ok(Json(resources))
 }
 
@@ -66,9 +67,9 @@ pub async fn get_resource(
     opt_user: OptionalAuthUser,
 ) -> Result<Json<Resource>, AppError> {
     let is_admin = opt_user.0.as_ref().is_some_and(|u| u.role == Role::Admin);
-    let group_id = opt_user.0.as_ref().map(|u| u.group_id);
+    let group_ids = users_db::group_ids_of(&auth_state.pool, opt_user.0.as_ref()).await?;
     let user_id = opt_user.0.as_ref().map(|u| u.id);
-    let resource = db::find_by_id(&auth_state.pool, id, is_admin, group_id, user_id).await?;
+    let resource = db::find_by_id(&auth_state.pool, id, is_admin, &group_ids, user_id).await?;
     Ok(Json(resource))
 }
 

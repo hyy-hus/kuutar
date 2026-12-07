@@ -13,7 +13,8 @@ use std::fmt;
 #[derive(Debug, Serialize, Deserialize, sqlx::FromRow, ToSchema)]
 pub struct User {
     pub id: Uuid,
-    pub group_id: Uuid,
+    /// Groups the user belongs to (any number, including none)
+    pub group_ids: Vec<Uuid>,
     pub role: Role,
     pub name: String,
     pub email: String,
@@ -47,7 +48,9 @@ pub struct MeResponse {
 
 #[derive(Deserialize, Validate, ToSchema)]
 pub struct CreateUser {
-    pub group_id: Uuid,
+    /// Groups the user joins; none is fine
+    #[serde(default)]
+    pub group_ids: Vec<Uuid>,
 
     #[serde(deserialize_with = "deserialize_trimmed_string")]
     #[validate(length(min = 1, message = "Name is required"))]
@@ -78,7 +81,8 @@ pub struct UpdateUser {
     #[validate(length(min = 8, message = "Password must be at least 8 characters"))]
     pub password: Option<String>,
 
-    pub group_id: Option<Uuid>,
+    /// Replaces the user's groups when given
+    pub group_ids: Option<Vec<Uuid>>,
 
     /// Empty string clears the value; omitted leaves it unchanged.
     #[serde(default, deserialize_with = "deserialize_trimmed_option_string")]
@@ -104,7 +108,7 @@ pub struct UpdateUser {
 impl fmt::Debug for CreateUser {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CreateUser")
-            .field("group_id", &self.group_id)
+            .field("group_ids", &self.group_ids)
             .field("name", &self.name)
             .field("email", &self.email)
             .field("password", &Redacted)
@@ -119,7 +123,7 @@ impl fmt::Debug for UpdateUser {
             .field("name", &self.name)
             .field("email", &self.email)
             .field("password", &redact_option(&self.password))
-            .field("group_id", &self.group_id)
+            .field("group_ids", &self.group_ids)
             .field("default_contact_person", &self.default_contact_person)
             .field("default_contact_email", &self.default_contact_email)
             .field("default_contact_phone", &self.default_contact_phone)
@@ -151,7 +155,7 @@ mod tests {
     #[test]
     fn debug_redacts_passwords() {
         let create = CreateUser {
-            group_id: Uuid::nil(),
+            group_ids: vec![],
             name: "Test".into(),
             email: "user@example.test".into(),
             password: "hunter2-secret".into(),
@@ -161,7 +165,7 @@ mod tests {
             name: None,
             email: None,
             password: Some("hunter2-secret".into()),
-            group_id: None,
+            group_ids: None,
             default_contact_person: None,
             default_contact_email: None,
             default_contact_phone: None,

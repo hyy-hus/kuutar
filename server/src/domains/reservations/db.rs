@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// Lists reservations overlapping the window. Occurrences on non-public resources the viewer
-/// cannot see (`viewer_group_id`) are left out, except in the owner's own listing
+/// cannot see (`viewer_group_ids`) are left out, except in the owner's own listing
 /// (`target_user_id`) and for admins.
 pub async fn list_filtered(
     pool: &PgPool,
@@ -28,7 +28,7 @@ pub async fn list_filtered(
     round_id: Option<Uuid>,
     is_admin: bool,
     target_user_id: Option<Uuid>,
-    viewer_group_id: Option<Uuid>,
+    viewer_group_ids: &[Uuid],
     // Only reservations touching one of these; all their occurrences in the range are still
     // returned, so callers can tell whether every resource is in the set (moderators)
     touching: Option<&[Uuid]>,
@@ -51,9 +51,9 @@ pub async fn list_filtered(
               SELECT 1 FROM resources rs
               WHERE rs.id = o.resource_id
                 AND (rs.is_public
-                     OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = rs.id AND vg.group_id = $7)
+                     OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = rs.id AND vg.group_id = ANY($7))
                      OR (rs.reservation_restricted AND EXISTS (
-                         SELECT 1 FROM resource_groups rg WHERE rg.resource_id = rs.id AND rg.group_id = $7
+                         SELECT 1 FROM resource_groups rg WHERE rg.resource_id = rs.id AND rg.group_id = ANY($7)
                      )))
           ))
         "#,
@@ -63,7 +63,7 @@ pub async fn list_filtered(
         status as Option<ReservationStatus>,
         target_user_id,
         sees_all,
-        viewer_group_id,
+        viewer_group_ids,
         round_id,
         touching
     )
@@ -127,9 +127,9 @@ pub async fn list_filtered(
               SELECT 1 FROM resources rs
               WHERE rs.id = o.resource_id
                 AND (rs.is_public
-                     OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = rs.id AND vg.group_id = $6)
+                     OR EXISTS (SELECT 1 FROM resource_visibility_groups vg WHERE vg.resource_id = rs.id AND vg.group_id = ANY($6))
                      OR (rs.reservation_restricted AND EXISTS (
-                         SELECT 1 FROM resource_groups rg WHERE rg.resource_id = rs.id AND rg.group_id = $6
+                         SELECT 1 FROM resource_groups rg WHERE rg.resource_id = rs.id AND rg.group_id = ANY($6)
                      )))
           ))
         ORDER BY o.start_time ASC, o.id
@@ -139,7 +139,7 @@ pub async fn list_filtered(
         end_date,
         resource_id,
         sees_all,
-        viewer_group_id
+        viewer_group_ids
     )
     .fetch_all(pool)
     .await?;
@@ -682,13 +682,15 @@ pub async fn validate_occurrence_restrictions(
         return Ok(());
     }
 
-    let user_group_id = sqlx::query_scalar!(
-        r#"SELECT group_id FROM users WHERE id = $1 AND deleted_at IS NULL"#,
+    let user_exists = sqlx::query_scalar!(
+        r#"SELECT EXISTS (SELECT 1 FROM users WHERE id = $1 AND deleted_at IS NULL) AS "e!""#,
         user_id
     )
-    .fetch_optional(pool)
-    .await?
-    .ok_or_else(|| AppError::Unauthorized("Käyttäjää ei löytynyt.".to_string()))?;
+    .fetch_one(pool)
+    .await?;
+    if !user_exists {
+        return Err(AppError::Unauthorized("Käyttäjää ei löytynyt.".to_string()));
+    }
 
     let (resource_ids, starts, ends) = occurrence_columns(occurrences);
 
@@ -707,7 +709,8 @@ pub async fn validate_occurrence_restrictions(
           AND NOT EXISTS (
               SELECT 1
               FROM restriction_exemptions re
-              WHERE re.restriction_id = r.id AND re.group_id = $4
+              JOIN user_groups ug ON ug.group_id = re.group_id
+              WHERE re.restriction_id = r.id AND ug.user_id = $4
           )
         ORDER BY p.idx, ro.start_time, r.id
         LIMIT 1
@@ -715,7 +718,7 @@ pub async fn validate_occurrence_restrictions(
         &resource_ids,
         &starts,
         &ends,
-        user_group_id
+        user_id
     )
     .fetch_optional(pool)
     .await?;
@@ -763,7 +766,7 @@ pub async fn validate_resource_group_access(
           AND r.reservation_restricted = TRUE
           AND NOT EXISTS (
               SELECT 1 FROM resource_groups rg
-              WHERE rg.resource_id = r.id AND rg.group_id = u.group_id
+              WHERE rg.resource_id = r.id AND rg.group_id IN (SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id)
           )
         ORDER BY r.name
         LIMIT 1
@@ -816,11 +819,11 @@ pub async fn validate_resource_visibility(
           AND r.is_public = FALSE
           AND NOT EXISTS (
               SELECT 1 FROM resource_visibility_groups vg
-              WHERE vg.resource_id = r.id AND vg.group_id = u.group_id
+              WHERE vg.resource_id = r.id AND vg.group_id IN (SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id)
           )
           AND NOT (r.reservation_restricted AND EXISTS (
               SELECT 1 FROM resource_groups rg
-              WHERE rg.resource_id = r.id AND rg.group_id = u.group_id
+              WHERE rg.resource_id = r.id AND rg.group_id IN (SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id)
           ))
         LIMIT 1
         "#,
@@ -862,7 +865,7 @@ pub async fn should_auto_confirm(
                   EXISTS (SELECT 1 FROM resource_auto_confirm_groups ag WHERE ag.resource_id = r.id)
                   AND NOT EXISTS (
                       SELECT 1 FROM resource_auto_confirm_groups ag
-                      WHERE ag.resource_id = r.id AND ag.group_id = u.group_id
+                      WHERE ag.resource_id = r.id AND ag.group_id IN (SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id)
                   )
               )
           )

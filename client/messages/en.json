@@ -1079,5 +1079,10 @@
 	"moderaattoritKayttajat": "Users",
 	"moderaattoritRyhmat": "Groups (all members)",
 	"sisaltaaMuitaResursseja": "Includes resources you don't moderate",
-	"moderaattorienHakuEpaonnistui": "Loading the moderators failed."
+	"moderaattorienHakuEpaonnistui": "Loading the moderators failed.",
+	"lisaaRyhmaan": "Add to group",
+	"lisaaRyhmaanPlaceholder": "-- Add to group --",
+	"lisaaOlemassaOlevatRyhmaan": "Also add existing users to the selected group (their other groups stay)",
+	"ryhmatOhje": "The user gets the rights of all their groups. Without a group they only see resources open to everyone.",
+	"ryhmienKayttoOhje": "Reservations by a member of several groups count for each of their groups, so the groups can add up to more than the total."
 }

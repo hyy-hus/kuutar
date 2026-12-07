@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT r.id\n        FROM resources r\n        JOIN users u ON u.id = $1 AND u.deleted_at IS NULL\n        WHERE r.id = ANY($2)\n          AND r.deleted_at IS NULL\n          AND r.is_public = FALSE\n          AND NOT EXISTS (\n              SELECT 1 FROM resource_visibility_groups vg\n              WHERE vg.resource_id = r.id AND vg.group_id IN (SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id)\n          )\n          AND NOT (r.reservation_restricted AND EXISTS (\n              SELECT 1 FROM resource_groups rg\n              WHERE rg.resource_id = r.id AND rg.group_id IN (SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id)\n          ))\n        LIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "resources",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b909f604929ce082a1dfde7c2ad581c66e76b9a09b8f33aac1f8d9119d77c4d7"
+}

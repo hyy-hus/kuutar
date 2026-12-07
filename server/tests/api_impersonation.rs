@@ -349,7 +349,7 @@ async fn test_end_impersonation_ignores_normal_sessions(pool: PgPool) {
         "/auth/register",
         None,
         Some(json!({
-            "group_id": group_id, "name": "Normal User", "email": "normal@example.com",
+            "group_ids": [group_id], "name": "Normal User", "email": "normal@example.com",
             "password": "securepassword123"
         })),
     )

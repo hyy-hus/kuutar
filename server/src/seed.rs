@@ -52,11 +52,15 @@ pub async fn seed_admin_user(pool: &PgPool, config: &Config, password_hash: &str
             }
         };
 
-    // 3. Insert initial admin assigned to the selected group
+    // 3. Insert the initial admin as a member of the selected group
     sqlx::query!(
         r#"
-        INSERT INTO users (group_id, email, password_hash, role)
-        VALUES ($1, LOWER($2), $3, $4::user_role)
+        WITH admin AS (
+            INSERT INTO users (email, password_hash, role)
+            VALUES (LOWER($2), $3, $4::user_role)
+            RETURNING id
+        )
+        INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM admin
         "#,
         group_id,
         config.seed_admin_email,

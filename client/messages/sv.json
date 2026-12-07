@@ -1079,5 +1079,10 @@
 	"moderaattoritKayttajat": "Användare",
 	"moderaattoritRyhmat": "Grupper (alla medlemmar)",
 	"sisaltaaMuitaResursseja": "Innehåller resurser som du inte modererar",
-	"moderaattorienHakuEpaonnistui": "Det gick inte att hämta moderatorerna."
+	"moderaattorienHakuEpaonnistui": "Det gick inte att hämta moderatorerna.",
+	"lisaaRyhmaan": "Lägg till i grupp",
+	"lisaaRyhmaanPlaceholder": "-- Lägg till i grupp --",
+	"lisaaOlemassaOlevatRyhmaan": "Lägg även till befintliga användare i den valda gruppen (övriga grupper behålls)",
+	"ryhmatOhje": "Användaren får rättigheterna för alla sina grupper. Utan grupp ser hen bara resurser som är öppna för alla.",
+	"ryhmienKayttoOhje": "Bokningar av en medlem i flera grupper räknas för var och en av hens grupper, så gruppernas summa kan vara större än totalen."
 }

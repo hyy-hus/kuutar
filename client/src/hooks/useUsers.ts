@@ -267,7 +267,10 @@ export function useBatchUpsertUsers() {
 	});
 }
 
-/** Applies the same group and/or language change to several users; failures are collected per user. */
+/**
+ * Applies the same change to several users: adds them to a group (keeping their other
+ * groups) and/or sets their language. Failures are collected per user.
+ */
 export function useBulkUpdateUsers() {
 	const queryClient = useQueryClient();
 
@@ -276,14 +279,20 @@ export function useBulkUpdateUsers() {
 			users,
 			changes,
 		}: {
-			users: Pick<User, "id" | "email">[];
-			changes: Pick<UpdateUserPayload, "group_id" | "language">;
+			users: Pick<User, "id" | "email" | "group_ids">[];
+			changes: { addGroupId?: string; language?: string };
 		}) => {
 			const results = await Promise.allSettled(
 				users.map(async (user) => {
+					const body: UpdateUserPayload = {
+						language: changes.language,
+						group_ids: changes.addGroupId
+							? [...new Set([...user.group_ids, changes.addGroupId])]
+							: undefined,
+					};
 					const { data, error } = await api.PATCH("/users/{id}", {
 						params: { path: { id: user.id } },
-						body: changes,
+						body,
 					});
 					if (error || !data)
 						throw new Error(
