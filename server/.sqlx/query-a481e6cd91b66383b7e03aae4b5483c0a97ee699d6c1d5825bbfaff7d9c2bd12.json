@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH firsts AS (\n            SELECT r.created_at, MIN(occ.start_time) AS first_start\n            FROM reservations r\n            JOIN occurrences occ ON occ.reservation_id = r.id\n            JOIN resources res ON res.id = occ.resource_id\n            WHERE r.deleted_at IS NULL AND r.status = 'confirmed'\n              AND r.round_id IS NULL AND r.source = 'kuutar'\n              AND res.deleted_at IS NULL\n              AND ($3::uuid[] IS NULL OR occ.resource_id = ANY($3))\n            GROUP BY r.id, r.created_at\n        )\n        SELECT\n            COUNT(*) FILTER (WHERE first_start - created_at < interval '1 day') AS \"same_day!\",\n            COUNT(*) FILTER (WHERE first_start - created_at >= interval '1 day'\n                               AND first_start - created_at < interval '7 days') AS \"week!\",\n            COUNT(*) FILTER (WHERE first_start - created_at >= interval '7 days'\n                               AND first_start - created_at < interval '28 days') AS \"month!\",\n            COUNT(*) FILTER (WHERE first_start - created_at >= interval '28 days') AS \"longer!\"\n        FROM firsts\n        WHERE first_start >= $1 AND first_start < $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "same_day!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "week!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "month!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "longer!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "a481e6cd91b66383b7e03aae4b5483c0a97ee699d6c1d5825bbfaff7d9c2bd12"
+}

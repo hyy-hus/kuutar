@@ -393,6 +393,9 @@ struct NewResv {
     ical_uid: Option<String>,
     round: Option<(Uuid, i32)>,
     created_at: Dt,
+    /// When a request that waited as pending was decided; `None` means it got its status on
+    /// creation. Feeds the approval-time statistics.
+    decided_at: Option<Dt>,
     occurrences: Vec<(Uuid, Dt, Dt)>,
 }
 
@@ -414,6 +417,7 @@ impl NewResv {
             ical_uid: None,
             round: None,
             created_at,
+            decided_at: None,
             occurrences: vec![],
         }
     }
@@ -1336,7 +1340,8 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         }
 
         // Status.
-        let status: &'static str = if res.auto_confirm && rng.chance(80) {
+        let auto_confirmed = res.auto_confirm && rng.chance(80);
+        let status: &'static str = if auto_confirmed {
             "confirmed"
         } else if start < now {
             if rng.chance(88) {
@@ -1360,8 +1365,22 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         } else {
             rng.pick(TITLES).to_string()
         };
-        let created_at = (start - Duration::days(rng.range(1, 40))).min(now);
+        let mut created_at = (start - Duration::days(rng.range(1, 40))).min(now);
+        // Most requests are approved within a day, some take several. The request is made
+        // early enough that the decision is already in the past.
+        let decision_wait =
+            (status == "confirmed" && !auto_confirmed && rng.chance(85)).then(|| {
+                match rng.below(10) {
+                    0..=5 => Duration::minutes(rng.range(20, 12 * 60)),
+                    6..=8 => Duration::hours(rng.range(12, 48)),
+                    _ => Duration::hours(rng.range(48, 120)),
+                }
+            });
+        if let Some(wait) = decision_wait {
+            created_at = created_at.min(now - wait);
+        }
         let mut resv = NewResv::simple(u.id, title, status, created_at);
+        resv.decided_at = decision_wait.map(|wait| created_at + wait);
         resv.occurrences = occs
             .iter()
             .map(|(i, s, e)| (resources[*i].id, *s, *e))
@@ -1387,11 +1406,10 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         }
         if status == "cancelled" {
             let by = if rng.chance(50) { u.id } else { admin_id };
-            resv.cancelled = Some((
-                created_at + Duration::days(1),
-                by,
-                rng.pick(CANCEL_REASONS).to_string(),
-            ));
+            let at = created_at + Duration::days(1);
+            resv.cancelled = Some((at, by, rng.pick(CANCEL_REASONS).to_string()));
+            // Cancelled while still waiting: withdrawn by the booker or rejected by staff
+            resv.decided_at = Some(at.min(now));
         } else if status == "confirmed" {
             for (i, s, e) in &occs {
                 busy[*i].push((*s, *e));
@@ -1673,6 +1691,24 @@ async fn insert_reservation(
     .bind(contract_printed_at)
     .fetch_one(&mut **tx)
     .await?;
+    // The trigger recorded the final status at creation; a decided request waited first
+    if let Some(decided_at) = r.decided_at {
+        sqlx::query(
+            "UPDATE reservation_status_events SET to_status = 'pending' WHERE reservation_id = $1",
+        )
+        .bind(id)
+        .execute(&mut **tx)
+        .await?;
+        sqlx::query(
+            "INSERT INTO reservation_status_events (reservation_id, from_status, to_status, changed_at) \
+             VALUES ($1, 'pending', $2::text::reservation_status, $3)",
+        )
+        .bind(id)
+        .bind(r.status)
+        .bind(decided_at)
+        .execute(&mut **tx)
+        .await?;
+    }
     for (res, s, e) in &r.occurrences {
         sqlx::query("INSERT INTO occurrences (reservation_id, resource_id, start_time, end_time) VALUES ($1,$2,$3,$4)")
             .bind(id)

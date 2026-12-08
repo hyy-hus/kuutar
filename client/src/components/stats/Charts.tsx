@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	Bar,
@@ -8,8 +9,19 @@ import {
 	XAxis,
 	YAxis,
 } from "recharts";
-import type { MonthlyStat, TopResourceStat } from "#/hooks/useStats";
-import { formatHours, formatMonth, heatLevel } from "#/utils/statsUtils";
+import { Button } from "#/components/Button";
+import { SegmentedControl } from "#/components/SegmentedControl";
+import type { HeatCell, ResourceUsage, TrendPoint } from "#/hooks/useStats";
+import { cn } from "#/utils/cn";
+import {
+	formatBucket,
+	formatHours,
+	formatPercent,
+	formatWait,
+	heatLevel,
+	type StatsBucket,
+	visibleHours,
+} from "#/utils/statsUtils";
 
 // Text and grid use currentColor so they follow the light/dark text color
 const TICK = { fill: "currentColor", fontSize: 12 };
@@ -24,18 +36,27 @@ const TOOLTIP_STYLE = {
 	fontSize: 12,
 };
 
-export function MonthlyChart({ data }: { data: MonthlyStat[] }) {
+/** Bookings per day, week or month */
+export function TrendChart({
+	data,
+	bucket,
+	label,
+}: {
+	data: TrendPoint[];
+	bucket: StatsBucket;
+	label: string;
+}) {
 	const { t, i18n } = useTranslation();
 	const rows = data.map((d) => ({
 		...d,
-		label: formatMonth(d.month, i18n.language),
+		label: formatBucket(d.start, bucket, i18n.language),
 	}));
 
 	return (
 		<div
 			className={`h-56 text-stone-600 dark:text-stone-400 ${BAR_COLOR_CLASS}`}
 			role="img"
-			aria-label={t("varauksiaKuukaudessa", "Varauksia kuukaudessa")}
+			aria-label={label}
 		>
 			<ResponsiveContainer width="100%" height="100%">
 				<BarChart
@@ -47,18 +68,14 @@ export function MonthlyChart({ data }: { data: MonthlyStat[] }) {
 						strokeOpacity={0.2}
 						vertical={false}
 					/>
-					<XAxis dataKey="label" tick={TICK} tickLine={false} />
+					<XAxis dataKey="label" tick={TICK} tickLine={false} minTickGap={8} />
 					<YAxis tick={TICK} tickLine={false} allowDecimals={false} />
 					<Tooltip
 						contentStyle={TOOLTIP_STYLE}
 						cursor={{ fill: "currentColor", fillOpacity: 0.1 }}
-						formatter={(value, name) => [
-							name === "hours"
-								? formatHours(Number(value), i18n.language)
-								: value,
-							name === "hours"
-								? t("tuntia", "Tuntia")
-								: t("varaukset", "Varaukset"),
+						formatter={(value, _name, item) => [
+							`${value} · ${formatHours(Number(item.payload.hours), i18n.language)} h`,
+							t("varaukset", "Varaukset"),
 						]}
 					/>
 					<Bar dataKey="count" fill="var(--bar)" radius={[3, 3, 0, 0]} />
@@ -68,47 +85,50 @@ export function MonthlyChart({ data }: { data: MonthlyStat[] }) {
 	);
 }
 
-export function TopResourcesChart({ data }: { data: TopResourceStat[] }) {
-	const { t } = useTranslation();
-	const height = Math.max(120, data.length * 36 + 24);
+/** Median approval time per day, week or month */
+export function ApprovalTrendChart({
+	data,
+	bucket,
+}: {
+	data: { start: string; approved: number; median_hours?: number | null }[];
+	bucket: StatsBucket;
+}) {
+	const { t, i18n } = useTranslation();
+	const rows = data.map((d) => ({
+		label: formatBucket(d.start, bucket, i18n.language),
+		median: d.median_hours ?? 0,
+		approved: d.approved,
+	}));
 
 	return (
 		<div
-			className={`text-stone-600 dark:text-stone-400 ${BAR_COLOR_CLASS}`}
-			style={{ height }}
+			className={`h-48 text-stone-600 dark:text-stone-400 ${BAR_COLOR_CLASS}`}
 			role="img"
-			aria-label={t("suosituimmatResurssit", "Suosituimmat resurssit")}
+			aria-label={t("hyvaksymisenMediaaniaika", "Hyväksymisen mediaaniaika")}
 		>
 			<ResponsiveContainer width="100%" height="100%">
 				<BarChart
-					data={data}
-					layout="vertical"
-					margin={{ top: 0, right: 12, bottom: 0, left: 0 }}
+					data={rows}
+					margin={{ top: 4, right: 4, bottom: 0, left: -20 }}
 				>
 					<CartesianGrid
 						stroke="currentColor"
 						strokeOpacity={0.2}
-						horizontal={false}
+						vertical={false}
 					/>
-					<XAxis
-						type="number"
-						tick={TICK}
-						tickLine={false}
-						allowDecimals={false}
-					/>
-					<YAxis
-						type="category"
-						dataKey="resource_name"
-						width={110}
-						tick={TICK}
-						tickLine={false}
-					/>
+					<XAxis dataKey="label" tick={TICK} tickLine={false} minTickGap={8} />
+					<YAxis tick={TICK} tickLine={false} unit=" h" />
 					<Tooltip
 						contentStyle={TOOLTIP_STYLE}
 						cursor={{ fill: "currentColor", fillOpacity: 0.1 }}
-						formatter={(value) => [value, t("varaukset", "Varaukset")]}
+						formatter={(value, _name, item) => [
+							item.payload.approved
+								? `${formatWait(Number(value), i18n.language)} (${item.payload.approved})`
+								: "–",
+							t("mediaani", "Mediaani"),
+						]}
 					/>
-					<Bar dataKey="count" fill="var(--bar)" radius={[0, 3, 3, 0]} />
+					<Bar dataKey="median" fill="var(--bar)" radius={[3, 3, 0, 0]} />
 				</BarChart>
 			</ResponsiveContainer>
 		</div>
@@ -123,43 +143,55 @@ const HEAT_CLASSES = [
 	"bg-purple-700 dark:bg-purple-400",
 ] as const;
 
-/** Weekday × hour grid; shows only the hours that have any activity */
-export function WeekdayHourHeatmap({
-	cells,
-}: {
-	cells: { weekday: number; hour: number; count: number }[];
-}) {
+type HourMode = "all" | "active";
+
+/**
+ * Weekday × hour grid coloured by how much of the time the resources were booked. Shows the
+ * whole day by default; the toggle trims it to the hours that have any bookings.
+ */
+export function BusyHoursHeatmap({ cells }: { cells: HeatCell[] }) {
 	const { t, i18n } = useTranslation();
-	const counts = new Map(cells.map((c) => [`${c.weekday}-${c.hour}`, c.count]));
-	const max = Math.max(0, ...cells.map((c) => c.count));
-	if (cells.length === 0) return null;
-	const hours = cells.map((c) => c.hour);
-	const first = Math.min(...hours);
-	const last = Math.max(...hours);
-	const range = Array.from({ length: last - first + 1 }, (_, i) => first + i);
+	const [mode, setMode] = useState<HourMode>("all");
+	const byKey = new Map(cells.map((c) => [`${c.weekday}-${c.hour}`, c]));
+	const max = Math.max(0, ...cells.map((c) => c.occupancy));
+	const hours = visibleHours(cells, mode === "active");
 	// 2024-01-01 was a Monday
 	const weekdayName = (d: number) =>
 		new Date(Date.UTC(2024, 0, 1 + d)).toLocaleDateString(i18n.language, {
 			weekday: "short",
 			timeZone: "UTC",
 		});
+	const pad = (h: number) => String(h).padStart(2, "0");
 
 	return (
 		<div className="space-y-3">
+			<SegmentedControl
+				aria-label={t("naytettavatTunnit", "Näytettävät tunnit")}
+				value={mode}
+				onChange={setMode}
+				options={[
+					{ value: "all", label: t("koko24h", "24 h") },
+					{ value: "active", label: t("vainVaratutTunnit", "Varatut tunnit") },
+				]}
+			/>
 			<div className="overflow-x-auto">
 				<table
-					className="border-separate border-spacing-0.5 text-xs tabular-nums text-stone-600 dark:text-stone-400"
+					className="w-full border-separate border-spacing-0.5 text-xs tabular-nums text-stone-600 dark:text-stone-400"
 					aria-label={t(
-						"varauksetViikonpivinJaTunneittain",
-						"Varaukset viikonpäivittäin ja tunneittain",
+						"kayttoasteViikonpaivittainJaTunneittain",
+						"Käyttöaste viikonpäivittäin ja tunneittain",
 					)}
 				>
 					<thead>
 						<tr>
 							<th />
-							{range.map((h) => (
-								<th key={h} className="font-normal w-6 text-center">
-									{h}
+							{hours.map((h) => (
+								<th
+									key={h}
+									scope="col"
+									className="font-normal min-w-5 text-center"
+								>
+									{h % 2 === 0 || mode === "active" ? h : ""}
 								</th>
 							))}
 						</tr>
@@ -167,16 +199,17 @@ export function WeekdayHourHeatmap({
 					<tbody>
 						{Array.from({ length: 7 }, (_, d) => d).map((d) => (
 							<tr key={d}>
-								<th className="font-normal pr-2 text-right">
+								<th scope="row" className="font-normal pr-2 text-right">
 									{weekdayName(d)}
 								</th>
-								{range.map((h) => {
-									const count = counts.get(`${d}-${h}`) ?? 0;
+								{hours.map((h) => {
+									const cell = byKey.get(`${d}-${h}`);
+									const occupancy = cell?.occupancy ?? 0;
 									return (
 										<td
 											key={h}
-											title={`${weekdayName(d)} ${h}:00 – ${count}`}
-											className={`h-6 w-6 rounded-sm ${HEAT_CLASSES[heatLevel(count, max)]}`}
+											title={`${weekdayName(d)} ${pad(h)}–${pad((h + 1) % 24)} · ${formatPercent(occupancy, i18n.language)} · ${formatHours(cell?.hours ?? 0, i18n.language)} h`}
+											className={`h-6 min-w-5 rounded-sm ${HEAT_CLASSES[heatLevel(occupancy, max)]}`}
 										/>
 									);
 								})}
@@ -194,7 +227,118 @@ export function WeekdayHourHeatmap({
 					<span key={cls} className={`size-4 rounded-sm ${cls}`} />
 				))}
 				<span>{t("tilastotEnemman", "Enemmän")}</span>
+				{max > 0 && (
+					<span className="ml-2">
+						{t("ruuhkaisinTuntiKayttoaste", "ruuhkaisin tunti {{percent}}", {
+							percent: formatPercent(max, i18n.language),
+						})}
+					</span>
+				)}
 			</div>
 		</div>
+	);
+}
+
+export interface BarListRow {
+	key: string;
+	label: string;
+	/** Bar length relative to the largest value */
+	value: number;
+	/** Right-aligned figures */
+	detail: string;
+	muted?: boolean;
+}
+
+/** Rows shown before "show all" in a long list */
+const BAR_LIST_LIMIT = 8;
+
+/** Labelled horizontal bars, for rankings and distributions. Long lists start collapsed. */
+export function BarList({
+	rows,
+	limit = BAR_LIST_LIMIT,
+}: {
+	rows: BarListRow[];
+	limit?: number;
+}) {
+	const { t } = useTranslation();
+	const [expanded, setExpanded] = useState(false);
+	const max = Math.max(0, ...rows.map((r) => r.value)) || 1;
+	// Collapsing a single row would save nothing
+	const collapsible = rows.length > limit + 1;
+	const shown = collapsible && !expanded ? rows.slice(0, limit) : rows;
+
+	return (
+		<div className="space-y-3">
+			<ul className="space-y-3">
+				{shown.map((r) => (
+					<li key={r.key} className="space-y-1">
+						<div className="flex items-center justify-between gap-2 text-sm">
+							<span
+								className={cn(
+									"font-medium truncate",
+									r.muted
+										? "text-stone-600 dark:text-stone-400"
+										: "text-stone-900 dark:text-stone-100",
+								)}
+							>
+								{r.label}
+							</span>
+							<span className="text-xs tabular-nums text-stone-600 dark:text-stone-400 shrink-0">
+								{r.detail}
+							</span>
+						</div>
+						<div className="h-2 w-full bg-stone-200 dark:bg-stone-800 rounded-full overflow-hidden">
+							<div
+								className="h-full bg-purple-600 dark:bg-purple-500 rounded-full"
+								style={{ width: `${Math.round((r.value / max) * 100)}%` }}
+							/>
+						</div>
+					</li>
+				))}
+			</ul>
+			{collapsible && (
+				<Button
+					variant="ghost"
+					size="sm"
+					aria-expanded={expanded}
+					onClick={() => setExpanded((e) => !e)}
+				>
+					{expanded
+						? t("naytaVahemman", "Näytä vähemmän")
+						: t("naytaKaikkiN", "Näytä kaikki {{count}}", {
+								count: rows.length,
+							})}
+				</Button>
+			)}
+		</div>
+	);
+}
+
+/** Resources by booked hours, with how full each was; unused ones last and muted */
+export function ResourceUsageList({
+	data,
+	showOccupancy = true,
+}: {
+	data: ResourceUsage[];
+	showOccupancy?: boolean;
+}) {
+	const { t, i18n } = useTranslation();
+
+	return (
+		<BarList
+			rows={data.map((r) => ({
+				key: r.resource_id,
+				label: r.resource_name,
+				value: r.hours,
+				muted: r.count === 0,
+				detail: [
+					`${r.count} ${t("kpl", "kpl")}`,
+					`${formatHours(r.hours, i18n.language)} h`,
+					showOccupancy ? formatPercent(r.occupancy, i18n.language) : null,
+				]
+					.filter(Boolean)
+					.join(" · "),
+			}))}
+		/>
 	);
 }

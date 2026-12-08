@@ -55,6 +55,22 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     .unwrap();
     assert_eq!(clashes, 0);
 
+    // Status history: every reservation's latest event is its status, and some requests waited
+    // before they were approved, rejected or withdrawn (the approval-time statistics).
+    let (mismatched, decided): (i64, i64) = sqlx::query_as(
+        "SELECT \
+           COUNT(*) FILTER (WHERE r.status IS DISTINCT FROM ( \
+             SELECT ev.to_status FROM reservation_status_events ev \
+             WHERE ev.reservation_id = r.id ORDER BY ev.changed_at DESC, ev.id DESC LIMIT 1)), \
+           (SELECT COUNT(*) FROM reservation_status_events WHERE from_status = 'pending') \
+         FROM reservations r",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(mismatched, 0, "status history out of step");
+    assert!(decided > 0, "no decided requests");
+
     // The schedule's print state: confirmed contracts of the coming week, some printed already
     let (printed, unprinted): (i64, i64) = sqlx::query_as(
         "SELECT COUNT(*) FILTER (WHERE r.contract_printed_at IS NOT NULL), \
@@ -152,6 +168,7 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     for table in [
         "users",
         "reservations",
+        "reservation_status_events",
         "occurrences",
         "resources",
         "collections",

@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH decisions AS (\n            SELECT\n                ev.to_status,\n                r.user_id,\n                r.cancelled_by,\n                EXTRACT(EPOCH FROM ev.changed_at - (\n                    SELECT MAX(p.changed_at) FROM reservation_status_events p\n                    WHERE p.reservation_id = ev.reservation_id\n                      AND p.to_status = 'pending' AND p.changed_at <= ev.changed_at\n                )) / 3600 AS wait_hours\n            FROM reservation_status_events ev\n            JOIN reservations r ON r.id = ev.reservation_id\n            WHERE ev.from_status = 'pending' AND ev.to_status IN ('confirmed', 'cancelled')\n              AND ev.changed_at >= $1 AND ev.changed_at < $2\n              AND r.deleted_at IS NULL AND r.round_id IS NULL\n              AND ($3::uuid[] IS NULL OR EXISTS (\n                  SELECT 1 FROM occurrences occ\n                  WHERE occ.reservation_id = r.id AND occ.resource_id = ANY($3)))\n        )\n        SELECT\n            COUNT(*) FILTER (WHERE to_status = 'confirmed') AS \"approved!\",\n            COUNT(*) FILTER (WHERE to_status = 'cancelled' AND cancelled_by IS DISTINCT FROM user_id) AS \"rejected!\",\n            COUNT(*) FILTER (WHERE to_status = 'cancelled' AND cancelled_by = user_id) AS \"withdrawn!\",\n            (percentile_cont(0.5) WITHIN GROUP (ORDER BY wait_hours)\n                FILTER (WHERE to_status = 'confirmed'))::float8 AS median_hours,\n            (percentile_cont(0.9) WITHIN GROUP (ORDER BY wait_hours)\n                FILTER (WHERE to_status = 'confirmed'))::float8 AS p90_hours,\n            (SELECT COUNT(*) FROM reservation_status_events ev\n              JOIN reservations r ON r.id = ev.reservation_id\n              WHERE ev.from_status IS NULL AND ev.to_status = 'confirmed'\n                AND ev.changed_at >= $1 AND ev.changed_at < $2\n                AND r.deleted_at IS NULL AND r.round_id IS NULL AND r.source = 'kuutar'\n                AND ($3::uuid[] IS NULL OR EXISTS (\n                    SELECT 1 FROM occurrences occ\n                    WHERE occ.reservation_id = r.id AND occ.resource_id = ANY($3)))\n            ) AS \"confirmed_on_creation!\",\n            -- Backfilled \"waiting since creation\" rows don't show that history was kept then\n            (SELECT MIN(changed_at) FROM reservation_status_events\n              WHERE from_status IS NOT NULL OR to_status <> 'pending') AS history_since\n        FROM decisions\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "approved!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "rejected!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "withdrawn!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "median_hours",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "p90_hours",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "confirmed_on_creation!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "history_since",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "864cb5a4fd2e2b12a197f460f47899dc327450b289290fa874a2bb82a47fe761"
+}
