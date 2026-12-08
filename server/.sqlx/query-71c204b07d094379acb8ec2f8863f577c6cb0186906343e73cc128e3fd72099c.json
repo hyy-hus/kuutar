@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE reservation_status_events SET changed_at = now() - interval '10 hours' WHERE reservation_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "71c204b07d094379acb8ec2f8863f577c6cb0186906343e73cc128e3fd72099c"
+}

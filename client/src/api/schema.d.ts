@@ -1096,33 +1096,25 @@ export interface components {
     schemas: {
         /** @description System-wide figures including private resources; admins only */
         AdminStats: {
-            /**
-             * Format: double
-             * @description Average days between creating a reservation and its occurrences
-             */
-            avg_lead_time_days?: number | null;
+            approvals: components["schemas"]["ApprovalStats"];
+            cancellations: components["schemas"]["CancellationStats"];
             groups: components["schemas"]["GroupStat"][];
-            monthly: components["schemas"]["MonthlyStat"][];
-            new_users: components["schemas"]["NewUsersMonth"][];
+            lead_time: components["schemas"]["LeadTimeStats"];
+            /**
+             * Format: int64
+             * @description Users who signed up in the period
+             */
+            new_users: number;
             /** Format: double */
             oldest_pending_hours?: number | null;
             /**
              * Format: int64
-             * @description Pending reservations right now, regardless of range
+             * @description Requests waiting for a decision now, regardless of period
              */
             pending_now: number;
-            /** @description Reservations created in the range, by status */
-            statuses: components["schemas"]["StatusCounts"];
-            top_resources: components["schemas"]["TopResourceStat"][];
             top_users: components["schemas"]["UserStat"][];
-            /** Format: int64 */
-            total_groups: number;
-            /** Format: int64 */
-            total_resources: number;
-            /** Format: int64 */
-            total_users: number;
-            totals: components["schemas"]["UsageTotals"];
-            unused_resources: components["schemas"]["UnusedResource"][];
+            /** @description Usage of every resource in the selection, private ones included */
+            usage: components["schemas"]["UsageStats"];
         };
         AllocatePayload: {
             /**
@@ -1141,6 +1133,50 @@ export interface components {
             /** Format: int64 */
             seed: number;
         };
+        /** @description Decisions on requests made in the period; round applications are left out */
+        ApprovalStats: {
+            /** Format: int64 */
+            approved: number;
+            /**
+             * Format: int64
+             * @description Created as confirmed (auto-confirm or created by staff)
+             */
+            confirmed_on_creation: number;
+            /**
+             * Format: date-time
+             * @description When status history starts; earlier decisions are not known
+             */
+            history_since?: string | null;
+            /**
+             * Format: double
+             * @description Time from becoming pending to approval
+             */
+            median_hours?: number | null;
+            /** Format: double */
+            p90_hours?: number | null;
+            /**
+             * Format: int64
+             * @description Cancelled by staff while pending
+             */
+            rejected: number;
+            trend: components["schemas"]["ApprovalTrendPoint"][];
+            /**
+             * Format: int64
+             * @description Cancelled by the booker while pending
+             */
+            withdrawn: number;
+        };
+        ApprovalTrendPoint: {
+            /**
+             * Format: int64
+             * @description Requests approved in the bucket
+             */
+            approved: number;
+            /** Format: double */
+            median_hours?: number | null;
+            /** @description First day of the bucket, `YYYY-MM-DD` in Europe/Helsinki */
+            start: string;
+        };
         AuthTokens: {
             access_token: string;
             /** Format: int64 */
@@ -1158,9 +1194,28 @@ export interface components {
             /** @description Where the default window stands right now */
             booking_window_state?: components["schemas"]["WindowState"];
         };
+        /**
+         * @description Size of one step in the trend charts, chosen from the length of the period
+         * @enum {string}
+         */
+        Bucket: "day" | "week" | "month";
         CancelReservationPayload: {
             /** @description Optional explanation, included in the cancellation email */
             reason?: string | null;
+        };
+        CancellationStats: {
+            /** Format: int64 */
+            cancelled: number;
+            /**
+             * Format: int64
+             * @description Cancelled less than 24 hours before one of their occurrences started
+             */
+            late: number;
+            /**
+             * Format: int64
+             * @description Reservations with an occurrence in the period, including cancelled ones
+             */
+            reservations: number;
         };
         Collection: {
             /** Format: date-time */
@@ -1422,10 +1477,21 @@ export interface components {
             version: string;
         };
         HeatCell: {
-            /** Format: int64 */
-            count: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description 0–23 in Europe/Helsinki
+             */
             hour: number;
+            /**
+             * Format: double
+             * @description Booked hours that fall in this weekday-hour, summed over the period and resources
+             */
+            hours: number;
+            /**
+             * Format: double
+             * @description `hours` / (times this weekday-hour occurs in the period × resources in scope), 0..1
+             */
+            occupancy: number;
             /**
              * Format: int32
              * @description 0 = Monday … 6 = Sunday
@@ -1438,6 +1504,29 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        /** @description How far ahead confirmed reservations starting in the period were made */
+        LeadTimeStats: {
+            /**
+             * Format: int64
+             * @description More than 28 days ahead
+             */
+            longer: number;
+            /**
+             * Format: int64
+             * @description 7–28 days ahead
+             */
+            month: number;
+            /**
+             * Format: int64
+             * @description Less than a day ahead
+             */
+            same_day: number;
+            /**
+             * Format: int64
+             * @description 1–7 days ahead
+             */
+            week: number;
         };
         LoginPayload: {
             email: string;
@@ -1457,27 +1546,22 @@ export interface components {
             group_ids: string[];
             user_ids: string[];
         };
-        MonthlyStat: {
-            /** Format: int64 */
-            count: number;
-            /** Format: double */
-            hours: number;
-            /** @description `YYYY-MM` in Europe/Helsinki */
-            month: string;
-        };
         /** @description The requesting user's own reservations */
         MyStats: {
-            favourite_resources: components["schemas"]["TopResourceStat"][];
-            monthly: components["schemas"]["MonthlyStat"][];
-            /** @description Reservations created in the range, by status */
-            statuses: components["schemas"]["StatusCounts"];
+            /**
+             * Format: int64
+             * @description The user's reservations with occurrences in the period that were cancelled
+             */
+            cancelled: number;
+            /** @description Up to five resources the user booked most in the period */
+            favourite_resources: components["schemas"]["ResourceUsage"][];
+            /**
+             * Format: int64
+             * @description The user's requests waiting for a decision now, regardless of period
+             */
+            pending_now: number;
             totals: components["schemas"]["UsageTotals"];
-            upcoming: components["schemas"]["UpcomingOccurrence"][];
-        };
-        NewUsersMonth: {
-            /** Format: int64 */
-            count: number;
-            month: string;
+            trend: components["schemas"]["TrendPoint"][];
         };
         /** @description A full news item. */
         News: {
@@ -1617,15 +1701,6 @@ export interface components {
             subject?: {
                 [key: string]: string;
             } | null;
-        };
-        /** @description Usage of public resources; visible to everyone */
-        PublicStats: {
-            monthly: components["schemas"]["MonthlyStat"][];
-            /** Format: int64 */
-            public_resources: number;
-            top_resources: components["schemas"]["TopResourceStat"][];
-            totals: components["schemas"]["UsageTotals"];
-            weekday_hour: components["schemas"]["HeatCell"][];
         };
         RefreshPayload: {
             refresh_token: string;
@@ -1784,6 +1859,21 @@ export interface components {
             /** @description Groups that can see the resource when it is not public */
             visible_group_ids: string[];
         };
+        ResourceUsage: {
+            color?: string | null;
+            /** Format: int64 */
+            count: number;
+            /** Format: double */
+            hours: number;
+            /**
+             * Format: double
+             * @description Booked hours / hours in the period, 0..1
+             */
+            occupancy: number;
+            /** Format: uuid */
+            resource_id: string;
+            resource_name: string;
+        };
         Restriction: {
             /** Format: date-time */
             created_at: string;
@@ -1936,23 +2026,17 @@ export interface components {
             /** @description The rule the original keeps, e.g. with an EXDATE for the occurrence that left */
             rrule?: string | null;
         };
-        /**
-         * @description Time window for usage statistics, counted back from now
-         * @enum {string}
-         */
-        StatsRange: "30d" | "90d" | "12m" | "all";
         StatsResponse: {
             admin?: null | components["schemas"]["AdminStats"];
+            /** @description Step of every `trend` in the response */
+            bucket: components["schemas"]["Bucket"];
+            /** Format: date-time */
+            from: string;
             me?: null | components["schemas"]["MyStats"];
-            public: components["schemas"]["PublicStats"];
-        };
-        StatusCounts: {
-            /** Format: int64 */
-            cancelled: number;
-            /** Format: int64 */
-            confirmed: number;
-            /** Format: int64 */
-            pending: number;
+            /** @description Public resources only */
+            public: components["schemas"]["UsageStats"];
+            /** Format: date-time */
+            to: string;
         };
         SyncLogEntry: {
             /** Format: date-time */
@@ -1984,35 +2068,17 @@ export interface components {
             last_run_at?: string | null;
             recent: components["schemas"]["SyncLogEntry"][];
         };
-        TopResourceStat: {
-            color?: string | null;
+        TrendPoint: {
             /** Format: int64 */
             count: number;
             /** Format: double */
             hours: number;
-            /** Format: uuid */
-            resource_id: string;
-            resource_name: string;
+            /** @description First day of the bucket, `YYYY-MM-DD` in Europe/Helsinki */
+            start: string;
         };
         UnreadNewsCount: {
             /** Format: int64 */
             count: number;
-        };
-        UnusedResource: {
-            /** Format: uuid */
-            resource_id: string;
-            resource_name: string;
-        };
-        UpcomingOccurrence: {
-            /** Format: date-time */
-            end_time: string;
-            /** Format: uuid */
-            reservation_id: string;
-            resource_name: string;
-            /** Format: date-time */
-            start_time: string;
-            status: string;
-            title: string;
         };
         UpdateBookingSettings: {
             booking_window: components["schemas"]["WindowRule"];
@@ -2170,14 +2236,41 @@ export interface components {
             name?: string | null;
             password?: string | null;
         };
+        /** @description Usage of a set of resources in the period */
+        UsageStats: {
+            /** @description Every weekday × hour, 168 cells */
+            busy_hours: components["schemas"]["HeatCell"][];
+            /** @description Every resource in scope, busiest first, including unused ones */
+            resources: components["schemas"]["ResourceUsage"][];
+            totals: components["schemas"]["UsageTotals"];
+            trend: components["schemas"]["TrendPoint"][];
+        };
         UsageTotals: {
-            /** Format: double */
-            hours: number;
             /**
              * Format: int64
-             * @description Occurrences that took place in the range
+             * @description Distinct users with a booking in the period
+             */
+            bookers: number;
+            /**
+             * Format: double
+             * @description Booked hours inside the period (occurrences crossing its edges are clipped)
+             */
+            hours: number;
+            /**
+             * Format: double
+             * @description Booked hours / (resources in scope × hours in the period), 0..1; absent for a single user
+             */
+            occupancy?: number | null;
+            /**
+             * Format: int64
+             * @description Confirmed occurrences that overlap the period
              */
             occurrences: number;
+            /**
+             * Format: int64
+             * @description Resources the figures cover (after the resource filter)
+             */
+            resources_in_scope: number;
             /** Format: int64 */
             resources_used: number;
         };
@@ -5464,8 +5557,12 @@ export interface operations {
     get_stats: {
         parameters: {
             query?: {
-                /** @description Defaults to `90d` */
-                range?: components["schemas"]["StatsRange"];
+                /** @description Start of the period (inclusive). Defaults to 90 days before `to`. */
+                from?: string | null;
+                /** @description End of the period (exclusive). Defaults to now. */
+                to?: string | null;
+                /** @description Comma-separated resource ids; omitted means every resource the section covers */
+                resources?: string | null;
             };
             header?: never;
             path?: never;
@@ -5482,7 +5579,7 @@ export interface operations {
                     "application/json": components["schemas"]["StatsResponse"];
                 };
             };
-            /** @description Invalid range */
+            /** @description Invalid period or resource id */
             400: {
                 headers: {
                     [name: string]: unknown;

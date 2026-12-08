@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH occ AS (\n            SELECT occ.resource_id,\n                   GREATEST(occ.start_time, $1) AS s,\n                   LEAST(occ.end_time, $2) AS e\n            FROM occurrences occ\n            JOIN reservations r ON r.id = occ.reservation_id\n            JOIN resources res ON res.id = occ.resource_id\n            WHERE r.deleted_at IS NULL AND r.status = 'confirmed' AND res.deleted_at IS NULL\n              AND occ.start_time < $2 AND occ.end_time > $1\n              AND ($3::uuid[] IS NULL OR occ.resource_id = ANY($3))\n              AND (NOT $4 OR res.is_public)\n              AND ($5::uuid IS NULL OR r.user_id = $5)\n        ),\n        usage AS (\n            SELECT resource_id, COUNT(*) AS c, SUM(EXTRACT(EPOCH FROM e - s)) / 3600 AS h\n            FROM occ\n            GROUP BY resource_id\n        )\n        SELECT\n            res.id AS \"resource_id!\",\n            res.name AS \"resource_name!\",\n            res.color,\n            COALESCE(usage.c, 0) AS \"count!\",\n            COALESCE(usage.h, 0)::float8 AS \"hours!\"\n        FROM resources res\n        LEFT JOIN usage ON usage.resource_id = res.id\n        WHERE res.deleted_at IS NULL\n          AND ($3::uuid[] IS NULL OR res.id = ANY($3))\n          AND (NOT $4 OR res.is_public)\n          AND ($5::uuid IS NULL OR usage.c IS NOT NULL)\n        ORDER BY 5 DESC, 4 DESC, res.name\n        LIMIT $6\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "resource_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "resources",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "resource_name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "resources",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "color",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "resources",
+            "name": "color"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "hours!",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "UuidArray",
+        "Bool",
+        "Uuid",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null,
+      null
+    ]
+  },
+  "hash": "742a00f0480b32fec403f906d285e30fd1ce7d627096f9bb90d7eb80303bbbf8"
+}

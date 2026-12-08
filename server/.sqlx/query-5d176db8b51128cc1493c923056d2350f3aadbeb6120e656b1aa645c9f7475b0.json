@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            COUNT(*) AS \"count!\",\n            (EXTRACT(EPOCH FROM now() - MIN(COALESCE(\n                (SELECT MAX(ev.changed_at) FROM reservation_status_events ev\n                  WHERE ev.reservation_id = r.id AND ev.to_status = 'pending'),\n                r.created_at\n            ))) / 3600)::float8 AS oldest_hours\n        FROM reservations r\n        WHERE r.deleted_at IS NULL AND r.status = 'pending' AND r.round_id IS NULL\n          AND ($1::uuid[] IS NULL OR EXISTS (\n              SELECT 1 FROM occurrences occ\n              WHERE occ.reservation_id = r.id AND occ.resource_id = ANY($1)))\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "oldest_hours",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "5d176db8b51128cc1493c923056d2350f3aadbeb6120e656b1aa645c9f7475b0"
+}

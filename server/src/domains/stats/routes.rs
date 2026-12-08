@@ -23,7 +23,7 @@ use crate::{
     params(StatsQuery),
     responses(
         (status = 200, description = "Usage statistics; `me` is included for authenticated users and `admin` for admins", body = StatsResponse),
-        (status = 400, description = "Invalid range"),
+        (status = 400, description = "Invalid period or resource id"),
     )
 )]
 #[tracing::instrument(skip(auth_state, opt_user))]
@@ -33,14 +33,14 @@ pub async fn get_stats(
     Query(query): Query<StatsQuery>,
 ) -> Result<Json<StatsResponse>, AppError> {
     let pool = &auth_state.pool;
-    let from = query.range.from();
+    let period = query.period()?;
 
-    let public = db::public_stats(pool, from).await?;
+    let public = db::public_stats(pool, &period).await?;
     let (me, admin) = match opt_user.0 {
         Some(user) => {
-            let me = db::my_stats(pool, from, user.id).await?;
+            let me = db::my_stats(pool, &period, user.id).await?;
             let admin = if user.role == Role::Admin {
-                Some(db::admin_stats(pool, from).await?)
+                Some(db::admin_stats(pool, &period).await?)
             } else {
                 None
             };
@@ -49,5 +49,12 @@ pub async fn get_stats(
         None => (None, None),
     };
 
-    Ok(Json(StatsResponse { public, me, admin }))
+    Ok(Json(StatsResponse {
+        from: period.from,
+        to: period.to,
+        bucket: period.bucket,
+        public,
+        me,
+        admin,
+    }))
 }

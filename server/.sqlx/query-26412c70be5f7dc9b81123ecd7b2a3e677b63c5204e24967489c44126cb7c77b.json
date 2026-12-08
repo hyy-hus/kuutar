@@ -1,0 +1,33 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            (SELECT COUNT(*) FROM reservations\n              WHERE user_id = $1 AND deleted_at IS NULL AND status = 'pending') AS \"pending_now!\",\n            (SELECT COUNT(*) FROM reservations r\n              WHERE r.user_id = $1 AND r.deleted_at IS NULL AND r.status = 'cancelled'\n                AND EXISTS (\n                    SELECT 1 FROM occurrences occ\n                    WHERE occ.reservation_id = r.id\n                      AND occ.start_time < $3 AND occ.end_time > $2\n                      AND ($4::uuid[] IS NULL OR occ.resource_id = ANY($4))\n                )) AS \"cancelled!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "pending_now!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "cancelled!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "26412c70be5f7dc9b81123ecd7b2a3e677b63c5204e24967489c44126cb7c77b"
+}

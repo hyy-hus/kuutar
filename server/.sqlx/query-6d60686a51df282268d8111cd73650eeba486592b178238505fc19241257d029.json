@@ -1,0 +1,48 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH occ AS (\n            SELECT GREATEST(occ.start_time, $1) AS s,\n                   LEAST(occ.end_time, $2) AS e\n            FROM occurrences occ\n            JOIN reservations r ON r.id = occ.reservation_id\n            JOIN resources res ON res.id = occ.resource_id\n            WHERE r.deleted_at IS NULL AND r.status = 'confirmed' AND res.deleted_at IS NULL\n              AND occ.start_time < $2 AND occ.end_time > $1\n              AND ($3::uuid[] IS NULL OR occ.resource_id = ANY($3))\n              AND (NOT $4 OR res.is_public)\n              AND ($5::uuid IS NULL OR r.user_id = $5)\n        ),\n        slots AS (\n            SELECT\n                EXTRACT(ISODOW FROM h AT TIME ZONE 'Europe/Helsinki')::int4 - 1 AS wd,\n                EXTRACT(HOUR FROM h AT TIME ZONE 'Europe/Helsinki')::int4 AS hr,\n                COUNT(*) AS n\n            FROM generate_series(date_trunc('hour', $1), $2 - interval '1 microsecond', interval '1 hour') AS h\n            GROUP BY 1, 2\n        ),\n        booked AS (\n            SELECT\n                EXTRACT(ISODOW FROM h AT TIME ZONE 'Europe/Helsinki')::int4 - 1 AS wd,\n                EXTRACT(HOUR FROM h AT TIME ZONE 'Europe/Helsinki')::int4 AS hr,\n                SUM(EXTRACT(EPOCH FROM LEAST(occ.e, h + interval '1 hour') - GREATEST(occ.s, h))) / 3600 AS hours\n            FROM occ,\n                 generate_series(date_trunc('hour', occ.s), occ.e - interval '1 microsecond', interval '1 hour') AS h\n            GROUP BY 1, 2\n        ),\n        grid AS (\n            SELECT wd, hr FROM generate_series(0, 6) AS wd, generate_series(0, 23) AS hr\n        )\n        SELECT\n            grid.wd AS \"weekday!\",\n            grid.hr AS \"hour!\",\n            COALESCE(booked.hours, 0)::float8 AS \"hours!\",\n            COALESCE(slots.n, 0) AS \"slots!\"\n        FROM grid\n        LEFT JOIN slots ON slots.wd = grid.wd AND slots.hr = grid.hr\n        LEFT JOIN booked ON booked.wd = grid.wd AND booked.hr = grid.hr\n        ORDER BY 1, 2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "weekday!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "hour!",
+        "type_info": "Int4",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "hours!",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "slots!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "UuidArray",
+        "Bool",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "6d60686a51df282268d8111cd73650eeba486592b178238505fc19241257d029"
+}

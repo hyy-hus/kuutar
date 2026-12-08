@@ -1,22 +1,51 @@
 import { describe, expect, it } from "vitest";
 import {
-	DEFAULT_STATS_RANGE,
-	formatMonth,
+	DEFAULT_STATS_LENGTH,
+	formatBucket,
+	formatPercent,
+	formatWait,
+	getStatsPeriod,
 	heatLevel,
-	parseStatsRange,
+	parseResourceIds,
+	parseStatsLength,
+	visibleHours,
 } from "./statsUtils";
 
-describe("parseStatsRange", () => {
-	it("accepts valid ranges", () => {
-		for (const r of ["30d", "90d", "12m", "all"]) {
-			expect(parseStatsRange(r)).toBe(r);
-		}
+describe("parseStatsLength", () => {
+	it("accepts weeks and supported month counts", () => {
+		expect(parseStatsLength("week")).toBe("week");
+		for (const m of [1, 3, 6, 12]) expect(parseStatsLength(m)).toBe(m);
 	});
 
 	it("falls back to the default", () => {
-		for (const r of [undefined, "", "forever", 30, null]) {
-			expect(parseStatsRange(r)).toBe(DEFAULT_STATS_RANGE);
+		for (const v of [undefined, "", "forever", 2, null, "3"]) {
+			expect(parseStatsLength(v)).toBe(DEFAULT_STATS_LENGTH);
 		}
+	});
+});
+
+describe("getStatsPeriod", () => {
+	it("covers whole calendar months with an exclusive end", () => {
+		const { start, from, to } = getStatsPeriod("2026-02-14", 3);
+		expect(start).toEqual(new Date(2026, 1, 1));
+		expect(from).toBe(new Date(2026, 1, 1).toISOString());
+		expect(to).toBe(new Date(2026, 4, 1).toISOString());
+	});
+
+	it("covers a Monday-to-Sunday week", () => {
+		// 2026-12-09 is a Wednesday
+		const { start, to } = getStatsPeriod("2026-12-09", "week");
+		expect(start).toEqual(new Date(2026, 11, 7));
+		expect(to).toBe(new Date(2026, 11, 14).toISOString());
+	});
+});
+
+describe("parseResourceIds", () => {
+	it("reads lists and comma-separated strings", () => {
+		expect(parseResourceIds(["a", "b"])).toEqual(["a", "b"]);
+		expect(parseResourceIds("a,b,")).toEqual(["a", "b"]);
+		expect(parseResourceIds(undefined)).toBeUndefined();
+		expect(parseResourceIds(5)).toBeUndefined();
 	});
 });
 
@@ -34,9 +63,49 @@ describe("heatLevel", () => {
 	});
 });
 
-describe("formatMonth", () => {
-	it("formats a month and returns malformed input unchanged", () => {
-		expect(formatMonth("2026-03", "en")).toContain("26");
-		expect(formatMonth("garbage", "en")).toBe("garbage");
+describe("visibleHours", () => {
+	const cells = [
+		{ hour: 9, hours: 1 },
+		{ hour: 12, hours: 0 },
+		{ hour: 17, hours: 2 },
+	];
+
+	it("shows the whole day by default", () => {
+		expect(visibleHours(cells, false)).toHaveLength(24);
+	});
+
+	it("trims to the first and last busy hour", () => {
+		expect(visibleHours(cells, true)).toEqual([
+			9, 10, 11, 12, 13, 14, 15, 16, 17,
+		]);
+	});
+
+	it("keeps the whole day when nothing is booked", () => {
+		expect(visibleHours([{ hour: 3, hours: 0 }], true)).toHaveLength(24);
+	});
+});
+
+describe("formatBucket", () => {
+	it("labels days and weeks by date and months by month", () => {
+		expect(formatBucket("2026-03-05", "day", "fi")).toBe("5.3.");
+		expect(formatBucket("2026-03-02", "week", "en-US")).toBe("3/2");
+		expect(formatBucket("2026-03-01", "month", "en-US")).toContain("26");
+		expect(formatBucket("garbage", "day", "en")).toBe("garbage");
+	});
+});
+
+describe("formatPercent", () => {
+	it("keeps one decimal for small shares", () => {
+		expect(formatPercent(0.034, "en-US")).toBe("3.4%");
+		expect(formatPercent(0.42, "en-US")).toBe("42%");
+		expect(formatPercent(0, "en-US")).toBe("0%");
+	});
+});
+
+describe("formatWait", () => {
+	it("picks minutes, hours or days", () => {
+		expect(formatWait(0.25, "en-US")).toBe("15 min");
+		expect(formatWait(10.5, "en-US")).toBe("10.5 hr");
+		expect(formatWait(72, "en-US")).toBe("3 days");
 	});
 });

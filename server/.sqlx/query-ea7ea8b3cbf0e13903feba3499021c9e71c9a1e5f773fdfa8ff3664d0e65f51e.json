@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH decisions AS (\n            SELECT\n                date_trunc($4, ev.changed_at AT TIME ZONE 'Europe/Helsinki') AS b,\n                EXTRACT(EPOCH FROM ev.changed_at - (\n                    SELECT MAX(p.changed_at) FROM reservation_status_events p\n                    WHERE p.reservation_id = ev.reservation_id\n                      AND p.to_status = 'pending' AND p.changed_at <= ev.changed_at\n                )) / 3600 AS wait_hours\n            FROM reservation_status_events ev\n            JOIN reservations r ON r.id = ev.reservation_id\n            WHERE ev.from_status = 'pending' AND ev.to_status = 'confirmed'\n              AND ev.changed_at >= $1 AND ev.changed_at < $2\n              AND r.deleted_at IS NULL AND r.round_id IS NULL\n              AND ($3::uuid[] IS NULL OR EXISTS (\n                  SELECT 1 FROM occurrences occ\n                  WHERE occ.reservation_id = r.id AND occ.resource_id = ANY($3)))\n        ),\n        buckets AS (\n            SELECT generate_series(\n                date_trunc($4, $1 AT TIME ZONE 'Europe/Helsinki'),\n                ($2 - interval '1 microsecond') AT TIME ZONE 'Europe/Helsinki',\n                ('1 ' || $4)::interval\n            ) AS b\n        ),\n        per_bucket AS (\n            SELECT b, COUNT(*) AS c,\n                   percentile_cont(0.5) WITHIN GROUP (ORDER BY wait_hours) AS median\n            FROM decisions\n            GROUP BY b\n        )\n        SELECT\n            to_char(buckets.b, 'YYYY-MM-DD') AS \"start!\",\n            COALESCE(per_bucket.c, 0) AS \"approved!\",\n            per_bucket.median::float8 AS median_hours\n        FROM buckets\n        LEFT JOIN per_bucket ON per_bucket.b = buckets.b\n        ORDER BY buckets.b\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "start!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "approved!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "median_hours",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ea7ea8b3cbf0e13903feba3499021c9e71c9a1e5f773fdfa8ff3664d0e65f51e"
+}
