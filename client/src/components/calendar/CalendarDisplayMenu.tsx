@@ -69,7 +69,7 @@ export function CalendarDisplayMenu({
 					align="start"
 					sideOffset={6}
 					collisionPadding={16}
-					className="z-50 w-80 max-w-[calc(100vw-2rem)] space-y-4 rounded-md border border-line-strong bg-surface-raised p-3 text-ink focus:outline-none"
+					className="z-50 w-max max-w-[calc(100vw-2rem)] space-y-4 rounded-md border border-line-strong bg-surface-raised p-3 text-ink focus:outline-none"
 				>
 					<div className="space-y-1.5">
 						<p className="text-xs font-semibold">
@@ -92,27 +92,27 @@ export function CalendarDisplayMenu({
 						<div className="space-y-1.5">
 							<p className="text-xs font-semibold">
 								{t(
-									"paallekkaistenVaraustenJarjestys",
-									"Päällekkäiset varaukset rinnakkain",
+									"ryhmittelePaallekkaisetVaraukset",
+									"Ryhmittele päällekkäiset varaukset",
 								)}
 							</p>
 							<SegmentedControl
 								aria-label={t(
-									"paallekkaistenVaraustenJarjestys",
-									"Päällekkäiset varaukset rinnakkain",
+									"ryhmittelePaallekkaisetVaraukset",
+									"Ryhmittele päällekkäiset varaukset",
 								)}
 								value={groupBy}
 								onChange={onGroupByChange}
 								options={[
 									{
 										value: "resource",
-										label: t("resurssinMukaan", "Resurssin mukaan"),
+										label: t("resurssi", "Resurssi"),
 									},
 									{
 										value: "booker",
-										label: t("varaajanMukaan", "Varaajan mukaan"),
+										label: t("varaajaLyhyt", "Varaaja"),
 									},
-									{ value: "time", label: t("ajanMukaan", "Ajan mukaan") },
+									{ value: "time", label: t("aika", "Aika") },
 								]}
 							/>
 							<p className="text-xs text-stone-600 dark:text-stone-400">

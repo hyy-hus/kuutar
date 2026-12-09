@@ -25,9 +25,9 @@ describe("CalendarDisplayMenu", () => {
 		expect(onHourHeightChange).toHaveBeenCalledWith(3);
 
 		const order = screen.getByRole("group", {
-			name: "Overlapping bookings side by side",
+			name: "Group overlapping bookings by",
 		});
-		fireEvent.click(within(order).getByRole("button", { name: "By booker" }));
+		fireEvent.click(within(order).getByRole("button", { name: "Booker" }));
 		expect(onGroupByChange).toHaveBeenCalledWith("booker");
 	});
 
@@ -44,7 +44,7 @@ describe("CalendarDisplayMenu", () => {
 		).toBeVisible();
 		expect(
 			screen.queryByRole("group", {
-				name: "Overlapping bookings side by side",
+				name: "Group overlapping bookings by",
 			}),
 		).toBeNull();
 	});

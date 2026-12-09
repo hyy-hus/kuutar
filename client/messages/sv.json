@@ -231,7 +231,7 @@
 	"peruVaraus": "Avboka",
 	"peruttu": "Avbokad",
 	"pivmrn": "Till ett datum",
-	"pivt": "Dagar",
+	"paiva": "Dag",
 	"poista": "Ta bort",
 	"poistaKieli": "Ta bort språk",
 	"poistaKokoelma": "Ta bort samling",
@@ -1042,11 +1042,8 @@
 	"naytaKalenterissa": "Visa i kalendern",
 	"mikaanResurssiEiVapaana": "Inga resurser är lediga just nu.",
 	"suodata": "Filtrera",
-	"resursseittain": "Per resurs",
 	"nakymanAsetukset": "Visningsinställningar",
-	"paallekkaistenVaraustenJarjestys": "Överlappande bokningar sida vid sida",
-	"resurssinMukaan": "Efter resurs",
-	"varaajanMukaan": "Efter bokare",
-	"ajanMukaan": "Efter tid",
+	"ryhmittelePaallekkaisetVaraukset": "Gruppera överlappande bokningar efter",
+	"varaajaLyhyt": "Bokare",
 	"paallekkaistenVaraustenJarjestysOhje": "Bokningar för samma resurs eller samma bokare hålls bredvid varandra."
 }

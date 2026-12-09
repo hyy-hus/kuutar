@@ -231,7 +231,7 @@
 	"peruVaraus": "Cancel booking",
 	"peruttu": "Cancelled",
 	"pivmrn": "On a date",
-	"pivt": "Days",
+	"paiva": "Day",
 	"poista": "Delete",
 	"poistaKieli": "Remove language",
 	"poistaKokoelma": "Delete collection",
@@ -1042,11 +1042,8 @@
 	"naytaKalenterissa": "Show in calendar",
 	"mikaanResurssiEiVapaana": "No resources are free right now.",
 	"suodata": "Filter",
-	"resursseittain": "By resource",
 	"nakymanAsetukset": "View settings",
-	"paallekkaistenVaraustenJarjestys": "Overlapping bookings side by side",
-	"resurssinMukaan": "By resource",
-	"varaajanMukaan": "By booker",
-	"ajanMukaan": "By time",
+	"ryhmittelePaallekkaisetVaraukset": "Group overlapping bookings by",
+	"varaajaLyhyt": "Booker",
 	"paallekkaistenVaraustenJarjestysOhje": "Bookings of the same resource or the same booker stay next to each other."
 }

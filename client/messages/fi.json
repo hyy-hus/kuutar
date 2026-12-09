@@ -231,7 +231,7 @@
 	"peruVaraus": "Peru varaus",
 	"peruttu": "Peruttu",
 	"pivmrn": "Päivämäärään",
-	"pivt": "Päivät",
+	"paiva": "Päivä",
 	"poista": "Poista",
 	"poistaKieli": "Poista kieli",
 	"poistaKokoelma": "Poista kokoelma",
@@ -1042,11 +1042,8 @@
 	"naytaKalenterissa": "Näytä kalenterissa",
 	"mikaanResurssiEiVapaana": "Mikään resurssi ei ole juuri nyt vapaana.",
 	"suodata": "Suodata",
-	"resursseittain": "Resursseittain",
 	"nakymanAsetukset": "Näkymän asetukset",
-	"paallekkaistenVaraustenJarjestys": "Päällekkäiset varaukset rinnakkain",
-	"resurssinMukaan": "Resurssin mukaan",
-	"varaajanMukaan": "Varaajan mukaan",
-	"ajanMukaan": "Ajan mukaan",
+	"ryhmittelePaallekkaisetVaraukset": "Ryhmittele päällekkäiset varaukset",
+	"varaajaLyhyt": "Varaaja",
 	"paallekkaistenVaraustenJarjestysOhje": "Saman resurssin tai saman varaajan varaukset pysyvät vierekkäin."
 }

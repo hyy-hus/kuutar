@@ -406,10 +406,10 @@ export function Calendar({
 						value={view}
 						onChange={handleViewChange}
 						options={[
-							{ value: "days", label: t("pivt", "Päivät") },
+							{ value: "days", label: t("paiva", "Päivä") },
 							{
 								value: "resources",
-								label: t("resursseittain", "Resursseittain"),
+								label: t("resurssi", "Resurssi"),
 							},
 							{ value: "month", label: t("kuukausi", "Kuukausi") },
 						]}
