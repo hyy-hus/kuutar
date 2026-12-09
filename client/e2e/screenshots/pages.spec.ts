@@ -1,5 +1,9 @@
 import { expect, test } from "@playwright/test";
-import { API_URL, PINNED_NOW } from "../../playwright.screenshots.config";
+import {
+	ANCHOR_DATE,
+	API_URL,
+	PINNED_NOW,
+} from "../../playwright.screenshots.config";
 import { freshDir } from "./output";
 
 type Theme = "light" | "dark";
@@ -29,6 +33,8 @@ interface Shot {
 	guest?: boolean;
 	/** Also captured in these other locale/theme combinations (fi/light is always captured) */
 	variants?: [Locale, Theme][];
+	/** Scroll the calendar's hour grid to this hour, so the shot shows the day, not the run's hour */
+	scrollToHour?: number;
 }
 
 const EXTRA: [Locale, Theme][] = [
@@ -38,6 +44,22 @@ const EXTRA: [Locale, Theme][] = [
 
 const RESERVATION_LINK = "a[href^='/reservations/']";
 
+/** YYYY-MM-DD of `date`'s calendar day */
+const ymd = (date: Date) =>
+	`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+// Calendar dates follow the run's day, like the seeded data
+const ANCHOR = new Date(`${ANCHOR_DATE}T12:00:00`);
+const TODAY = ymd(ANCHOR);
+const WEEK_START = ymd(
+	new Date(
+		ANCHOR.getFullYear(),
+		ANCHOR.getMonth(),
+		ANCHOR.getDate() - ((ANCHOR.getDay() + 6) % 7),
+	),
+);
+const MONTH_START = ymd(new Date(ANCHOR.getFullYear(), ANCHOR.getMonth(), 1));
+
 // Every route of the app. Keep this in step with src/routes.
 const SHOTS: Shot[] = [
 	// Public
@@ -45,23 +67,25 @@ const SHOTS: Shot[] = [
 	{ name: "home", path: "/", variants: EXTRA },
 	{
 		name: "calendar-month",
-		path: "/calendar?view=month&start=2026-11-01",
+		path: `/calendar?view=month&start=${MONTH_START}`,
 		ready: RESERVATION_LINK,
 		variants: EXTRA,
 	},
 	{
 		name: "calendar-week",
-		path: "/calendar?view=days&days=7&start=2026-11-09",
+		path: `/calendar?view=days&days=7&start=${WEEK_START}`,
 		ready: RESERVATION_LINK,
+		scrollToHour: 8,
 	},
 	{
 		name: "calendar-resources",
-		path: "/calendar?view=resources&start=2026-11-10",
+		path: `/calendar?view=resources&start=${TODAY}`,
 		ready: RESERVATION_LINK,
+		scrollToHour: 8,
 	},
 	{
 		name: "calendar-month-mobile",
-		path: "/calendar?view=month&start=2026-11-01",
+		path: `/calendar?view=month&start=${MONTH_START}`,
 		ready: RESERVATION_LINK,
 		mobile: true,
 	},
@@ -180,7 +204,9 @@ test.beforeAll(async ({ playwright }) => {
 		return found.id;
 	};
 
-	const range = "start_date=2026-01-01T00:00:00Z&end_date=2026-12-31T23:59:59Z";
+	// Half a year either side of the run's day (the API allows a year at most)
+	const halfYear = 182 * 86_400_000;
+	const range = `start_date=${new Date(PINNED_NOW.getTime() - halfYear).toISOString()}&end_date=${new Date(PINNED_NOW.getTime() + halfYear).toISOString()}`;
 	const reservations = await get<(Named & { status: string; rrule?: string })[]>(
 		`/reservations?${range}`,
 	);
@@ -279,6 +305,15 @@ for (const shot of SHOTS) {
 			expect(new URL(page.url()).pathname).toBe(wanted);
 			if (shot.ready) {
 				await expect(page.locator(shot.ready).first()).toBeVisible();
+			}
+			if (shot.scrollToHour !== undefined) {
+				await page.getByTestId("time-grid").evaluate((grid, hour) => {
+					// The header row is 3rem; each of the 24 hour rows shares the rest
+					const header = Number.parseFloat(
+						getComputedStyle(document.documentElement).fontSize,
+					) * 3;
+					grid.scrollTop = ((grid.scrollHeight - header) / 24) * hour;
+				}, shot.scrollToHour);
 			}
 			// Let layout effects and fonts settle
 			await page.evaluate(() => document.fonts.ready);

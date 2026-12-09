@@ -118,6 +118,7 @@ export function TimeGrid({
 	return (
 		<div
 			ref={scrollRef}
+			data-testid="time-grid"
 			className="flex-1 min-h-0 overflow-auto border border-stone-200 dark:border-stone-800 rounded-md bg-stone-50 dark:bg-stone-950"
 		>
 			<div
