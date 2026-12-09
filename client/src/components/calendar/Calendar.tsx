@@ -23,7 +23,11 @@ import { useReservations } from "#/hooks/useReservations";
 import { useResources } from "#/hooks/useResorces";
 import { useRestrictions } from "#/hooks/useRestrictions";
 import type { CalendarSearch, CalendarViewMode } from "#/routes/_app/calendar";
-import type { CalendarEvent } from "#/utils/calendarUtils";
+import {
+	type CalendarEvent,
+	type CalendarGroupBy,
+	eventGrouping,
+} from "#/utils/calendarUtils";
 import { cn } from "#/utils/cn";
 import {
 	addDays,
@@ -64,6 +68,24 @@ const DEFAULT_HOUR_HEIGHT: HourHeight = 5;
 const HOUR_HEIGHT_ICONS = { 3: Rows4, 5: Rows3, 7: Rows2 } as const;
 const HOUR_HEIGHT_STORAGE_KEY = "kuutar.calendar.hourHeight";
 
+const GROUP_BY_OPTIONS: readonly CalendarGroupBy[] = [
+	"resource",
+	"booker",
+	"time",
+];
+const DEFAULT_GROUP_BY: CalendarGroupBy = "resource";
+const GROUP_BY_STORAGE_KEY = "kuutar.calendar.groupBy";
+
+/** Reads the remembered grouping; storage can be unavailable (e.g. private mode) */
+function readStoredGroupBy(): CalendarGroupBy {
+	try {
+		const stored = localStorage.getItem(GROUP_BY_STORAGE_KEY);
+		return GROUP_BY_OPTIONS.find((g) => g === stored) ?? DEFAULT_GROUP_BY;
+	} catch {
+		return DEFAULT_GROUP_BY;
+	}
+}
+
 /** Reads the remembered row height; storage can be unavailable (e.g. private mode) */
 function readStoredHourHeight(): HourHeight {
 	try {
@@ -81,7 +103,7 @@ export function Calendar({
 	selectedResourceIds,
 	onSearchChange,
 }: CalendarProps) {
-	const { t } = useTranslation();
+	const { t, i18n } = useTranslation();
 	const { formatMonthYear } = useDateFormatter();
 	const navigate = useNavigate();
 	const isMobile = useIsMobile();
@@ -97,6 +119,17 @@ export function Calendar({
 		setHourHeight(next);
 		try {
 			localStorage.setItem(HOUR_HEIGHT_STORAGE_KEY, String(next));
+		} catch {
+			// Not persisting is fine; it just resets on reload
+		}
+	};
+
+	const [groupBy, setGroupBy] = useState(readStoredGroupBy);
+
+	const handleGroupByChange = (next: CalendarGroupBy) => {
+		setGroupBy(next);
+		try {
+			localStorage.setItem(GROUP_BY_STORAGE_KEY, next);
 		} catch {
 			// Not persisting is fine; it just resets on reload
 		}
@@ -118,6 +151,12 @@ export function Calendar({
 	const { data: resources, isLoading: loadingResources } = useResources();
 	const { data: collections } = useCollections();
 	const { isAdmin } = useIsAdmin();
+
+	const grouping = useMemo(
+		() =>
+			eventGrouping(groupBy, resources?.map((r) => r.id) ?? [], i18n.language),
+		[groupBy, resources, i18n.language],
+	);
 
 	const activeResourceIds = useMemo(() => {
 		// An explicit empty selection ("none") shows nothing; only a missing one means all
@@ -520,6 +559,22 @@ export function Calendar({
 									{hourHeightNames[hourHeight]}
 								</span>
 							</Button>
+
+							<Select
+								id="calendar-group-by"
+								size="sm"
+								wrapperClassName="w-auto"
+								aria-label={t("ryhmittely", "Ryhmittely")}
+								title={t("ryhmittely", "Ryhmittely")}
+								value={groupBy}
+								onChange={(e) =>
+									handleGroupByChange(e.target.value as CalendarGroupBy)
+								}
+							>
+								<option value="resource">{t("resurssi", "Resurssi")}</option>
+								<option value="booker">{t("varaaja", "Varaaja")}</option>
+								<option value="time">{t("aika", "Aika")}</option>
+							</Select>
 						</>
 					)}
 				</div>
@@ -551,6 +606,7 @@ export function Calendar({
 					days={days}
 					hourHeightRem={hourHeight}
 					events={calendarEvents}
+					grouping={grouping}
 					onSlotDoubleClick={handleSlotDoubleClick}
 				/>
 			)}

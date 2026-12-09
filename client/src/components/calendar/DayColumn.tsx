@@ -1,5 +1,9 @@
 import { useMemo } from "react";
-import { type DaySegment, layoutDay } from "#/utils/calendarUtils";
+import {
+	type DaySegment,
+	type EventGrouping,
+	layoutDay,
+} from "#/utils/calendarUtils";
 import { ReservationBlock } from "./ReservationBlock";
 
 interface DayColumnProps {
@@ -7,14 +11,17 @@ interface DayColumnProps {
 	columnIndex: number;
 	/** Height of one hour row in rem */
 	hourHeightRem: number;
+	/** Keeps overlapping events of the same resource or booker side by side */
+	grouping?: EventGrouping;
 }
 
 export function DayColumn({
 	events,
 	columnIndex,
 	hourHeightRem,
+	grouping,
 }: DayColumnProps) {
-	const { maxCols, placed } = useMemo(() => layoutDay(events), [events]);
+	const placed = useMemo(() => layoutDay(events, grouping), [events, grouping]);
 
 	return (
 		<div
@@ -28,7 +35,6 @@ export function DayColumn({
 				<ReservationBlock
 					key={evt.id}
 					event={evt}
-					maxCols={maxCols}
 					hourHeightRem={hourHeightRem}
 				/>
 			))}

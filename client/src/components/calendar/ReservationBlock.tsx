@@ -20,14 +20,12 @@ const BLOCK_CHROME_REM = 0.625;
 
 interface ReservationBlockProps {
 	event: PlacedEvent;
-	maxCols: number;
 	/** Height of one hour row in rem */
 	hourHeightRem: number;
 }
 
 export function ReservationBlock({
 	event,
-	maxCols,
 	hourHeightRem,
 }: ReservationBlockProps) {
 	const { t } = useTranslation();
@@ -53,8 +51,8 @@ export function ReservationBlock({
 	);
 	const isTitleOnly = detailLineCount === 0;
 
-	// Column width calculation for overlapping events
-	const colWidthPct = 100 / maxCols;
+	// Overlapping events share the width among their cluster's columns
+	const colWidthPct = 100 / event.cols;
 	const leftPct = (event.col - 1) * colWidthPct;
 	const widthPct = event.span * colWidthPct;
 
