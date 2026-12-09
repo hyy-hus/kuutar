@@ -1026,5 +1026,7 @@
 	"vainVaratutTunnit": "Booked hours",
 	"kayttoasteViikonpaivittainJaTunneittain": "Occupancy by weekday and hour",
 	"ruuhkaisinTuntiKayttoaste": "busiest hour {{percent}}",
-	"ryhmittely": "Group by"
+	"ryhmittely": "Group by",
+	"uusiVarausResurssilleAjalle": "New booking: {{resource}}, {{time}}",
+	"eiVapaastiVarattavissa": "Can't be booked for a time of your choice"
 }

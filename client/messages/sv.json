@@ -1026,5 +1026,7 @@
 	"vainVaratutTunnit": "Bokade timmar",
 	"kayttoasteViikonpaivittainJaTunneittain": "Beläggning per veckodag och timme",
 	"ruuhkaisinTuntiKayttoaste": "mest bokade timmen {{percent}}",
-	"ryhmittely": "Gruppering"
+	"ryhmittely": "Gruppering",
+	"uusiVarausResurssilleAjalle": "Ny bokning: {{resource}}, {{time}}",
+	"eiVapaastiVarattavissa": "Kan inte bokas för valfri tid"
 }

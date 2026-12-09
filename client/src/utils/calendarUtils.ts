@@ -1,5 +1,7 @@
 // src/utils/calendarUtils.ts
 
+import type { components } from "#/api/schema";
+
 export interface CalendarEvent {
 	id: string;
 	reservationId?: string;
@@ -99,6 +101,160 @@ export function eventGrouping(
 			return collator.compare(a, b) || (a < b ? -1 : 1);
 		}),
 	};
+}
+
+type Schemas = components["schemas"];
+
+interface CalendarSources {
+	reservations?: Schemas["ReservationWithOccurrences"][];
+	restrictions?: Schemas["RestrictionWithOccurrences"][];
+	blocks?: Schemas["ReservableBlockWithOccurrences"][];
+	resources: Pick<Schemas["Resource"], "id" | "name" | "color">[];
+	/** Resources shown; events of other resources are left out */
+	activeResourceIds: string[];
+	/**
+	 * One event per resource (the resources view's lanes) instead of one per booking and
+	 * time, which names all its resources. A global restriction is then copied to every
+	 * active resource.
+	 */
+	perResource?: boolean;
+}
+
+/**
+ * Calendar events from the API's reservations, restrictions and free reservable blocks.
+ * Cancelled bookings and reserved blocks are left out.
+ */
+export function buildCalendarEvents({
+	reservations = [],
+	restrictions = [],
+	blocks = [],
+	resources,
+	activeResourceIds,
+	perResource = false,
+}: CalendarSources): CalendarEvent[] {
+	const active = new Set(activeResourceIds);
+	const names = new Map(resources.map((r) => [r.id, r.name]));
+	const colors = new Map(resources.map((r) => [r.id, r.color ?? undefined]));
+	const events: CalendarEvent[] = [];
+	const seen = new Set<string>();
+	/** Adds an event once per key: overlapping duplicates from the API are drawn once */
+	const add = (key: string, event: CalendarEvent) => {
+		if (seen.has(key)) return;
+		seen.add(key);
+		events.push(event);
+	};
+	const span = (o: { start_time: string; end_time: string }) =>
+		`${new Date(o.start_time).getTime()}_${new Date(o.end_time).getTime()}`;
+
+	// 1. Reservations: one event per booking and time (or per resource), naming its resources
+	for (const res of reservations) {
+		if (res.status === "cancelled") continue;
+		const groups = new Map<string, typeof res.occurrences>();
+		for (const occ of res.occurrences ?? []) {
+			if (!active.has(occ.resource_id)) continue;
+			const key = perResource ? `${span(occ)}_${occ.resource_id}` : span(occ);
+			groups.set(key, [...(groups.get(key) ?? []), occ]);
+		}
+		for (const [key, group] of groups) {
+			const first = group[0];
+			add(`res_${res.id}_${key}`, {
+				id: first.id,
+				reservationId: res.id,
+				status: res.status,
+				isRestriction: false,
+				title: res.title,
+				start: new Date(first.start_time),
+				end: new Date(first.end_time),
+				resourceId: first.resource_id,
+				resourceName: [...new Set(group.map((o) => names.get(o.resource_id)))]
+					.filter(Boolean)
+					.join(", "),
+				resourceColor: colors.get(first.resource_id),
+				userName: res.user_name ?? undefined,
+			});
+		}
+	}
+
+	// 2. Restrictions, global or bound to resources
+	if (active.size > 0) {
+		for (const restr of restrictions) {
+			const groups = new Map<
+				string,
+				{
+					occ: (typeof restr.occurrences)[number];
+					isGlobal: boolean;
+					resourceIds: Set<string>;
+				}
+			>();
+			for (const occ of restr.occurrences ?? []) {
+				const resId = occ.resource_id;
+				if (resId && !active.has(resId)) continue;
+				const lanes = perResource ? (resId ? [resId] : [...active]) : [""];
+				for (const lane of lanes) {
+					const key = perResource ? `${span(occ)}_${lane}` : span(occ);
+					const entry = groups.get(key) ?? {
+						occ,
+						isGlobal: false,
+						resourceIds: new Set<string>(),
+					};
+					if (!resId) entry.isGlobal = true;
+					entry.resourceIds.add(perResource ? lane : (resId ?? ""));
+					groups.set(key, entry);
+				}
+			}
+			for (const [key, entry] of groups) {
+				const lane = perResource ? [...entry.resourceIds][0] : undefined;
+				add(`restr_${restr.id}_${key}`, {
+					id: lane ? `restr-${entry.occ.id}-${lane}` : `restr-${entry.occ.id}`,
+					restrictionId: restr.id,
+					isRestriction: true,
+					title: restr.title,
+					start: new Date(entry.occ.start_time),
+					end: new Date(entry.occ.end_time),
+					resourceId: lane ?? entry.occ.resource_id ?? "",
+					resourceName: entry.isGlobal
+						? undefined
+						: [...entry.resourceIds]
+								.map((id) => names.get(id))
+								.filter(Boolean)
+								.join(", "),
+				});
+			}
+		}
+	}
+
+	// 3. Free reservable blocks, which are clickable to reserve
+	for (const block of blocks) {
+		for (const occ of block.occurrences) {
+			if (occ.reserved || !active.has(occ.resource_id)) continue;
+			add(`block-${occ.id}`, {
+				id: `block-${occ.id}`,
+				blockId: block.id,
+				isBlock: true,
+				title: block.title,
+				start: new Date(occ.start_time),
+				end: new Date(occ.end_time),
+				resourceId: occ.resource_id,
+				resourceName: names.get(occ.resource_id),
+				resourceColor: colors.get(occ.resource_id),
+			});
+		}
+	}
+
+	return events;
+}
+
+/** Each lane's segments on `day`, from per-resource events (`buildCalendarEvents` with `perResource`) */
+export function laneEvents(
+	events: CalendarEvent[],
+	laneIds: string[],
+	day: Date,
+): Map<string, DaySegment[]> {
+	const lanes = new Map<string, DaySegment[]>(laneIds.map((id) => [id, []]));
+	for (const segment of splitEventsByDay(events, day, 1)[0]) {
+		lanes.get(segment.resourceId)?.push(segment);
+	}
+	return lanes;
 }
 
 /** Shortest duration a block is drawn as, so very short events stay readable and clickable */

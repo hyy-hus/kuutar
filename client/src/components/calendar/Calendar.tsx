@@ -24,9 +24,10 @@ import { useResources } from "#/hooks/useResorces";
 import { useRestrictions } from "#/hooks/useRestrictions";
 import type { CalendarSearch, CalendarViewMode } from "#/routes/_app/calendar";
 import {
-	type CalendarEvent,
+	buildCalendarEvents,
 	type CalendarGroupBy,
 	eventGrouping,
+	todayColumnIndex,
 } from "#/utils/calendarUtils";
 import { cn } from "#/utils/cn";
 import {
@@ -47,7 +48,8 @@ import { SegmentedControl } from "../SegmentedControl";
 import { Select } from "../Select";
 import { AgendaView } from "./AgendaView";
 import { MonthView } from "./MonthView";
-import { ResourceFilter } from "./ResourceFilter";
+import { ResourceDayView } from "./ResourceDayView";
+import { groupResources, ResourceFilter } from "./ResourceFilter";
 import { useIsMobile } from "./useIsMobile";
 import { WeekView } from "./WeekView";
 
@@ -104,10 +106,13 @@ export function Calendar({
 	onSearchChange,
 }: CalendarProps) {
 	const { t, i18n } = useTranslation();
-	const { formatMonthYear } = useDateFormatter();
+	const { formatMonthYear, formatWeekday, formatDayMonth } = useDateFormatter();
 	const navigate = useNavigate();
 	const isMobile = useIsMobile();
 	const isMonth = view === "month";
+	const isLanes = view === "resources";
+	/** Days shown side by side: one in the resources view */
+	const visibleDays = isLanes ? 1 : days;
 	// The month view always shows the whole month containing the start date
 	const start = useMemo(() => {
 		const date = parseLocalDate(startStr);
@@ -172,12 +177,14 @@ export function Calendar({
 
 	// Exactly the visible days, in local time; the month grid also shows the edges of its neighbours
 	const { startISO: startDateISO, endISO: endDateISO } = useMemo(() => {
-		const visible = isMonth ? monthGridRange(start) : { start, days };
+		const visible = isMonth
+			? monthGridRange(start)
+			: { start, days: visibleDays };
 		return localDayRangeISO(
 			visible.start,
 			addDays(visible.start, visible.days - 1),
 		);
-	}, [start, days, isMonth]);
+	}, [start, visibleDays, isMonth]);
 
 	const { data: reservations, isLoading: loadingReservations } =
 		useReservations({
@@ -201,7 +208,7 @@ export function Calendar({
 	const moveStart = (direction: 1 | -1) => {
 		const next = isMonth
 			? new Date(start.getFullYear(), start.getMonth() + direction, 1)
-			: addDays(start, days * direction);
+			: addDays(start, visibleDays * direction);
 		onSearchChange({ start: formatYYYYMMDD(next) });
 	};
 
@@ -212,18 +219,21 @@ export function Calendar({
 				view: "month",
 				start: formatYYYYMMDD(startOfMonth(start)),
 			});
-		} else {
-			// Back from a month: show this month's days around today, or from the 1st of another month
-			const today = new Date();
-			const inShownMonth =
-				today.getFullYear() === start.getFullYear() &&
-				today.getMonth() === start.getMonth();
-			const dayStart = inShownMonth ? today : start;
-			onSearchChange({
-				view: "days",
-				start: formatYYYYMMDD(days === 7 ? startOfWeek(dayStart) : dayStart),
-			});
+			return;
 		}
+		// Stay on today when it is in view (this month, or one of the shown days), else on the start
+		const today = new Date();
+		const todayInView = isMonth
+			? today.getFullYear() === start.getFullYear() &&
+				today.getMonth() === start.getMonth()
+			: todayColumnIndex(start, visibleDays, today) !== -1;
+		const dayStart = todayInView ? today : start;
+		onSearchChange({
+			view: nextView,
+			start: formatYYYYMMDD(
+				nextView === "days" && days === 7 ? startOfWeek(dayStart) : dayStart,
+			),
+		});
 	};
 
 	const handleDaysChange = (newDays: number) => {
@@ -239,7 +249,11 @@ export function Calendar({
 		const today = new Date();
 		onSearchChange({
 			start: formatYYYYMMDD(
-				isMonth ? startOfMonth(today) : days === 7 ? startOfWeek(today) : today,
+				isMonth
+					? startOfMonth(today)
+					: visibleDays === 7
+						? startOfWeek(today)
+						: today,
 			),
 		});
 	};
@@ -248,16 +262,22 @@ export function Calendar({
 		onSearchChange({ view: "days", days: 1, start: formatYYYYMMDD(date) });
 	};
 
-	const handleSlotDoubleClick = (startTime: string, endTime: string) => {
-		// Blocks-only resources can't be reserved at an arbitrary slot, and restricted
-		// ones only by granted groups (admins excepted)
-		const slotResourceIds = isAdmin
-			? activeResourceIds
-			: activeResourceIds.filter((id) => {
-					const res = resources?.find((r) => r.id === id);
-					return !res?.blocks_only && res?.can_reserve !== false;
-				});
-		const resourceIds = slotResourceIds.length > 1 ? [] : slotResourceIds;
+	/**
+	 * Whether the user can book a resource at a freely picked time: blocks-only resources
+	 * take only whole blocks, and restricted ones only granted groups (admins excepted)
+	 */
+	const canBookSlot = (resourceId: string) => {
+		if (isAdmin) return true;
+		const res = resources?.find((r) => r.id === resourceId);
+		return !res?.blocks_only && res?.can_reserve !== false;
+	};
+
+	/** Opens the booking form at the picked hour, for the given resources (or none picked yet) */
+	const openBookingForm = (
+		resourceIds: string[],
+		startTime: string,
+		endTime: string,
+	) => {
 		// A single resource's default duration replaces the grid's one-hour slot
 		const defaultMinutes = resolveDefaultDuration(
 			resources?.filter((r) => resourceIds.includes(r.id)) ?? [],
@@ -274,164 +294,45 @@ export function Calendar({
 		});
 	};
 
-	const calendarEvents = useMemo(() => {
-		if (!resources) return [];
-
-		const resourcesMap = new Map(resources.map((r) => [r.id, r.name]));
-		const colorsMap = new Map(
-			resources.map((r) => [r.id, r.color ?? undefined]),
+	const handleSlotDoubleClick = (startTime: string, endTime: string) => {
+		const slotResourceIds = activeResourceIds.filter(canBookSlot);
+		openBookingForm(
+			slotResourceIds.length > 1 ? [] : slotResourceIds,
+			startTime,
+			endTime,
 		);
-		const events: CalendarEvent[] = [];
+	};
 
-		// 1. Process Reservations
-		if (reservations) {
-			reservations.forEach((res) => {
-				if (res.status === "cancelled") return;
-				if (!res.occurrences || res.occurrences.length === 0) return;
+	const calendarEvents = useMemo(
+		() =>
+			resources
+				? buildCalendarEvents({
+						reservations,
+						restrictions,
+						blocks: reservableBlocks,
+						resources,
+						activeResourceIds,
+						perResource: isLanes,
+					})
+				: [],
+		[
+			reservations,
+			restrictions,
+			reservableBlocks,
+			resources,
+			activeResourceIds,
+			isLanes,
+		],
+	);
 
-				const timeGroups = new Map<string, typeof res.occurrences>();
-
-				res.occurrences.forEach((occ) => {
-					if (activeResourceIds.includes(occ.resource_id)) {
-						const startMs = new Date(occ.start_time).getTime();
-						const endMs = new Date(occ.end_time).getTime();
-						const key = `${res.id}_${startMs}_${endMs}`;
-
-						const group = timeGroups.get(key) || [];
-						group.push(occ);
-						timeGroups.set(key, group);
-					}
-				});
-
-				timeGroups.forEach((occurrencesGroup) => {
-					const resourceNames = Array.from(
-						new Set(
-							occurrencesGroup
-								.map((occ) => resourcesMap.get(occ.resource_id))
-								.filter(Boolean),
-						),
-					).join(", ");
-
-					const firstOcc = occurrencesGroup[0];
-
-					events.push({
-						id: firstOcc.id,
-						reservationId: res.id,
-						status: res.status, // Passed down to ReservationBlock
-						isRestriction: false,
-						title: res.title,
-						start: new Date(firstOcc.start_time),
-						end: new Date(firstOcc.end_time),
-						resourceId: firstOcc.resource_id,
-						resourceName: resourceNames,
-						resourceColor: colorsMap.get(firstOcc.resource_id),
-						userName: res.user_name ?? undefined,
-					});
-				});
-			});
-		}
-
-		// 2. Process Restrictions (global or specific resource bindings)
-		if (restrictions && activeResourceIds.length > 0) {
-			restrictions.forEach((restrWithOcc) => {
-				const occurrences = restrWithOcc.occurrences || [];
-				const timeGroups = new Map<
-					string,
-					{
-						occ: (typeof occurrences)[0];
-						isGlobal: boolean;
-						resourceNames: Set<string>;
-					}
-				>();
-
-				occurrences.forEach((occ) => {
-					const resId = occ.resource_id;
-					const isGlobal = !resId;
-					if (isGlobal || (resId && activeResourceIds.includes(resId))) {
-						const startMs = new Date(occ.start_time).getTime();
-						const endMs = new Date(occ.end_time).getTime();
-						const key = `${restrWithOcc.id}_${startMs}_${endMs}`;
-
-						const entry = timeGroups.get(key) || {
-							occ,
-							isGlobal: false,
-							resourceNames: new Set<string>(),
-						};
-
-						if (isGlobal) {
-							entry.isGlobal = true;
-						} else if (resId) {
-							const name = resourcesMap.get(resId);
-							if (name) entry.resourceNames.add(name);
-						}
-
-						timeGroups.set(key, entry);
-					}
-				});
-
-				timeGroups.forEach((entry) => {
-					const resourceName = entry.isGlobal
-						? undefined
-						: Array.from(entry.resourceNames).join(", ");
-
-					events.push({
-						id: `restr-${entry.occ.id}`,
-						restrictionId: restrWithOcc.id,
-						isRestriction: true,
-						title: restrWithOcc.title,
-						start: new Date(entry.occ.start_time),
-						end: new Date(entry.occ.end_time),
-						resourceId: entry.occ.resource_id ?? "",
-						resourceName,
-					});
-				});
-			});
-		}
-
-		// 3. Process free reservable blocks, which are clickable to reserve
-		if (reservableBlocks) {
-			reservableBlocks.forEach((block) => {
-				block.occurrences.forEach((occ) => {
-					if (occ.reserved || !activeResourceIds.includes(occ.resource_id)) {
-						return;
-					}
-					events.push({
-						id: `block-${occ.id}`,
-						blockId: block.id,
-						isBlock: true,
-						title: block.title,
-						start: new Date(occ.start_time),
-						end: new Date(occ.end_time),
-						resourceId: occ.resource_id,
-						resourceName: resourcesMap.get(occ.resource_id),
-						resourceColor: colorsMap.get(occ.resource_id),
-					});
-				});
-			});
-		}
-
-		// Deduplicate
-		const uniqueEvents = new Map<string, CalendarEvent>();
-		events.forEach((evt) => {
-			const key = evt.isBlock
-				? evt.id
-				: evt.isRestriction
-					? `restr_${evt.restrictionId}_${evt.start.getTime()}_${evt.end.getTime()}`
-					: `res_${evt.reservationId}_${evt.start.getTime()}_${evt.end.getTime()}`;
-
-			if (!uniqueEvents.has(key)) {
-				uniqueEvents.set(key, evt);
-			}
-		});
-
-		return Array.from(uniqueEvents.values());
-	}, [
-		reservations,
-		restrictions,
-		reservableBlocks,
-		resources,
-		activeResourceIds,
-	]);
+	// The resources view's lanes: the selected resources, by collection like the filter
+	const laneResources = useMemo(() => {
+		if (!resources) return [];
+		const selected = new Set(activeResourceIds);
+		return groupResources(resources, collections ?? [])
+			.flatMap((group) => group.resources)
+			.filter((r) => selected.has(r.id));
+	}, [resources, collections, activeResourceIds]);
 
 	if (
 		loadingResources ||
@@ -515,13 +416,14 @@ export function Calendar({
 					</Button>
 				</div>
 
-				<div className="flex w-full items-center gap-2 md:w-auto">
+				<div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
 					<SegmentedControl
 						aria-label={t("nkym", "Näkymä")}
 						value={view}
 						onChange={handleViewChange}
 						options={[
 							{ value: "days", label: t("pivt", "Päivät") },
+							{ value: "resources", label: t("resurssit", "Resurssit") },
 							{ value: "month", label: t("kuukausi", "Kuukausi") },
 						]}
 					/>
@@ -532,19 +434,25 @@ export function Calendar({
 						</span>
 					) : (
 						<>
-							<Select
-								id="calendar-days"
-								size="sm"
-								wrapperClassName="w-auto"
-								aria-label={t("jaksonPituus", "Jakson pituus")}
-								value={days}
-								onChange={(e) => handleDaysChange(Number(e.target.value))}
-							>
-								<option value={1}>{t("1Piv", "1 päivä")}</option>
-								<option value={3}>{t("3Piv", "3 päivää")}</option>
-								<option value={5}>{t("5Piv", "5 päivää")}</option>
-								<option value={7}>{t("1Viikko", "1 viikko")}</option>
-							</Select>
+							{isLanes ? (
+								<span className="ml-1 hidden truncate text-sm font-semibold tabular-nums first-letter:uppercase sm:inline">
+									{formatWeekday(start)} {formatDayMonth(start)}
+								</span>
+							) : (
+								<Select
+									id="calendar-days"
+									size="sm"
+									wrapperClassName="w-auto"
+									aria-label={t("jaksonPituus", "Jakson pituus")}
+									value={days}
+									onChange={(e) => handleDaysChange(Number(e.target.value))}
+								>
+									<option value={1}>{t("1Piv", "1 päivä")}</option>
+									<option value={3}>{t("3Piv", "3 päivää")}</option>
+									<option value={5}>{t("5Piv", "5 päivää")}</option>
+									<option value={7}>{t("1Viikko", "1 viikko")}</option>
+								</Select>
+							)}
 
 							<Button
 								variant="outline"
@@ -560,21 +468,23 @@ export function Calendar({
 								</span>
 							</Button>
 
-							<Select
-								id="calendar-group-by"
-								size="sm"
-								wrapperClassName="w-auto"
-								aria-label={t("ryhmittely", "Ryhmittely")}
-								title={t("ryhmittely", "Ryhmittely")}
-								value={groupBy}
-								onChange={(e) =>
-									handleGroupByChange(e.target.value as CalendarGroupBy)
-								}
-							>
-								<option value="resource">{t("resurssi", "Resurssi")}</option>
-								<option value="booker">{t("varaaja", "Varaaja")}</option>
-								<option value="time">{t("aika", "Aika")}</option>
-							</Select>
+							{!isLanes && (
+								<Select
+									id="calendar-group-by"
+									size="sm"
+									wrapperClassName="w-auto"
+									aria-label={t("ryhmittely", "Ryhmittely")}
+									title={t("ryhmittely", "Ryhmittely")}
+									value={groupBy}
+									onChange={(e) =>
+										handleGroupByChange(e.target.value as CalendarGroupBy)
+									}
+								>
+									<option value="resource">{t("resurssi", "Resurssi")}</option>
+									<option value="booker">{t("varaaja", "Varaaja")}</option>
+									<option value="time">{t("aika", "Aika")}</option>
+								</Select>
+							)}
 						</>
 					)}
 				</div>
@@ -600,6 +510,17 @@ export function Calendar({
 						onDayClick={handleDayClick}
 					/>
 				)
+			) : isLanes ? (
+				<ResourceDayView
+					day={start}
+					resources={laneResources}
+					hourHeightRem={hourHeight}
+					events={calendarEvents}
+					canBook={canBookSlot}
+					onSlot={(resourceId, startTime, endTime) =>
+						openBookingForm([resourceId], startTime, endTime)
+					}
+				/>
 			) : (
 				<WeekView
 					start={start}

@@ -1026,5 +1026,7 @@
 	"vainVaratutTunnit": "Varatut tunnit",
 	"kayttoasteViikonpaivittainJaTunneittain": "Käyttöaste viikonpäivittäin ja tunneittain",
 	"ruuhkaisinTuntiKayttoaste": "ruuhkaisin tunti {{percent}}",
-	"ryhmittely": "Ryhmittely"
+	"ryhmittely": "Ryhmittely",
+	"uusiVarausResurssilleAjalle": "Uusi varaus: {{resource}}, {{time}}",
+	"eiVapaastiVarattavissa": "Ei varattavissa vapaaseen aikaan"
 }

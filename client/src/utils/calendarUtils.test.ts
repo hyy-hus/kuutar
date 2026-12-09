@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
+import type { components } from "#/api/schema";
+import { makeReservation, makeResource } from "#/test/fixtures";
 import {
+	buildCalendarEvents,
 	type CalendarEvent,
 	type DaySegment,
 	eventGrouping,
 	groupAgendaByDay,
 	isOvernightTail,
+	laneEvents,
 	layoutDay,
 	splitEventsByDay,
 	splitOverflow,
@@ -284,5 +288,185 @@ describe("layoutDay", () => {
 
 	it("keeps the plain layout when grouping by time", () => {
 		expect(eventGrouping("time", ["r1"], "fi")).toBeUndefined();
+	});
+});
+
+describe("buildCalendarEvents", () => {
+	type Schemas = components["schemas"];
+	const NOW = "2026-11-01T00:00:00Z";
+	const r1 = makeResource({ id: "r1", name: "Sauna", color: "sky" });
+	const r2 = makeResource({ id: "r2", name: "Sali" });
+	const r3 = makeResource({ id: "r3", name: "Kamera" });
+	const resources = [r1, r2, r3];
+	const at = (h: number) => new Date(2026, 10, 10, h).toISOString();
+
+	/** A booking of the given resources from 10 to 12 */
+	const booking = (
+		id: string,
+		resourceIds: string[],
+		status: Schemas["ReservationStatus"] = "confirmed",
+	): Schemas["ReservationWithOccurrences"] => ({
+		...makeReservation({ id, status, user_name: "Aino" }),
+		occurrences: resourceIds.map((resource_id) => ({
+			id: `${id}-${resource_id}`,
+			reservation_id: id,
+			resource_id,
+			start_time: at(10),
+			end_time: at(12),
+			created_at: NOW,
+		})),
+	});
+
+	const restriction = (
+		resourceIds: (string | null)[],
+	): Schemas["RestrictionWithOccurrences"] => ({
+		id: "x",
+		title: "Siivous",
+		exempt_group_ids: [],
+		created_at: NOW,
+		updated_at: NOW,
+		occurrences: resourceIds.map((resource_id, i) => ({
+			id: `x${i}`,
+			restriction_id: "x",
+			resource_id,
+			start_time: at(8),
+			end_time: at(9),
+			created_at: NOW,
+		})),
+	});
+
+	const block = (
+		reserved: boolean,
+	): Schemas["ReservableBlockWithOccurrences"] => ({
+		id: "b",
+		title: "Vuoro",
+		created_at: NOW,
+		updated_at: NOW,
+		occurrences: [
+			{
+				id: "b0",
+				block_id: "b",
+				resource_id: "r1",
+				reserved,
+				start_time: at(14),
+				end_time: at(16),
+				created_at: NOW,
+			},
+		],
+	});
+
+	const all = ["r1", "r2", "r3"];
+
+	it("draws a multi-resource booking once, naming its resources", () => {
+		const events = buildCalendarEvents({
+			reservations: [booking("a", ["r1", "r2"])],
+			resources,
+			activeResourceIds: all,
+		});
+		expect(events).toHaveLength(1);
+		expect(events[0]).toMatchObject({
+			reservationId: "a",
+			resourceId: "r1",
+			resourceName: "Sauna, Sali",
+			resourceColor: "sky",
+			userName: "Aino",
+		});
+	});
+
+	it("draws a multi-resource booking in each resource's lane", () => {
+		const events = buildCalendarEvents({
+			reservations: [booking("a", ["r1", "r2"])],
+			resources,
+			activeResourceIds: all,
+			perResource: true,
+		});
+		expect(events.map((e) => [e.resourceId, e.resourceName])).toEqual([
+			["r1", "Sauna"],
+			["r2", "Sali"],
+		]);
+		expect(new Set(events.map((e) => e.id)).size).toBe(2);
+	});
+
+	it("leaves out cancelled bookings and unselected resources", () => {
+		const events = buildCalendarEvents({
+			reservations: [booking("a", ["r1"], "cancelled"), booking("b", ["r3"])],
+			resources,
+			activeResourceIds: ["r1", "r2"],
+		});
+		expect(events).toEqual([]);
+	});
+
+	it("draws a global restriction once, or once per lane", () => {
+		const merged = buildCalendarEvents({
+			restrictions: [restriction([null])],
+			resources,
+			activeResourceIds: ["r1", "r2"],
+		});
+		expect(merged).toHaveLength(1);
+		expect(merged[0].resourceName).toBeUndefined();
+
+		const lanes = buildCalendarEvents({
+			restrictions: [restriction([null])],
+			resources,
+			activeResourceIds: ["r1", "r2"],
+			perResource: true,
+		});
+		expect(lanes.map((e) => e.resourceId)).toEqual(["r1", "r2"]);
+		expect(new Set(lanes.map((e) => e.id)).size).toBe(2);
+	});
+
+	it("puts a resource restriction on its resources only", () => {
+		const merged = buildCalendarEvents({
+			restrictions: [restriction(["r1", "r2", "r3"])],
+			resources,
+			activeResourceIds: ["r1", "r2"],
+		});
+		expect(merged).toHaveLength(1);
+		expect(merged[0].resourceName).toBe("Sauna, Sali");
+
+		const lanes = buildCalendarEvents({
+			restrictions: [restriction(["r1", "r3"])],
+			resources,
+			activeResourceIds: ["r1", "r2"],
+			perResource: true,
+		});
+		expect(lanes.map((e) => [e.resourceId, e.resourceName])).toEqual([
+			["r1", "Sauna"],
+		]);
+	});
+
+	it("shows free blocks and skips reserved ones", () => {
+		const free = buildCalendarEvents({
+			blocks: [block(false)],
+			resources,
+			activeResourceIds: all,
+		});
+		expect(free).toMatchObject([
+			{ id: "block-b0", isBlock: true, resourceId: "r1" },
+		]);
+		expect(
+			buildCalendarEvents({
+				blocks: [block(true)],
+				resources,
+				activeResourceIds: all,
+			}),
+		).toEqual([]);
+	});
+
+	it("splits per-resource events into lanes, with empty lanes kept", () => {
+		const events = buildCalendarEvents({
+			reservations: [booking("a", ["r1", "r2"])],
+			resources,
+			activeResourceIds: all,
+			perResource: true,
+		});
+		const lanes = laneEvents(events, all, new Date(2026, 10, 10));
+		expect([...lanes.keys()]).toEqual(all);
+		expect(lanes.get("r1")).toHaveLength(1);
+		expect(lanes.get("r2")).toHaveLength(1);
+		expect(lanes.get("r3")).toEqual([]);
+		expect(laneEvents(events, all, new Date(2026, 10, 11)).get("r1")).toEqual(
+			[],
+		);
 	});
 });

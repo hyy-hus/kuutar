@@ -55,6 +55,11 @@ const SHOTS: Shot[] = [
 		ready: RESERVATION_LINK,
 	},
 	{
+		name: "calendar-resources",
+		path: "/calendar?view=resources&start=2026-11-10",
+		ready: RESERVATION_LINK,
+	},
+	{
 		name: "calendar-month-mobile",
 		path: "/calendar?view=month&start=2026-11-01",
 		ready: RESERVATION_LINK,

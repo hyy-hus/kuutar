@@ -4,8 +4,8 @@ import { useEffect } from "react";
 import { Calendar } from "#/components/calendar/Calendar";
 import { formatYYYYMMDD, startOfMonth, startOfWeek } from "#/utils/date";
 
-/** Day columns side by side, or a whole month */
-const VIEW_MODES = ["days", "month"] as const;
+/** Day columns side by side, one day with a lane per resource, or a whole month */
+const VIEW_MODES = ["days", "resources", "month"] as const;
 export type CalendarViewMode = (typeof VIEW_MODES)[number];
 
 export interface CalendarSearch {
