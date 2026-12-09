@@ -1,9 +1,7 @@
 import { test as base } from "@playwright/test";
+import { ADMIN, API_URL } from "./helpers";
 
 export { expect } from "@playwright/test";
-
-const API_URL = `http://127.0.0.1:${process.env.E2E_API_PORT ?? "3100"}`;
-const ADMIN = { email: "admin@localhost", password: "Admin" };
 
 /**
  * Every test starts signed in as the seeded admin with a session of its own. The refresh

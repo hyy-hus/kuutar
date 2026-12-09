@@ -1,28 +1,20 @@
 import type { APIRequestContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-
-const API_URL = `http://127.0.0.1:${process.env.E2E_API_PORT ?? "3100"}`;
-const MEMBER_PASSWORD = "member-password";
+import {
+	API_URL,
+	adminApi,
+	createMember,
+	signInWithPassword,
+	uniqueSuffix,
+} from "./helpers";
 
 // The member starts logged out; the admin acts through the API, like another browser would
 test.use({ storageState: { cookies: [], origins: [] } });
 
 /** A member's group, a public room, and a room the group has no access to yet */
 async function setUp(request: APIRequestContext) {
-	const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-
-	const login = await request.post(`${API_URL}/auth/login`, {
-		data: { email: "admin@localhost", password: "Admin" },
-	});
-	expect(login.ok()).toBe(true);
-	const { access_token } = await login.json();
-	const headers = { Authorization: `Bearer ${access_token}` };
-
-	const post = async (path: string, data: object) => {
-		const res = await request.post(`${API_URL}${path}`, { headers, data });
-		expect(res.ok(), `POST ${path}: ${await res.text()}`).toBe(true);
-		return res.json();
-	};
+	const suffix = uniqueSuffix();
+	const { post, headers } = await adminApi(request);
 
 	const group = await post("/groups", { name: `Group ${suffix}` });
 	const collection = await post("/collections", {
@@ -38,14 +30,7 @@ async function setUp(request: APIRequestContext) {
 		is_public: false,
 		reservation_restricted: true,
 	});
-	const email = `member-${suffix}@example.com`;
-	await post("/users", {
-		group_ids: [group.id],
-		name: `Member ${suffix}`,
-		email,
-		password: MEMBER_PASSWORD,
-		language: "en",
-	});
+	const { email } = await createMember({ post }, "Member", suffix, [group.id]);
 
 	const setRoomGroups = async (groupIds: string[]) => {
 		const res = await request.patch(`${API_URL}/resources/${room.id}`, {
@@ -62,15 +47,6 @@ async function setUp(request: APIRequestContext) {
 		grantAccess: () => setRoomGroups([group.id]),
 		revokeAccess: () => setRoomGroups([]),
 	};
-}
-
-async function signIn(page: Page, email: string) {
-	await page.getByRole("button", { name: "Sign in", exact: true }).click();
-	await page.getByRole("button", { name: "Sign in with password" }).click();
-	await page.getByLabel("Email").fill(email);
-	await page.getByLabel("Password").fill(MEMBER_PASSWORD);
-	await page.getByRole("button", { name: "Sign in", exact: true }).click();
-	await expect(page.getByRole("button", { name: "User account" })).toBeVisible();
 }
 
 // In-app navigation on purpose: page.goto would reload and empty the query cache
@@ -91,7 +67,7 @@ test.describe("resource permission changes reach an open session", () => {
 			await setUp(request);
 
 		await page.goto("/");
-		await signIn(page, email);
+		await signInWithPassword(page, email);
 		await openFormInApp(page);
 		await expect(roomButton(page, publicRoomName)).toBeVisible();
 		await expect(roomButton(page, roomName)).toBeHidden();
@@ -111,7 +87,7 @@ test.describe("resource permission changes reach an open session", () => {
 			await setUp(request);
 
 		await page.goto("/");
-		await signIn(page, email);
+		await signInWithPassword(page, email);
 		await openFormInApp(page);
 		await expect(roomButton(page, publicRoomName)).toBeVisible();
 		await expect(roomButton(page, roomName)).toBeHidden();
@@ -130,7 +106,7 @@ test.describe("resource permission changes reach an open session", () => {
 		await grantAccess();
 
 		await page.goto("/");
-		await signIn(page, email);
+		await signInWithPassword(page, email);
 		await openFormInApp(page);
 		await roomButton(page, roomName).click();
 
@@ -158,7 +134,7 @@ test.describe("resource permission changes reach an open session", () => {
 		const guestResources = page.waitForResponse(/\/resources$/);
 		await page.goto("/");
 		await guestResources;
-		await signIn(page, email);
+		await signInWithPassword(page, email);
 
 		// The header search stays mounted across login, so nothing remounts to refetch
 		const search = page.getByRole("banner").getByRole("textbox");

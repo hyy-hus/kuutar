@@ -1,46 +1,21 @@
-import type { APIRequestContext, Browser } from "@playwright/test";
 import { expect, test } from "./fixtures";
-
-const API_URL = `http://127.0.0.1:${process.env.E2E_API_PORT ?? "3100"}`;
-const PASSWORD = "member-password";
-
-async function api(request: APIRequestContext) {
-	const login = await request.post(`${API_URL}/auth/login`, {
-		data: { email: "admin@localhost", password: "Admin" },
-	});
-	const headers = { Authorization: `Bearer ${(await login.json()).access_token}` };
-	return async (path: string, data: object, auth = headers) => {
-		const res = await request.post(`${API_URL}${path}`, { headers: auth, data });
-		expect(res.ok(), `POST ${path}: ${await res.text()}`).toBe(true);
-		return res.json();
-	};
-}
-
-async function signedInPage(browser: Browser, email: string) {
-	const { baseURL, locale } = test.info().project.use;
-	const context = await browser.newContext({
-		baseURL,
-		locale,
-		storageState: { cookies: [], origins: [] },
-	});
-	const page = await context.newPage();
-	await page.goto("/");
-	await page.getByRole("button", { name: "Sign in", exact: true }).click();
-	await page.getByRole("button", { name: "Sign in with password" }).click();
-	await page.getByLabel("Email").fill(email);
-	await page.getByLabel("Password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Sign in", exact: true }).click();
-	await expect(page.getByRole("button", { name: "User account" })).toBeVisible();
-	return page;
-}
+import {
+	adminApi,
+	authHeaders,
+	createMember,
+	MEMBER_PASSWORD,
+	occurrence,
+	signedInPage,
+	uniqueSuffix,
+} from "./helpers";
 
 test("a moderator approves requests for their resource only", async ({
 	page,
 	browser,
 	request,
 }) => {
-	const suffix = `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-	const post = await api(request);
+	const suffix = uniqueSuffix();
+	const { post } = await adminApi(request);
 
 	const group = await post("/groups", { name: `Mod group ${suffix}` });
 	const collection = await post("/collections", { name: `Mod ${suffix}` });
@@ -52,37 +27,16 @@ test("a moderator approves requests for their resource only", async ({
 		collection_id: collection.id,
 		name: `Other room ${suffix}`,
 	});
-	const user = (name: string) => ({
-		group_ids: [group.id],
-		name: `${name} ${suffix}`,
-		email: `${name.toLowerCase()}-${suffix}@example.com`,
-		password: PASSWORD,
-		language: "en",
-	});
-	const moderator = await post("/users", user("Moderator"));
-	const requester = await post("/users", user("Requester"));
+	const moderator = await createMember({ post }, "Moderator", suffix, [group.id]);
+	const requester = await createMember({ post }, "Requester", suffix, [group.id]);
 
 	// The requester asks for both rooms
-	const requesterLogin = await request.post(`${API_URL}/auth/login`, {
-		data: { email: requester.email, password: PASSWORD },
-	});
-	const asRequester = {
-		Authorization: `Bearer ${(await requesterLogin.json()).access_token}`,
-	};
+	const asRequester = await authHeaders(request, requester.email, MEMBER_PASSWORD);
 	const ask = (resourceId: string, title: string) => {
 		const start = new Date(Date.now() + 5 * 24 * 3600_000);
 		return post(
 			"/reservations",
-			{
-				title,
-				occurrences: [
-					{
-						resource_id: resourceId,
-						start_time: start.toISOString(),
-						end_time: new Date(start.getTime() + 3600_000).toISOString(),
-					},
-				],
-			},
+			{ title, occurrences: [occurrence(resourceId, start)] },
 			asRequester,
 		);
 	};
