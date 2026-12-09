@@ -37,25 +37,25 @@ interface ResourceFilterProps {
 /** Colour dots shown in the button for a partial selection */
 const MAX_DOTS = 5;
 
-interface Group {
+interface Group<R extends FilterResource = FilterResource> {
 	id: string;
 	name?: string;
 	icon?: string | null;
-	resources: FilterResource[];
+	resources: R[];
 }
 
 /** Resources grouped by collection (collections by name); resources of unknown collections go last */
-export function groupResources(
-	resources: FilterResource[],
+export function groupResources<R extends FilterResource>(
+	resources: R[],
 	collections: FilterCollection[],
-): Group[] {
-	const byCollection = new Map<string, FilterResource[]>();
+): Group<R>[] {
+	const byCollection = new Map<string, R[]>();
 	for (const res of resources) {
 		const list = byCollection.get(res.collection_id) ?? [];
 		list.push(res);
 		byCollection.set(res.collection_id, list);
 	}
-	const groups: Group[] = [];
+	const groups: Group<R>[] = [];
 	for (const collection of [...collections].sort((a, b) =>
 		a.name.localeCompare(b.name),
 	)) {

@@ -1028,5 +1028,18 @@
 	"ruuhkaisinTuntiKayttoaste": "ruuhkaisin tunti {{percent}}",
 	"ryhmittely": "Ryhmittely",
 	"uusiVarausResurssilleAjalle": "Uusi varaus: {{resource}}, {{time}}",
-	"eiVapaastiVarattavissa": "Ei varattavissa vapaaseen aikaan"
+	"eiVapaastiVarattavissa": "Ei varattavissa vapaaseen aikaan",
+	"vapaaAsti": "Vapaa klo {{time}} asti",
+	"vapaaLoppupaivan": "Vapaa loppupäivän",
+	"vapaaVuoroAsti": "Vapaa vuoro klo {{time}} asti",
+	"varattuAsti": "Varattu klo {{time}} asti",
+	"rajoitusAsti": "Rajoitus klo {{time}} asti",
+	"seuraavaVuoroKlo": "Seuraava vuoro klo {{time}}",
+	"eiVapaitaVuorojaTanaan": "Ei vapaita vuoroja tänään",
+	"vapaaNyt": "Vapaa nyt",
+	"vapaanaNyt": "Vapaana nyt",
+	"varaaNyt": "Varaa nyt",
+	"varattunaJuuriNyt": "{{count}} varattuna juuri nyt",
+	"naytaKalenterissa": "Näytä kalenterissa",
+	"mikaanResurssiEiVapaana": "Mikään resurssi ei ole juuri nyt vapaana."
 }
