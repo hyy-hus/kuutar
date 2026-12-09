@@ -78,6 +78,7 @@
 	"kaikkiResurssit": "All resources",
 	"kaikkiResurssitGlobaali": "All resources",
 	"kaikkiVaraukset": "All bookings",
+	"uusiVarausAjalle": "New booking: {{time}}",
 	"kaksoisklikkaa": "(Double-click)",
 	"kalenteri": "Calendar",
 	"kayttajaaEiLoytynyt": "User not found.",
