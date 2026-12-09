@@ -9,9 +9,6 @@ import {
 	Clock,
 	Loader2,
 	Plus,
-	Rows2,
-	Rows3,
-	Rows4,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -47,6 +44,11 @@ import { PageHeader } from "../PageHeader";
 import { SegmentedControl } from "../SegmentedControl";
 import { Select } from "../Select";
 import { AgendaView } from "./AgendaView";
+import {
+	CalendarDisplayMenu,
+	HOUR_HEIGHTS,
+	type HourHeight,
+} from "./CalendarDisplayMenu";
 import { MonthView } from "./MonthView";
 import { ResourceDayView } from "./ResourceDayView";
 import { groupResources, ResourceFilter } from "./ResourceFilter";
@@ -62,12 +64,7 @@ interface CalendarProps {
 	onSearchChange: (nextSearch: CalendarSearch) => void;
 }
 
-/** Height of one hour row in rem, from most compact to roomiest */
-const HOUR_HEIGHTS = [3, 5, 7] as const;
-type HourHeight = (typeof HOUR_HEIGHTS)[number];
 const DEFAULT_HOUR_HEIGHT: HourHeight = 5;
-/** Icon for each row height: more rows for more compact */
-const HOUR_HEIGHT_ICONS = { 3: Rows4, 5: Rows3, 7: Rows2 } as const;
 const HOUR_HEIGHT_STORAGE_KEY = "kuutar.calendar.hourHeight";
 
 const GROUP_BY_OPTIONS: readonly CalendarGroupBy[] = [
@@ -139,19 +136,6 @@ export function Calendar({
 			// Not persisting is fine; it just resets on reload
 		}
 	};
-
-	/** Steps through the row heights, from compact to roomy and back */
-	const cycleHourHeight = () => {
-		const index = HOUR_HEIGHTS.indexOf(hourHeight);
-		handleHourHeightChange(HOUR_HEIGHTS[(index + 1) % HOUR_HEIGHTS.length]);
-	};
-	const HourHeightIcon = HOUR_HEIGHT_ICONS[hourHeight];
-	const hourHeightNames: Record<HourHeight, string> = {
-		3: t("tiivis", "Tiivis"),
-		5: t("normaali", "Normaali"),
-		7: t("vlj", "Väljä"),
-	};
-	const hourHeightLabel = `${t("tuntirivinKorkeus", "Tuntirivin korkeus")}: ${hourHeightNames[hourHeight]}`;
 
 	const { data: resources, isLoading: loadingResources } = useResources();
 	const { data: collections } = useCollections();
@@ -362,19 +346,12 @@ export function Calendar({
 				}
 			/>
 
-			{/* Date navigation, then view / length / density, then the resource filter on the right */}
-			<FilterBar
-				className="shrink-0 gap-x-3"
-				actions={
-					<ResourceFilter
-						resources={resources ?? []}
-						collections={collections ?? []}
-						selectedIds={activeResourceIds}
-						onChange={(ids) => onSearchChange({ resources: ids })}
-					/>
-				}
-			>
-				<div className="flex w-full items-center gap-1 md:w-auto">
+			{/*
+			 * Date navigation, then view / length / display settings, then the resource filter.
+			 * On narrow screens they wrap left-aligned; from md up the filter sits on the right.
+			 */}
+			<FilterBar className="shrink-0 gap-x-3">
+				<div className="flex items-center gap-1">
 					<Button
 						variant="outline"
 						size="iconSm"
@@ -406,24 +383,23 @@ export function Calendar({
 						<ChevronRight size={16} />
 					</Button>
 
-					<Button
-						variant="outline"
-						size="sm"
-						className="ml-auto md:ml-0"
-						onClick={goToToday}
-					>
+					<Button variant="outline" size="sm" onClick={goToToday}>
 						{t("tnn", "Tänään")}
 					</Button>
 				</div>
 
-				<div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
+				{/* Its controls wrap one by one, like direct children of the bar */}
+				<div className="contents">
 					<SegmentedControl
 						aria-label={t("nkym", "Näkymä")}
 						value={view}
 						onChange={handleViewChange}
 						options={[
-							{ value: "days", label: t("pivt", "Päivät") },
-							{ value: "resources", label: t("resurssit", "Resurssit") },
+							{ value: "days", label: t("paiva", "Päivä") },
+							{
+								value: "resources",
+								label: t("resurssi", "Resurssi"),
+							},
 							{ value: "month", label: t("kuukausi", "Kuukausi") },
 						]}
 					/>
@@ -454,40 +430,24 @@ export function Calendar({
 								</Select>
 							)}
 
-							<Button
-								variant="outline"
-								size="sm"
-								className="gap-1.5"
-								onClick={cycleHourHeight}
-								aria-label={hourHeightLabel}
-								title={hourHeightLabel}
-							>
-								<HourHeightIcon size={16} />
-								<span className="hidden lg:inline">
-									{hourHeightNames[hourHeight]}
-								</span>
-							</Button>
-
-							{!isLanes && (
-								<Select
-									id="calendar-group-by"
-									size="sm"
-									wrapperClassName="w-auto"
-									aria-label={t("ryhmittely", "Ryhmittely")}
-									title={t("ryhmittely", "Ryhmittely")}
-									value={groupBy}
-									onChange={(e) =>
-										handleGroupByChange(e.target.value as CalendarGroupBy)
-									}
-								>
-									<option value="resource">{t("resurssi", "Resurssi")}</option>
-									<option value="booker">{t("varaaja", "Varaaja")}</option>
-									<option value="time">{t("aika", "Aika")}</option>
-								</Select>
-							)}
+							<CalendarDisplayMenu
+								hourHeight={hourHeight}
+								onHourHeightChange={handleHourHeightChange}
+								// Overlaps within one resource's lane are ordered by time only
+								groupBy={isLanes ? undefined : groupBy}
+								onGroupByChange={handleGroupByChange}
+							/>
 						</>
 					)}
 				</div>
+
+				<ResourceFilter
+					className="md:ml-auto"
+					resources={resources ?? []}
+					collections={collections ?? []}
+					selectedIds={activeResourceIds}
+					onChange={(ids) => onSearchChange({ resources: ids })}
+				/>
 			</FilterBar>
 
 			{activeResourceIds.length === 0 && (

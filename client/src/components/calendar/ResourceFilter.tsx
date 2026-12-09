@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Layers } from "lucide-react";
+import { Check, ChevronDown, ListFilter } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -98,9 +98,11 @@ export function ResourceFilter({
 	const dots = allSelected ? [] : selectedResources.slice(0, MAX_DOTS);
 
 	const summary = allSelected
-		? t("kaikkiMaara", "Kaikki ({{count}})", { count: resources.length })
+		? t("kaikkiResurssitMaara", "Kaikki resurssit ({{count}})", {
+				count: resources.length,
+			})
 		: selectedCount === 0
-			? t("eiYhtaan", "Ei yhtään")
+			? t("eiMitaan", "Ei mitään")
 			: selectedCount === 1
 				? selectedResources[0].name
 				: `${selectedCount}/${resources.length}`;
@@ -128,8 +130,8 @@ export function ResourceFilter({
 					size="sm"
 					className={cn("min-w-0 max-w-full gap-1.5", className)}
 				>
-					<Layers size={16} aria-hidden="true" />
-					<span>{t("resurssit", "Resurssit")}</span>
+					<ListFilter size={16} aria-hidden="true" />
+					<span>{t("suodata", "Suodata")}</span>
 					<span
 						data-testid="resource-summary"
 						className={cn(
@@ -189,7 +191,7 @@ export function ResourceFilter({
 								className={quick}
 								onClick={() => onChange([])}
 							>
-								{t("eiYhtaan", "Ei yhtään")}
+								{t("eiMitaan", "Ei mitään")}
 							</button>
 						</span>
 					</div>
@@ -222,10 +224,10 @@ export function ResourceFilter({
 									<button
 										type="button"
 										className={quick}
-										aria-label={`${t("eiYhtaan", "Ei yhtään")}: ${group.name ?? t("muut", "Muut")}`}
+										aria-label={`${t("eiMitaan", "Ei mitään")}: ${group.name ?? t("muut", "Muut")}`}
 										onClick={() => setGroup(group, false)}
 									>
-										{t("eiYhtaan", "Ei yhtään")}
+										{t("eiMitaan", "Ei mitään")}
 									</button>
 								</div>
 								<div className="flex flex-wrap gap-1.5">
