@@ -38,7 +38,7 @@ describe("ResourceFilter", () => {
 	it("starts closed and summarises the selection in the button", () => {
 		setup(["r1"], false);
 		expect(screen.queryByRole("button", { name: "Sali 101" })).toBeNull();
-		const trigger = screen.getByRole("button", { name: /Resources/ });
+		const trigger = screen.getByRole("button", { name: /Filter/ });
 		expect(trigger.getAttribute("aria-expanded")).toBe("false");
 		expect(trigger.textContent).toContain("Sali 101");
 	});
@@ -53,7 +53,7 @@ describe("ResourceFilter", () => {
 			/>,
 		);
 		const summary = () => screen.getByTestId("resource-summary").textContent;
-		expect(summary()).toBe("All (3)");
+		expect(summary()).toBe("All resources (3)");
 		rerender(
 			<ResourceFilter
 				resources={resources}
@@ -76,7 +76,7 @@ describe("ResourceFilter", () => {
 
 	it("opens the popover from the button", () => {
 		setup(["r1"], false);
-		fireEvent.click(screen.getByRole("button", { name: /Resources/ }));
+		fireEvent.click(screen.getByRole("button", { name: /Filter/ }));
 		expect(screen.getByRole("button", { name: "Kamera" })).toBeTruthy();
 	});
 

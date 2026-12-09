@@ -498,7 +498,7 @@ export function RecurrenceFields({
 								disabled={excludedCount === candidates.length}
 								onClick={() => onChange({ ...value, exdates: [...candidates] })}
 							>
-								{t("eiYhtaan", "Ei yhtään")}
+								{t("eiMitaan", "Ei mitään")}
 							</Button>
 						</div>
 						{occurrenceCount === 0 && (
