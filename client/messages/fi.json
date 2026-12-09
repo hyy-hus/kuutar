@@ -1025,5 +1025,6 @@
 	"koko24h": "24 h",
 	"vainVaratutTunnit": "Varatut tunnit",
 	"kayttoasteViikonpaivittainJaTunneittain": "Käyttöaste viikonpäivittäin ja tunneittain",
-	"ruuhkaisinTuntiKayttoaste": "ruuhkaisin tunti {{percent}}"
+	"ruuhkaisinTuntiKayttoaste": "ruuhkaisin tunti {{percent}}",
+	"ryhmittely": "Ryhmittely"
 }

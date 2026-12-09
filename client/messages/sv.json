@@ -1025,5 +1025,6 @@
 	"koko24h": "24 h",
 	"vainVaratutTunnit": "Bokade timmar",
 	"kayttoasteViikonpaivittainJaTunneittain": "Beläggning per veckodag och timme",
-	"ruuhkaisinTuntiKayttoaste": "mest bokade timmen {{percent}}"
+	"ruuhkaisinTuntiKayttoaste": "mest bokade timmen {{percent}}",
+	"ryhmittely": "Gruppering"
 }

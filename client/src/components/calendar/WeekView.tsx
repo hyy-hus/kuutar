@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	type CalendarEvent,
+	type EventGrouping,
 	splitEventsByDay,
 	todayColumnIndex,
 } from "#/utils/calendarUtils";
@@ -22,6 +23,8 @@ interface WeekViewProps {
 	/** Height of one hour row in rem */
 	hourHeightRem: number;
 	events: CalendarEvent[];
+	/** Keeps overlapping events of the same resource or booker side by side */
+	grouping?: EventGrouping;
 	onSlotDoubleClick?: (startTimeISO: string, endTimeISO: string) => void;
 }
 
@@ -56,6 +59,7 @@ export function WeekView({
 	days,
 	hourHeightRem,
 	events,
+	grouping,
 	onSlotDoubleClick,
 }: WeekViewProps) {
 	const { t } = useTranslation();
@@ -242,6 +246,7 @@ export function WeekView({
 							events={eventsByDay[i]}
 							columnIndex={i + 2}
 							hourHeightRem={hourHeightRem}
+							grouping={grouping}
 						/>
 						{i === todayColumn && <NowLine now={now} />}
 					</div>

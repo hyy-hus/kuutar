@@ -1025,5 +1025,6 @@
 	"koko24h": "24 h",
 	"vainVaratutTunnit": "Booked hours",
 	"kayttoasteViikonpaivittainJaTunneittain": "Occupancy by weekday and hour",
-	"ruuhkaisinTuntiKayttoaste": "busiest hour {{percent}}"
+	"ruuhkaisinTuntiKayttoaste": "busiest hour {{percent}}",
+	"ryhmittely": "Group by"
 }

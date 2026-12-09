@@ -33,8 +33,72 @@ export interface DaySegment extends CalendarEvent {
 }
 
 export interface PlacedEvent extends DaySegment {
+	/** 1-based column within the event's overlap cluster */
 	col: number;
+	/** Columns the event covers, widened into free columns to its right */
 	span: number;
+	/** Columns in the event's overlap cluster, which share the day column's width */
+	cols: number;
+}
+
+/** How overlapping events are ordered side by side in the days view */
+export type CalendarGroupBy = "time" | "resource" | "booker";
+
+/**
+ * Keeps events with the same key in adjacent columns. Keys are placed left to right
+ * in `compare` order, so a key keeps its relative position through the day.
+ */
+export interface EventGrouping {
+	key: (event: DaySegment) => string;
+	compare: (a: string, b: string) => number;
+}
+
+/** Key for events that belong to no resource or booker (global restrictions, blocks), placed last */
+const UNGROUPED_KEY = "\u0000ungrouped";
+
+/**
+ * Grouping for the days view: by resource (in `resourceOrder`, with a resource's free blocks
+ * next to its bookings) or by booker (by name in `locale`). `time` keeps the plain layout.
+ */
+export function eventGrouping(
+	groupBy: CalendarGroupBy,
+	resourceOrder: string[],
+	locale: string,
+): EventGrouping | undefined {
+	if (groupBy === "time") return undefined;
+
+	const lastFirst =
+		(compare: (a: string, b: string) => number) => (a: string, b: string) => {
+			if (a === b) return 0;
+			if (a === UNGROUPED_KEY) return 1;
+			if (b === UNGROUPED_KEY) return -1;
+			return compare(a, b);
+		};
+
+	if (groupBy === "resource") {
+		const rank = new Map(resourceOrder.map((id, i) => [id, i]));
+		const rankOf = (id: string) => rank.get(id) ?? resourceOrder.length;
+		return {
+			key: (e) => e.resourceId || UNGROUPED_KEY,
+			compare: lastFirst((a, b) => rankOf(a) - rankOf(b) || (a < b ? -1 : 1)),
+		};
+	}
+
+	const collator = new Intl.Collator(locale);
+	return {
+		key: (e) => {
+			if (e.isRestriction || e.isBlock) return UNGROUPED_KEY;
+			// Bookings without a known booker (e.g. synced from Outlook) stand alone
+			return e.userName || `res:${e.reservationId ?? e.id}`;
+		},
+		compare: lastFirst((a, b) => {
+			// Named bookers first, then the anonymous ones
+			const aAnon = a.startsWith("res:");
+			const bAnon = b.startsWith("res:");
+			if (aAnon !== bAnon) return aAnon ? 1 : -1;
+			return collator.compare(a, b) || (a < b ? -1 : 1);
+		}),
+	};
 }
 
 /** Shortest duration a block is drawn as, so very short events stay readable and clickable */
@@ -141,79 +205,94 @@ export function isOvernightTail(segment: DaySegment): boolean {
 	return segment.eventStart >= previousDay && segment.eventEnd <= tailEnd;
 }
 
-export function layoutDay(events: DaySegment[]) {
-	if (!events.length) return { maxCols: 1, placed: [] };
+/** Whether two segments overlap on the grid, counting the minimum block length */
+const overlaps = (a: DaySegment, b: DaySegment): boolean =>
+	a.start.getTime() < getLayoutEnd(b) && b.start.getTime() < getLayoutEnd(a);
 
+/**
+ * Lays out one day's events side by side. Events that overlap (directly or through each
+ * other) form a cluster that splits the day column's width into `cols` columns. With a
+ * `grouping`, a key's events share a column where they fit, and keys keep their order
+ * from left to right. An event widens into the free columns to its right.
+ */
+export function layoutDay(
+	events: DaySegment[],
+	grouping?: EventGrouping,
+): PlacedEvent[] {
 	const sorted = [...events].sort(
 		(a, b) => a.start.getTime() - b.start.getTime(),
 	);
-	const groups: DaySegment[][] = [];
-	let currentGroup: DaySegment[] = [];
-	let groupEnd = 0;
 
+	// Chains of overlapping events
+	const clusters: DaySegment[][] = [];
+	let clusterEnd = 0;
 	for (const evt of sorted) {
-		if (currentGroup.length === 0) {
-			currentGroup.push(evt);
-			groupEnd = getLayoutEnd(evt);
-		} else if (evt.start.getTime() < groupEnd) {
-			currentGroup.push(evt);
-			if (getLayoutEnd(evt) > groupEnd) groupEnd = getLayoutEnd(evt);
+		const current = clusters[clusters.length - 1];
+		if (current && evt.start.getTime() < clusterEnd) {
+			current.push(evt);
+			clusterEnd = Math.max(clusterEnd, getLayoutEnd(evt));
 		} else {
-			groups.push(currentGroup);
-			currentGroup = [evt];
-			groupEnd = getLayoutEnd(evt);
+			clusters.push([evt]);
+			clusterEnd = getLayoutEnd(evt);
 		}
 	}
-	if (currentGroup.length) groups.push(currentGroup);
 
 	const placed: PlacedEvent[] = [];
 
-	for (const group of groups) {
+	for (const cluster of clusters) {
+		// Place the events key by key (in key order, each key's by start time). An event goes
+		// into a column its key already uses if it fits there, else into the first free
+		// column. A key's events then share a column and keys keep their left-to-right
+		// order, without giving every key columns of its own (which would make them narrow).
+		const keyOf = (evt: DaySegment) => (grouping ? grouping.key(evt) : "");
+		const ordered = grouping
+			? [...cluster].sort(
+					(a, b) =>
+						grouping.compare(keyOf(a), keyOf(b)) ||
+						a.start.getTime() - b.start.getTime(),
+				)
+			: cluster;
+
 		const columns: DaySegment[][] = [];
-		for (const evt of group) {
-			let placedInCol = false;
-			for (let i = 0; i < columns.length; i++) {
-				const col = columns[i];
-				const last = col[col.length - 1];
-				if (getLayoutEnd(last) <= evt.start.getTime()) {
-					col.push(evt);
-					placed.push({ ...evt, col: i + 1, span: 1 });
-					placedInCol = true;
-					break;
+		const keyColumns = new Map<string, number[]>();
+		const clusterPlaced: PlacedEvent[] = [];
+		const fits = (index: number, evt: DaySegment) =>
+			!columns[index].some((other) => overlaps(other, evt));
+		for (const evt of ordered) {
+			const key = keyOf(evt);
+			const own = keyColumns.get(key) ?? [];
+			let index = own.find((i) => fits(i, evt));
+			if (index === undefined) {
+				index = columns.findIndex((_, i) => fits(i, evt));
+				if (index === -1) {
+					index = columns.length;
+					columns.push([]);
 				}
+				own.push(index);
+				own.sort((x, y) => x - y);
+				keyColumns.set(key, own);
 			}
-			if (!placedInCol) {
-				columns.push([evt]);
-				placed.push({ ...evt, col: columns.length, span: 1 });
-			}
+			columns[index].push(evt);
+			clusterPlaced.push({ ...evt, col: index + 1, span: 1, cols: 0 });
 		}
 
-		const numCols = columns.length;
-		for (const evt of placed) {
-			if (group.includes(evt)) {
-				let canExpand = true;
-				for (let c = evt.col; c < numCols; c++) {
-					const colEvts = columns[c];
-					if (
-						colEvts.some(
-							(other) =>
-								!(
-									getLayoutEnd(other) <= evt.start.getTime() ||
-									other.start.getTime() >= getLayoutEnd(evt)
-								),
-						)
-					) {
-						canExpand = false;
-						break;
-					}
-				}
-				if (canExpand) evt.span = numCols - evt.col + 1;
+		// Widen into the following columns while nothing there overlaps
+		const cols = columns.length;
+		for (const evt of clusterPlaced) {
+			evt.cols = cols;
+			let next = evt.col; // 0-based index of the column to the right
+			while (
+				next < cols &&
+				!columns[next].some((other) => overlaps(other, evt))
+			) {
+				next++;
 			}
+			evt.span = next - evt.col + 1;
 		}
+		placed.push(...clusterPlaced);
 	}
 
-	const maxCols = Math.max(1, ...placed.map((p) => p.col));
-	return { maxCols, placed };
+	return placed;
 }
 
 /**
