@@ -1,21 +1,12 @@
-import type { APIRequestContext, Browser, Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-
-const API_URL = `http://127.0.0.1:${process.env.E2E_API_PORT ?? "3100"}`;
-const MEMBER_PASSWORD = "member-password";
-
-const uniqueSuffix = () => `${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-
-/** A logged-out browser context with the project's base URL and locale */
-async function guestPage(browser: Browser) {
-	const { baseURL, locale } = test.info().project.use;
-	const context = await browser.newContext({
-		baseURL,
-		locale,
-		storageState: { cookies: [], origins: [] },
-	});
-	return context.newPage();
-}
+import {
+	adminApi,
+	createMember,
+	guestPage,
+	signInWithPassword,
+	uniqueSuffix,
+} from "./helpers";
 
 const sidebarNews = (page: Page, unread?: number) =>
 	page.getByRole("link", {
@@ -82,29 +73,12 @@ test("admin publishes a highlighted news item that guests see on the home page",
 async function setUpMemberNews(request: APIRequestContext) {
 	const suffix = uniqueSuffix();
 
-	const login = await request.post(`${API_URL}/auth/login`, {
-		data: { email: "admin@localhost", password: "Admin" },
-	});
-	expect(login.ok()).toBe(true);
-	const { access_token } = await login.json();
-	const headers = { Authorization: `Bearer ${access_token}` };
-
-	const post = async (path: string, data: object) => {
-		const res = await request.post(`${API_URL}${path}`, { headers, data });
-		expect(res.ok(), `POST ${path}: ${await res.text()}`).toBe(true);
-		return res.json();
-	};
+	const { post } = await adminApi(request);
 
 	const group = await post("/groups", { name: `Readers ${suffix}` });
 	const otherGroup = await post("/groups", { name: `Others ${suffix}` });
-	const email = `reader-${suffix}@example.com`;
-	const member = await post("/users", {
-		group_ids: [group.id],
-		name: `Reader ${suffix}`,
-		email,
-		password: MEMBER_PASSWORD,
-		language: "en",
-	});
+	const member = await createMember({ post }, "Reader", suffix, [group.id]);
+	const { email } = member;
 
 	const createNews = async (title: string, extra: object = {}) => {
 		await post("/news", {
@@ -140,14 +114,7 @@ test.describe("a member's unread news", () => {
 			await setUpMemberNews(request);
 
 		await page.goto("/");
-		await page.getByRole("button", { name: "Sign in", exact: true }).click();
-		await page.getByRole("button", { name: "Sign in with password" }).click();
-		await page.getByLabel("Email").fill(email);
-		await page.getByLabel("Password").fill(MEMBER_PASSWORD);
-		await page.getByRole("button", { name: "Sign in", exact: true }).click();
-		await expect(
-			page.getByRole("button", { name: "User account" }),
-		).toBeVisible();
+		await signInWithPassword(page, email);
 
 		// The other group's item is neither listed nor counted
 		await expect(sidebarNews(page, 3)).toBeVisible();

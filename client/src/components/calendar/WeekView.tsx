@@ -59,7 +59,8 @@ export function WeekView({
 	onSlotDoubleClick,
 }: WeekViewProps) {
 	const { t } = useTranslation();
-	const { formatTime, formatWeekdayShort, formatDayMonth } = useDateFormatter();
+	const { formatDate, formatTime, formatWeekdayShort, formatDayMonth } =
+		useDateFormatter();
 	const now = useNow();
 	const todayColumn = todayColumnIndex(start, days, now);
 	const hours = hourDates.map((d) => formatTime(d));
@@ -96,15 +97,19 @@ export function WeekView({
 		[events, start, days],
 	);
 
+	/** Start of the hour a grid cell stands for (rows and columns count from 1) */
+	const cellStart = (row: number, col: number) => {
+		const date = new Date(start);
+		date.setDate(date.getDate() + col - 1);
+		date.setHours(row - 1, 0, 0, 0);
+		return date;
+	};
+
 	const handleCellDoubleClick = (row: number, col: number) => {
 		if (row === 0 || col === 0 || !onSlotDoubleClick) return;
 
-		const dayIndex = col - 1;
 		const hourIndex = row - 1;
-
-		const targetStart = new Date(start);
-		targetStart.setDate(targetStart.getDate() + dayIndex);
-		targetStart.setHours(hourIndex, 0, 0, 0);
+		const targetStart = cellStart(row, col);
 
 		const targetEnd = new Date(targetStart);
 		targetEnd.setHours(hourIndex + 1, 0, 0, 0);
@@ -158,6 +163,9 @@ export function WeekView({
 								<button
 									key={cellKey}
 									type="button"
+									aria-label={t("uusiVarausAjalle", "Uusi varaus: {{time}}", {
+										time: formatDate(cellStart(row, col)),
+									})}
 									onDoubleClick={() => handleCellDoubleClick(row, col)}
 									onKeyDown={(e) => {
 										if (e.key === "Enter" || e.key === " ") {

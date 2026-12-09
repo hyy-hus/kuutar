@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithProviders } from "#/test/render";
 import { WeekView } from "./WeekView";
@@ -35,5 +35,26 @@ describe("WeekView", () => {
 			/>,
 		);
 		expect(screen.queryByTestId("now-line")).toBeNull();
+	});
+
+	it("names each hour cell and opens that hour on double-click", () => {
+		const onSlotDoubleClick = vi.fn();
+		renderWithProviders(
+			<WeekView
+				start={new Date(2026, 10, 9)}
+				days={5}
+				hourHeightRem={5}
+				events={[]}
+				onSlotDoubleClick={onSlotDoubleClick}
+			/>,
+		);
+		// Tuesday 10 Nov at 10:00
+		fireEvent.doubleClick(
+			screen.getByRole("button", { name: "New booking: 10/11/2026, 10:00" }),
+		);
+		expect(onSlotDoubleClick).toHaveBeenCalledWith(
+			"2026-11-10T10:00",
+			"2026-11-10T11:00",
+		);
 	});
 });

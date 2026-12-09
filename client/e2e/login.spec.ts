@@ -24,3 +24,19 @@ test("signs in with a password and stays signed in after a reload", async ({
 	await page.reload();
 	await expect(account).toBeVisible();
 });
+
+test("a wrong password shows an error and keeps the user signed out", async ({
+	page,
+}) => {
+	await page.goto("/");
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await page.getByRole("button", { name: "Sign in with password" }).click();
+	await page.getByLabel("Email").fill("admin@localhost");
+	await page.getByLabel("Password").fill("not-the-password");
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+
+	await expect(page.getByText(/Invalid email or password/)).toBeVisible();
+	await expect(page.getByRole("button", { name: "User account" })).toHaveCount(0);
+	const keys = await page.evaluate(() => Object.keys(localStorage));
+	expect(keys).not.toContain("refresh_token");
+});
