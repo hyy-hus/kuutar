@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { CalendarPlus, Lock, Trash2 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { AccessSummary } from "#/components/AccessSummary";
+import { AvailabilityChip } from "#/components/AvailabilityChip";
 import { BackLink } from "#/components/BackLink";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
@@ -12,6 +13,7 @@ import { useAuth, useIsAdmin } from "#/hooks/useAuth";
 import { useCollection } from "#/hooks/useCollections";
 import { useGroups } from "#/hooks/useGroups";
 import { useDeleteResource, useResource } from "#/hooks/useResorces";
+import { useResourceAvailability } from "#/hooks/useResourceAvailability";
 import { getCollectionIcon } from "#/utils/collectionIcons";
 import { summarizeResourceAccess } from "#/utils/resourceAccess";
 
@@ -26,6 +28,7 @@ function ViewResourcePage() {
 	const { id } = Route.useParams();
 	const navigate = useNavigate();
 	const { data: resource, isLoading, isError } = useResource(id);
+	const { availability, now } = useResourceAvailability();
 	const { data: collection } = useCollection(resource?.collection_id ?? "");
 	const CollectionIcon = getCollectionIcon(resource?.collection_icon);
 	const deleteResource = useDeleteResource();
@@ -67,7 +70,7 @@ function ViewResourcePage() {
 				</BackLink>
 			}
 			subtitle={
-				<span className="inline-flex items-center gap-1.5">
+				<span className="inline-flex flex-wrap items-center gap-1.5">
 					<CollectionIcon size={14} aria-hidden="true" className="shrink-0" />
 					{collection ? (
 						<Link
@@ -80,6 +83,10 @@ function ViewResourcePage() {
 					) : (
 						"—"
 					)}
+					<AvailabilityChip
+						availability={availability.get(resource.id)}
+						now={now}
+					/>
 				</span>
 			}
 			actions={

@@ -2,6 +2,7 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNow } from "#/hooks/useNow";
 import {
 	type DaySegment,
 	type EventGrouping,
@@ -37,16 +38,6 @@ interface TimeGridProps {
 	/** Narrowest a column may get before the grid scrolls sideways */
 	minColumnWidth: string;
 	grouping?: EventGrouping;
-}
-
-/** Current time, refreshed every minute */
-function useNow(): Date {
-	const [now, setNow] = useState(() => new Date());
-	useEffect(() => {
-		const timer = setInterval(() => setNow(new Date()), 60000);
-		return () => clearInterval(timer);
-	}, []);
-	return now;
 }
 
 /** Line at the current time, drawn inside today's columns only */

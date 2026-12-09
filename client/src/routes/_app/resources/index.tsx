@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { CheckCircle2, EyeOff, Loader2, Plus, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { AvailabilityChip } from "#/components/AvailabilityChip";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
 import { EmptyState } from "#/components/EmptyState";
@@ -16,16 +17,29 @@ import { StatusChip } from "#/components/StatusChip";
 import { useIsAdmin } from "#/hooks/useAuth";
 import { type Collection, useCollections } from "#/hooks/useCollections";
 import { type Resource, useResources } from "#/hooks/useResorces";
+import { useResourceAvailability } from "#/hooks/useResourceAvailability";
 import { getCollectionIcon } from "#/utils/collectionIcons";
+import type { Availability } from "#/utils/resourceAvailability";
 import { getLocalizedPlainText } from "#/utils/richText";
 
 export const Route = createFileRoute("/_app/resources/")({
 	component: ResourceList,
 });
 
-function ResourceCard({ resource }: { resource: Resource }) {
+function ResourceCard({
+	resource,
+	availability,
+	now,
+}: {
+	resource: Resource;
+	availability?: Availability;
+	now: Date;
+}) {
 	const { t, i18n } = useTranslation();
 	const badges = [
+		availability && availability.kind !== "noBlock" && (
+			<AvailabilityChip key="now" availability={availability} now={now} />
+		),
 		!resource.is_public && (
 			<span
 				key="hidden"
@@ -84,9 +98,13 @@ function ResourceCard({ resource }: { resource: Resource }) {
 function CollectionGroup({
 	collection,
 	resources,
+	availability,
+	now,
 }: {
 	collection?: Collection;
 	resources: Resource[];
+	availability: Map<string, Availability>;
+	now: Date;
 }) {
 	const { t } = useTranslation();
 	const Icon = getCollectionIcon(collection?.icon);
@@ -112,7 +130,11 @@ function CollectionGroup({
 			<ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
 				{resources.map((res) => (
 					<li key={res.id} className="flex min-w-0 flex-col [&>a]:h-full">
-						<ResourceCard resource={res} />
+						<ResourceCard
+							resource={res}
+							availability={availability.get(res.id)}
+							now={now}
+						/>
 					</li>
 				))}
 			</ul>
@@ -125,6 +147,7 @@ function ResourceList() {
 	const { isAdmin } = useIsAdmin();
 	const [query, setQuery] = useState("");
 	const [collectionId, setCollectionId] = useState("");
+	const { availability, now } = useResourceAvailability();
 	const {
 		data: resources,
 		isLoading: loadingResources,
@@ -238,6 +261,8 @@ function ResourceList() {
 						key={g.collection?.id ?? "none"}
 						collection={g.collection}
 						resources={g.resources}
+						availability={availability}
+						now={now}
 					/>
 				))
 			)}

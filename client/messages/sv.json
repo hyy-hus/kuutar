@@ -1028,5 +1028,18 @@
 	"ruuhkaisinTuntiKayttoaste": "mest bokade timmen {{percent}}",
 	"ryhmittely": "Gruppering",
 	"uusiVarausResurssilleAjalle": "Ny bokning: {{resource}}, {{time}}",
-	"eiVapaastiVarattavissa": "Kan inte bokas för valfri tid"
+	"eiVapaastiVarattavissa": "Kan inte bokas för valfri tid",
+	"vapaaAsti": "Ledig till {{time}}",
+	"vapaaLoppupaivan": "Ledig resten av dagen",
+	"vapaaVuoroAsti": "Ledigt pass till {{time}}",
+	"varattuAsti": "Bokad till {{time}}",
+	"rajoitusAsti": "Begränsning till {{time}}",
+	"seuraavaVuoroKlo": "Nästa pass kl. {{time}}",
+	"eiVapaitaVuorojaTanaan": "Inga lediga pass i dag",
+	"vapaaNyt": "Ledig nu",
+	"vapaanaNyt": "Lediga nu",
+	"varaaNyt": "Boka nu",
+	"varattunaJuuriNyt": "{{count}} upptagna just nu",
+	"naytaKalenterissa": "Visa i kalendern",
+	"mikaanResurssiEiVapaana": "Inga resurser är lediga just nu."
 }

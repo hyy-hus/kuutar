@@ -13,8 +13,10 @@ import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
+import { groupResources } from "#/components/calendar/ResourceFilter";
 import { EmptyState } from "#/components/EmptyState";
 import { Footer } from "#/components/Footer";
+import { FreeNowList } from "#/components/FreeNowList";
 import { HighlightedNews } from "#/components/HighlightedNews";
 import { HowToReserve } from "#/components/HowToReserve";
 import { OutlookBadge } from "#/components/OutlookBadge";
@@ -23,18 +25,14 @@ import { PageHeader } from "#/components/PageHeader";
 import { RoundNotice } from "#/components/RoundNotice";
 import { StatusChip } from "#/components/StatusChip";
 import { useAuth, useModeration } from "#/hooks/useAuth";
+import { useCollections } from "#/hooks/useCollections";
 import { useMarkNewsRead, useNewsHighlights } from "#/hooks/useNews";
-import {
-	useMyReservations,
-	usePendingQueue,
-	useReservations,
-} from "#/hooks/useReservations";
+import { useMyReservations, usePendingQueue } from "#/hooks/useReservations";
 import { useResources } from "#/hooks/useResorces";
+import { useResourceAvailability } from "#/hooks/useResourceAvailability";
 import { useOpenRounds } from "#/hooks/useRounds";
-import { currentYearRange } from "#/utils/calendarUtils";
-import { addDays, startOfWeek, useDateFormatter } from "#/utils/date";
+import { addDays, useDateFormatter } from "#/utils/date";
 import { stripOutlookPrefix } from "#/utils/reservationTitle";
-import { getLocalizedPlainText } from "#/utils/richText";
 import { upcomingReservations } from "#/utils/upcomingReservations";
 
 export const Route = createFileRoute("/_app/")({
@@ -42,10 +40,9 @@ export const Route = createFileRoute("/_app/")({
 });
 
 const UPCOMING_LIMIT = 5;
-const RESOURCE_LIMIT = 5;
 
 function HomePage() {
-	const { t, i18n } = useTranslation();
+	const { t } = useTranslation();
 	const { formatRange } = useDateFormatter();
 	const { user } = useAuth();
 	const { data: resources, isLoading: loadingResources } = useResources();
@@ -53,22 +50,6 @@ function HomePage() {
 	const markNewsRead = useMarkNewsRead();
 	// Rounds the user's group can take part in; a booking there is an application
 	const { data: openRounds = [] } = useOpenRounds({ enabled: Boolean(user) });
-
-	// Monday 00:00 up to (not including) next Monday 00:00
-	const currentWeekStart = useMemo(() => startOfWeek(), []);
-	const nextWeekStart = useMemo(
-		() => addDays(currentWeekStart, 7),
-		[currentWeekStart],
-	);
-
-	// This year's reservations, for the most reserved resources this week
-	const yearRange = useMemo(() => currentYearRange(), []);
-
-	const { data: reservations, isLoading: loadingReservations } =
-		useReservations({
-			startDate: yearRange.start.toISOString(),
-			endDate: yearRange.end.toISOString(),
-		});
 
 	// Starts at today's midnight to keep the query key stable through the day;
 	// upcomingReservations does the exact cutoff. The API allows a span of 365 days at most.
@@ -106,35 +87,20 @@ function HomePage() {
 		[resources],
 	);
 
-	const popularResources = useMemo(() => {
-		if (!resources) return [];
-		if (!reservations || reservations.length === 0)
-			return resources.slice(0, RESOURCE_LIMIT);
-
-		const counts = new Map<string, number>();
-
-		reservations.forEach((res) => {
-			res.occurrences?.forEach((occ) => {
-				const occTime = new Date(occ.start_time).getTime();
-				if (
-					occTime >= currentWeekStart.getTime() &&
-					occTime < nextWeekStart.getTime()
-				) {
-					const current = counts.get(occ.resource_id) || 0;
-					counts.set(occ.resource_id, current + 1);
-				}
-			});
-		});
-
-		return [...resources]
-			.map((res) => ({
-				resource: res,
-				weeklyCount: counts.get(res.id) || 0,
-			}))
-			.sort((a, b) => b.weeklyCount - a.weeklyCount)
-			.map((item) => item.resource)
-			.slice(0, RESOURCE_LIMIT);
-	}, [resources, reservations, currentWeekStart, nextWeekStart]);
+	// What is free right now, in the order of the resource filter
+	const {
+		availability,
+		now,
+		isLoading: loadingAvailability,
+	} = useResourceAvailability();
+	const { data: collections } = useCollections();
+	const orderedResources = useMemo(
+		() =>
+			groupResources(resources ?? [], collections ?? []).flatMap(
+				(group) => group.resources,
+			),
+		[resources, collections],
+	);
 
 	const upcomingSection = (
 		<section className="space-y-3">
@@ -227,10 +193,12 @@ function HomePage() {
 		</section>
 	);
 
-	const resourcesSection = (
+	const freeNowSection = (
 		<section className="space-y-3">
 			<div className="flex items-center justify-between gap-2">
-				<h2 className="text-lg font-semibold">{t("resurssit", "Resurssit")}</h2>
+				<h2 className="text-lg font-semibold">
+					{t("vapaanaNyt", "Vapaana nyt")}
+				</h2>
 				<Button variant="ghost" size="sm" asChild>
 					<Link to="/resources">
 						<span>{t("selaaKaikkia", "Selaa kaikkia")}</span>
@@ -239,37 +207,16 @@ function HomePage() {
 				</Button>
 			</div>
 
-			{loadingResources || loadingReservations ? (
+			{loadingResources || loadingAvailability ? (
 				<div className="flex items-center justify-center p-8 text-stone-600 dark:text-stone-400">
 					<Loader2 className="animate-spin" size={18} />
 				</div>
 			) : (
-				<ul className="space-y-2">
-					{popularResources.map((res) => {
-						const description = getLocalizedPlainText(
-							res.description,
-							i18n.language,
-						);
-						return (
-							<li key={res.id}>
-								<Link
-									to="/resources/$id"
-									params={{ id: res.id }}
-									className="focus-ring block rounded-md hover-card border border-line-subtle bg-surface-raised p-3"
-								>
-									<span className="block truncate text-sm font-bold text-stone-900 dark:text-stone-100">
-										{res.name}
-									</span>
-									{description && (
-										<span className="block truncate text-xs text-stone-600 dark:text-stone-400">
-											{description}
-										</span>
-									)}
-								</Link>
-							</li>
-						);
-					})}
-				</ul>
+				<FreeNowList
+					resources={orderedResources}
+					availability={availability}
+					now={now}
+				/>
 			)}
 		</section>
 	);
@@ -329,7 +276,7 @@ function HomePage() {
 
 						<div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
 							<div className="lg:col-span-2">{upcomingSection}</div>
-							{resourcesSection}
+							{freeNowSection}
 						</div>
 					</PageContainer>
 				) : (
@@ -361,7 +308,7 @@ function HomePage() {
 
 						<div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
 							<div className="lg:col-span-2">{upcomingSection}</div>
-							{resourcesSection}
+							{freeNowSection}
 						</div>
 					</PageContainer>
 				)}

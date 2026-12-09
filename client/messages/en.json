@@ -1028,5 +1028,18 @@
 	"ruuhkaisinTuntiKayttoaste": "busiest hour {{percent}}",
 	"ryhmittely": "Group by",
 	"uusiVarausResurssilleAjalle": "New booking: {{resource}}, {{time}}",
-	"eiVapaastiVarattavissa": "Can't be booked for a time of your choice"
+	"eiVapaastiVarattavissa": "Can't be booked for a time of your choice",
+	"vapaaAsti": "Free until {{time}}",
+	"vapaaLoppupaivan": "Free for the rest of the day",
+	"vapaaVuoroAsti": "Free slot until {{time}}",
+	"varattuAsti": "Busy until {{time}}",
+	"rajoitusAsti": "Restricted until {{time}}",
+	"seuraavaVuoroKlo": "Next slot at {{time}}",
+	"eiVapaitaVuorojaTanaan": "No free slots today",
+	"vapaaNyt": "Free now",
+	"vapaanaNyt": "Free now",
+	"varaaNyt": "Book now",
+	"varattunaJuuriNyt": "{{count}} taken right now",
+	"naytaKalenterissa": "Show in calendar",
+	"mikaanResurssiEiVapaana": "No resources are free right now."
 }
