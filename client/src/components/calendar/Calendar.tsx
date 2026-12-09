@@ -346,19 +346,12 @@ export function Calendar({
 				}
 			/>
 
-			{/* Date navigation, then view / length / density, then the resource filter on the right */}
-			<FilterBar
-				className="shrink-0 gap-x-3"
-				actions={
-					<ResourceFilter
-						resources={resources ?? []}
-						collections={collections ?? []}
-						selectedIds={activeResourceIds}
-						onChange={(ids) => onSearchChange({ resources: ids })}
-					/>
-				}
-			>
-				<div className="flex w-full items-center gap-1 md:w-auto">
+			{/*
+			 * Date navigation, then view / length / display settings, then the resource filter.
+			 * On narrow screens they wrap left-aligned; from md up the filter sits on the right.
+			 */}
+			<FilterBar className="shrink-0 gap-x-3">
+				<div className="flex items-center gap-1">
 					<Button
 						variant="outline"
 						size="iconSm"
@@ -390,17 +383,13 @@ export function Calendar({
 						<ChevronRight size={16} />
 					</Button>
 
-					<Button
-						variant="outline"
-						size="sm"
-						className="ml-auto md:ml-0"
-						onClick={goToToday}
-					>
+					<Button variant="outline" size="sm" onClick={goToToday}>
 						{t("tnn", "Tänään")}
 					</Button>
 				</div>
 
-				<div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
+				{/* Its controls wrap one by one, like direct children of the bar */}
+				<div className="contents">
 					<SegmentedControl
 						aria-label={t("nkym", "Näkymä")}
 						value={view}
@@ -451,6 +440,14 @@ export function Calendar({
 						</>
 					)}
 				</div>
+
+				<ResourceFilter
+					className="md:ml-auto"
+					resources={resources ?? []}
+					collections={collections ?? []}
+					selectedIds={activeResourceIds}
+					onChange={(ids) => onSearchChange({ resources: ids })}
+				/>
 			</FilterBar>
 
 			{activeResourceIds.length === 0 && (
