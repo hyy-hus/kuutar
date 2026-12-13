@@ -46,6 +46,7 @@ async fn main() -> anyhow::Result<()> {
 
     kuutar::domains::auth::purge::spawn(db_pool.clone());
     kuutar::domains::outlook_sync::poller::spawn(db_pool.clone(), config.clone());
+    kuutar::domains::feedback::reservation::scheduler::spawn(db_pool.clone(), config.clone());
 
     let app = app(db_pool, config.clone());
 

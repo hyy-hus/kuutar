@@ -70,6 +70,7 @@ export function EmailTemplateEditor({ template }: EmailTemplateEditorProps) {
 		contact_person: t("yhteyshenkilo", "Yhteyshenkilö"),
 		occurrences: t("ajankohdatJaResurssit", "Ajankohdat ja resurssit"),
 		reservation_url: t("varauksenOsoite", "Varauksen osoite"),
+		feedback_url: t("palautelomakkeenOsoite", "Palautelomakkeen osoite"),
 	};
 	const insertables = template.variables.map((name) => ({
 		label: variableLabels[name] ?? name,

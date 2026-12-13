@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"count!\"\n        FROM reservation_feedback f\n        WHERE f.answered_at IS NOT NULL AND f.handled_at IS NULL\n          AND (f.had_issues IS TRUE OR f.had_damage IS TRUE OR f.comments IS NOT NULL)\n          AND ($1 OR EXISTS (\n                SELECT 1 FROM occurrences o\n                WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time\n                  AND o.resource_id = ANY($2)))\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c0133ea7aa8e1674bc60b8b47b63c4cb5e78674ab7c8e892a9ea42cf63520935"
+}

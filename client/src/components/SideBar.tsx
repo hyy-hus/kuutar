@@ -51,7 +51,7 @@ export function SideBar({
 	const { data: unreadNews = 0 } = useUnreadNewsCount({
 		enabled: Boolean(user),
 	});
-	const { data: feedbackCounts } = useFeedbackCounts({ enabled: isAdmin });
+	const { data: feedbackCounts } = useFeedbackCounts({ enabled: isStaff });
 
 	/** Who sees a link: everyone, signed-in users, admins and moderators, or admins only */
 	type Access = "public" | "auth" | "staff" | "admin";
@@ -135,9 +135,12 @@ export function SideBar({
 					to: "/admin/feedback",
 					label: t("palaute", "Palaute"),
 					icon: MessageSquare,
-					access: "admin",
+					// Moderators see the booking feedback on their resources
+					access: "staff",
 					badge: feedbackCounts
-						? feedbackCounts.bug_reports_open + feedbackCounts.surveys_unread
+						? feedbackCounts.bug_reports_open +
+							feedbackCounts.surveys_unread +
+							feedbackCounts.reservation_feedback_open
 						: undefined,
 					badgeText: (count) =>
 						t("avoimiaCount", "{{count}} avointa", { count }),

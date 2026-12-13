@@ -1,15 +1,21 @@
 import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
+import { useIsAdmin } from "#/hooks/useAuth";
 import { useFeedbackCounts } from "#/hooks/useFeedback";
 import { cn } from "#/utils/cn";
 
 const tabClass =
 	"focus-ring inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors";
 
-/** Switches between the feedback pages (bug reports, survey), with their open counts */
+/**
+ * Switches between the feedback pages (bug reports, survey, booking feedback), with their open
+ * counts. Moderators only have the booking feedback, so they see no tabs.
+ */
 export function FeedbackTabs() {
 	const { t } = useTranslation();
+	const { isAdmin } = useIsAdmin();
 	const { data: counts } = useFeedbackCounts({ enabled: true });
+	if (!isAdmin) return null;
 	const tabs = [
 		{
 			to: "/admin/feedback/bugs" as const,
@@ -20,6 +26,11 @@ export function FeedbackTabs() {
 			to: "/admin/feedback/surveys" as const,
 			label: t("tyytyvaisyyskysely", "Tyytyväisyyskysely"),
 			count: counts?.surveys_unread ?? 0,
+		},
+		{
+			to: "/admin/feedback/reservations" as const,
+			label: t("varaustenPalaute", "Varausten palaute"),
+			count: counts?.reservation_feedback_open ?? 0,
 		},
 	];
 	return (

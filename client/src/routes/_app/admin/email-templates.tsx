@@ -53,6 +53,13 @@ function EmailTemplatesPage() {
 				"Lähetetään uudelle käyttäjälle tilin luomisen jälkeen.",
 			),
 		},
+		reservation_feedback_request: {
+			title: t("palautepyynto", "Palautepyyntö"),
+			hint: t(
+				"palautepyyntoKuvaus",
+				"Lähetetään varauksen jälkeisenä aamuna klo 9, kun varausten palaute on käytössä. Toistuvasta varauksesta enintään kerran 30 päivässä.",
+			),
+		},
 	};
 
 	if (isLoading) {

@@ -328,6 +328,8 @@ async fn invalid_input_is_rejected(pool: PgPool) {
             "survey_started_at": null,
             "survey_spread_days": 30,
             "survey_cooldown_days": 90,
+            "reservation_feedback_enabled": false,
+            "reservation_feedback_started_at": null,
         })
     );
 

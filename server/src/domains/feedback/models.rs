@@ -96,6 +96,9 @@ pub struct FeedbackCounts {
     pub bug_reports_open: i64,
     /// Survey answers with written feedback that no admin has read yet (0 for non-admins)
     pub surveys_unread: i64,
+    /// Unhandled booking feedback that reports problems or has comments, on resources the
+    /// requester moderates (all for admins)
+    pub reservation_feedback_open: i64,
 }
 
 /// Feedback settings, admin only
@@ -109,18 +112,25 @@ pub struct FeedbackSettings {
     pub survey_spread_days: i16,
     /// Days before a user who answered or dismissed the survey is asked again
     pub survey_cooldown_days: i16,
+    /// Whether people are asked how their bookings went
+    pub reservation_feedback_enabled: bool,
+    /// When reservation feedback was last switched on; earlier bookings are never asked about
+    pub reservation_feedback_started_at: Option<DateTime<Utc>>,
 }
 
-/// Changes the feedback settings. Switching the survey on starts a new round of first prompts.
-#[derive(Debug, Deserialize, Validate, ToSchema)]
+/// Changes the feedback settings; fields left out keep their value. Switching the survey on
+/// starts a new round of first prompts, and switching reservation feedback on starts asking
+/// about bookings that end from then on.
+#[derive(Debug, Default, Deserialize, Validate, ToSchema)]
 pub struct UpdateFeedbackSettings {
-    pub survey_enabled: bool,
+    pub survey_enabled: Option<bool>,
     /// 0–365
     #[validate(range(min = 0, max = 365))]
-    pub survey_spread_days: i16,
+    pub survey_spread_days: Option<i16>,
     /// 1–730
     #[validate(range(min = 1, max = 730))]
-    pub survey_cooldown_days: i16,
+    pub survey_cooldown_days: Option<i16>,
+    pub reservation_feedback_enabled: Option<bool>,
 }
 
 #[cfg(test)]

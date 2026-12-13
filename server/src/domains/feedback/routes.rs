@@ -4,7 +4,7 @@ use validator::Validate;
 use super::{
     bug_reports,
     models::{FeedbackCounts, FeedbackSettings, UpdateFeedbackSettings},
-    settings, survey,
+    reservation, settings, survey,
 };
 use crate::{
     domains::{
@@ -12,6 +12,7 @@ use crate::{
             AuthState,
             extractor::{AuthUser, RequireAdmin},
         },
+        moderation::viewer::Viewer,
         users::models::Role,
     },
     errors::AppError,
@@ -33,15 +34,23 @@ pub async fn feedback_counts(
     State(state): State<AuthState>,
     user: AuthUser,
 ) -> Result<Json<FeedbackCounts>, AppError> {
+    let viewer = Viewer::load(&state.pool, Some(&user)).await?;
+    let reservation_feedback_open = if viewer.is_staff() {
+        reservation::db::open_count(&state.pool, &(&viewer).into()).await?
+    } else {
+        0
+    };
     if user.role != Role::Admin {
         return Ok(Json(FeedbackCounts {
             bug_reports_open: 0,
             surveys_unread: 0,
+            reservation_feedback_open,
         }));
     }
     Ok(Json(FeedbackCounts {
         bug_reports_open: bug_reports::db::open_count(&state.pool).await?,
         surveys_unread: survey::db::unread_count(&state.pool).await?,
+        reservation_feedback_open,
     }))
 }
 
