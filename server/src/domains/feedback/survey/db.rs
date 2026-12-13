@@ -78,7 +78,7 @@ pub async fn list(pool: &PgPool, query: &SurveyListQuery) -> Result<SurveyPage, 
     let items = sqlx::query_as!(
         SurveyResponse,
         r#"
-        SELECT s.id, s.created_at, s.user_id,
+        SELECT s.id AS "id!", s.created_at AS "created_at!", s.user_id,
                u.name AS "user_name?", u.email AS "user_email?",
                s.rating AS "rating!", s.feedback, s.suggestions,
                s.handled_at, h.name AS "handled_by_name?", s.admin_notes
@@ -135,7 +135,7 @@ pub async fn find(pool: &PgPool, id: Uuid) -> Result<SurveyResponse, AppError> {
     let item = sqlx::query_as!(
         SurveyResponse,
         r#"
-        SELECT s.id, s.created_at, s.user_id,
+        SELECT s.id AS "id!", s.created_at AS "created_at!", s.user_id,
                u.name AS "user_name?", u.email AS "user_email?",
                s.rating AS "rating!", s.feedback, s.suggestions,
                s.handled_at, h.name AS "handled_by_name?", s.admin_notes

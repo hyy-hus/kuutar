@@ -1,0 +1,117 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT o.reservation_id, r.title, o.start_time, max(o.end_time) AS \"end_time!\",\n               json_agg(json_build_object('id', res.id, 'name', res.name) ORDER BY res.name)\n                   AS \"resources!: SqlJson<Vec<FeedbackResource>>\",\n               f.id AS \"feedback_id?\", f.answered_at, f.dismissed_at, f.rating\n        FROM occurrences o\n        JOIN reservations r ON r.id = o.reservation_id\n        JOIN resources res ON res.id = o.resource_id\n        LEFT JOIN reservation_feedback f\n            ON f.reservation_id = o.reservation_id AND f.start_time = o.start_time\n        WHERE r.user_id = $1 AND r.status = 'confirmed' AND r.deleted_at IS NULL\n          AND o.start_time < $2\n        GROUP BY o.reservation_id, r.id, o.start_time, f.id\n        HAVING max(o.end_time) <= $2\n        ORDER BY max(o.end_time) DESC, o.reservation_id\n        LIMIT $3 OFFSET $4\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reservation_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "occurrences",
+            "name": "reservation_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "start_time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "occurrences",
+            "name": "start_time"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "end_time!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "resources!: SqlJson<Vec<FeedbackResource>>",
+        "type_info": "Json",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "feedback_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "answered_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "answered_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "dismissed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "dismissed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "rating",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "rating"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null,
+      false,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "7f4ea08c9e4baf48541b654e08dceeb3a194f94b3dc0522123330ca81c396456"
+}

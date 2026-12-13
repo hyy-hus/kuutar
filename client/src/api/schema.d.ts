@@ -961,6 +961,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reservations/me/past": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /reservations/me/past */
+        get: operations["list_my_past_bookings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reservations/{id}": {
         parameters: {
             query?: never;
@@ -1465,6 +1482,11 @@ export interface components {
             imported_count: number;
             reservation_ids: string[];
         };
+        /**
+         * @description Where the feedback on a booking stands
+         * @enum {string}
+         */
+        BookingFeedbackState: "open" | "answered" | "dismissed";
         BookingSettings: {
             /** @description The default booking window of every resource that has no window of its own */
             booking_window: components["schemas"]["WindowRule"];
@@ -1803,6 +1825,7 @@ export interface components {
         };
         /** @description A booking its owner is asked about */
         FeedbackRequest: {
+            answer?: null | components["schemas"]["OwnAnswer"];
             /** @description Already answered (only when fetched by id, e.g. from the email link) */
             answered: boolean;
             /** @description Dismissed without answering */
@@ -2093,6 +2116,50 @@ export interface components {
             resource_id: string;
             /** Format: date-time */
             start_time: string;
+        };
+        /** @description What the booker answered, as they see it */
+        OwnAnswer: {
+            /** Format: date-time */
+            answered_at: string;
+            /** Format: int32 */
+            attendee_count?: number | null;
+            comments?: string | null;
+            damage_description?: string | null;
+            had_damage?: boolean | null;
+            had_issues?: boolean | null;
+            issue_description?: string | null;
+            issue_resource_ids: string[];
+            /** Format: int32 */
+            rating: number;
+        };
+        PastBooking: {
+            /** Format: date-time */
+            end_time: string;
+            feedback?: null | components["schemas"]["PastBookingFeedback"];
+            /** Format: uuid */
+            reservation_id: string;
+            resources: components["schemas"]["FeedbackResource"][];
+            /** Format: date-time */
+            start_time: string;
+            title: string;
+        };
+        PastBookingFeedback: {
+            /**
+             * Format: uuid
+             * @description The feedback request
+             */
+            id: string;
+            /**
+             * Format: int32
+             * @description Only when answered
+             */
+            rating?: number | null;
+            state: components["schemas"]["BookingFeedbackState"];
+        };
+        PastBookingPage: {
+            items: components["schemas"]["PastBooking"][];
+            /** Format: int64 */
+            total: number;
         };
         PortableOccurrenceImport: {
             /** Format: date-time */
@@ -5783,6 +5850,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReservationWithOccurrences"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_my_past_bookings: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requester's ended bookings, newest first, with their feedback */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PastBookingPage"];
                 };
             };
             /** @description Unauthorized */

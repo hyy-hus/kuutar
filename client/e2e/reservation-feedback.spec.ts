@@ -62,6 +62,12 @@ test("a member tells how a booking went and the admin handles it", async ({
 	await expect(memberPage.getByRole("heading", { name: "Home" })).toBeVisible();
 	await expect(card).toHaveCount(0);
 
+	// The answer is kept with the booking in My bookings → Past
+	await memberPage.goto("/reservations?tab=past");
+	await memberPage.getByRole("button", { name: "Show your answer" }).click();
+	await expect(memberPage.getByText(damage)).toBeVisible();
+	await expect(memberPage.getByText("12 attendees")).toBeVisible();
+
 	// The admin sees it among the open answers and handles it
 	await page.goto("/admin/feedback/reservations");
 	await page.getByLabel("Search answers").fill(suffix);

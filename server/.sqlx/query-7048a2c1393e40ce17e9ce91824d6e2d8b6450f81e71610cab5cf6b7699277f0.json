@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT f.id, f.reservation_id, r.title, f.start_time, f.end_time,\n               (SELECT coalesce(json_agg(json_build_object('id', res.id, 'name', res.name)\n                                         ORDER BY res.name), '[]'::json)\n                FROM occurrences o JOIN resources res ON res.id = o.resource_id\n                WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time)\n                   AS \"resources!: Json<Vec<FeedbackResource>>\",\n               false AS \"answered!\", false AS \"dismissed!\"\n        FROM reservation_feedback f\n        JOIN reservations r ON r.id = f.reservation_id\n        WHERE f.user_id = $1 AND f.answered_at IS NULL AND f.dismissed_at IS NULL\n          AND f.end_time > $2 AND f.end_time <= $3\n          AND r.status = 'confirmed' AND r.deleted_at IS NULL\n        ORDER BY f.end_time DESC\n        LIMIT 20\n        ",
+  "query": "\n        SELECT f.id, f.reservation_id, r.title, f.start_time, f.end_time,\n               (SELECT coalesce(json_agg(json_build_object('id', res.id, 'name', res.name)\n                                         ORDER BY res.name), '[]'::json)\n                FROM occurrences o JOIN resources res ON res.id = o.resource_id\n                WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time)\n                   AS \"resources!: Json<Vec<FeedbackResource>>\",\n               false AS \"answered!\", false AS \"dismissed!\",\n               NULL::json AS \"answer: Json<OwnAnswer>\"\n        FROM reservation_feedback f\n        JOIN reservations r ON r.id = f.reservation_id\n        WHERE f.user_id = $1 AND f.answered_at IS NULL AND f.dismissed_at IS NULL\n          AND f.end_time > $2 AND f.end_time <= $3\n          AND r.status = 'confirmed' AND r.deleted_at IS NULL\n        ORDER BY f.end_time DESC\n        LIMIT 20\n        ",
   "describe": {
     "columns": [
       {
@@ -75,6 +75,12 @@
         "name": "dismissed!",
         "type_info": "Bool",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "answer: Json<OwnAnswer>",
+        "type_info": "Json",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -92,8 +98,9 @@
       false,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "889c7ed9ced988709401c22ec4101c2ef063053741e3d4e1dc82e8cc8773c793"
+  "hash": "7048a2c1393e40ce17e9ce91824d6e2d8b6450f81e71610cab5cf6b7699277f0"
 }

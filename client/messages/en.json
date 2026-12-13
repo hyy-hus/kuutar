@@ -1201,5 +1201,14 @@
 	"varaajanPalaute": "Booker's feedback ({{count}})",
 	"palautelomakkeenOsoite": "Feedback form link",
 	"palautepyynto": "Feedback request",
-	"palautepyyntoKuvaus": "Sent at 9:00 the morning after a booking when booking feedback is on. At most once every 30 days for a recurring booking."
+	"palautepyyntoKuvaus": "Sent at 9:00 the morning after a booking when booking feedback is on. At most once every 30 days for a recurring booking.",
+	"odottaaPalautetta": "Awaiting feedback",
+	"annaPalaute": "Give feedback",
+	"naytaVastauksesi": "Show your answer",
+	"eiTuleviaVarauksia": "No upcoming bookings",
+	"eiMenneitaVarauksia": "No past bookings",
+	"tulevat": "Upcoming",
+	"menneet": "Past",
+	"menneetOdottaaPalautetta_one": "Past ({{count}} awaiting feedback)",
+	"menneetOdottaaPalautetta_other": "Past ({{count}} awaiting feedback)"
 }

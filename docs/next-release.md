@@ -8,6 +8,8 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 - Tyytyväisyyskysely: kaikille, joilla on ollut varaus, näytetään etusivulla kysely, jossa pyydetään arvosanaa 1–5 sekä vapaata palautetta ja toiveita. Kysely ei näy kaikille yhtä aikaa: kullekin arvotaan oma ajankohta valitun jakson ajalta (oletuksena 30 päivää), ja samalta käyttäjältä kysytään uudelleen aikaisintaan valitun välin jälkeen (oletuksena 90 päivää). Ylläpito ottaa kyselyn käyttöön kohdassa Palaute → Tyytyväisyyskysely (oletuksena pois päältä) ja näkee siellä arvosanojen jakauman ja vastaukset. (#195)
 - Palaute varauksista: varauksen päätyttyä varaajan etusivulle tulee kysymys siitä, miten varaus meni (arvosana 1–5), montako osallistujaa oli, oliko tilassa tai välineissä ongelmia ja menikö jotain rikki. Seuraavana aamuna klo 9 lähtee lisäksi sähköposti, toistuvasta varauksesta enintään kerran 30 päivässä. Ylläpito ja tilojen moderaattorit näkevät vastaukset kohdassa Palaute → Varausten palaute ja varauksen sivulla, sekä tilakohtaiset keskiarvot. Ylläpito ottaa toiminnon käyttöön samalla sivulla (oletuksena pois päältä); sähköpostin tekstiä voi muokata sähköpostipohjissa. (#196)
 
+- Omat varaukset jakautuu välilehtiin Tulevat ja Menneet. Tulevat näyttää kaikki tulevat varaukset ilman kuukausittaista selaamista, ja Menneet listaa päättyneet varaukset uusimmasta alkaen. Menneissä näkyy kunkin varauksen palaute: odottavan palautteen voi antaa suoraan listalta (myös ohitetun tai yli kaksi viikkoa vanhan), ja annetun vastauksen voi katsoa. (#PR)
+
 ## Korjattua
 
 ## Huomioitavaa päivitettäessä

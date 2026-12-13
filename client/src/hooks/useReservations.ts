@@ -52,6 +52,8 @@ export const reservationKeys = {
 	list: (params: ReservationFilterParams) =>
 		[...reservationKeys.lists(), params] as const,
 	myLists: () => [...reservationKeys.all, "my-list"] as const,
+	myPast: (limit: number) =>
+		[...reservationKeys.all, "my-past", limit] as const,
 	myList: (params: ReservationFilterParams) =>
 		[...reservationKeys.myLists(), params] as const,
 	details: () => [...reservationKeys.all, "detail"] as const,
@@ -492,4 +494,27 @@ export function exportReservationsToPortableJson(
 	link.download = `reservations-export-${formatYYYYMMDD(new Date())}.json`;
 	link.click();
 	URL.revokeObjectURL(url);
+}
+
+export type PastBooking = components["schemas"]["PastBooking"];
+
+/** The signed-in user's ended bookings, newest first, with their feedback; the first `limit` */
+export function usePastBookings(limit: number) {
+	return useQuery({
+		queryKey: reservationKeys.myPast(limit),
+		queryFn: async () => {
+			const { data, error } = await api.GET("/reservations/me/past", {
+				params: { query: { limit } },
+			});
+			if (error || !data)
+				throw new Error(
+					i18next.t(
+						"omienVaraustenHakuEpaonnistui",
+						"Omien varausten hakeminen epäonnistui.",
+					),
+				);
+			return data;
+		},
+		placeholderData: (previous) => previous,
+	});
 }

@@ -28,24 +28,35 @@ function Field({ label, text }: { label: string; text: string }) {
 	);
 }
 
-export interface BookingFeedbackAnswerProps {
-	item: ReservationFeedback;
-	/** Show the booking's title (left out where the page is already about the booking) */
-	showTitle?: boolean;
+/** The answer itself, as both the booker and staff see it */
+export interface FeedbackAnswerData {
+	rating: number;
+	attendee_count?: number | null;
+	had_issues?: boolean | null;
+	issue_description?: string | null;
+	issue_resource_ids: string[];
+	had_damage?: boolean | null;
+	damage_description?: string | null;
+	comments?: string | null;
 }
 
-/**
- * What a booker said about one booking: rating, people, problems and damage, comments. Staff
- * see it on the feedback page and on the reservation page.
- */
-export function BookingFeedbackAnswer({
-	item,
-	showTitle = true,
-}: BookingFeedbackAnswerProps) {
+export interface FeedbackAnswerFieldsProps {
+	answer: FeedbackAnswerData;
+	/** The booking's resources, to name where the problems were */
+	resources: { id: string; name: string }[];
+	/** Shown between the chips and the texts, e.g. when and who */
+	meta?: React.ReactNode;
+}
+
+/** Rating, problem and damage chips, attendees, then the written answers */
+export function FeedbackAnswerFields({
+	answer,
+	resources,
+	meta,
+}: FeedbackAnswerFieldsProps) {
 	const { t } = useTranslation();
-	const { formatRange, formatWeekdayShort } = useDateFormatter();
-	const names = new Map(item.resources.map((r) => [r.id, r.name]));
-	const issuePlaces = item.issue_resource_ids
+	const names = new Map(resources.map((r) => [r.id, r.name]));
+	const issuePlaces = answer.issue_resource_ids
 		.map((id) => names.get(id))
 		.filter(Boolean)
 		.join(", ");
@@ -53,47 +64,34 @@ export function BookingFeedbackAnswer({
 	return (
 		<div className="space-y-2">
 			<div className="flex flex-wrap items-center gap-2">
-				<RatingChip rating={item.rating} />
-				{item.had_damage && (
+				<RatingChip rating={answer.rating} />
+				{answer.had_damage && (
 					<StatusChip variant="danger" icon={Wrench}>
 						{t("jotainRikki", "Jotain rikki")}
 					</StatusChip>
 				)}
-				{item.had_issues && (
+				{answer.had_issues && (
 					<StatusChip variant="warning" icon={AlertTriangle}>
 						{t("ongelmia", "Ongelmia")}
 					</StatusChip>
 				)}
-				{item.attendee_count != null && (
+				{answer.attendee_count != null && (
 					<span className="inline-flex items-center gap-1 text-xs text-stone-700 dark:text-stone-300">
 						<Users size={14} aria-hidden="true" />
 						{t("osallistujiaCount", "{{count}} osallistujaa", {
-							count: item.attendee_count,
+							count: answer.attendee_count,
 						})}
 					</span>
 				)}
 			</div>
-			<p className="text-xs text-stone-600 dark:text-stone-400">
-				{showTitle && (
-					<span className="font-medium text-stone-900 dark:text-stone-100">
-						{item.title}
-						{" · "}
-					</span>
-				)}
-				{formatWeekdayShort(item.start_time)}{" "}
-				{formatRange(item.start_time, item.end_time)}
-				{item.resources.length > 0 &&
-					` · ${item.resources.map((r) => r.name).join(", ")}`}
-				{" · "}
-				{item.user_name || t("poistettuKayttaja", "Poistettu käyttäjä")}
-			</p>
-			{item.damage_description && (
+			{meta}
+			{answer.damage_description && (
 				<Field
 					label={t("mikaMeniRikki", "Mikä meni rikki?")}
-					text={item.damage_description}
+					text={answer.damage_description}
 				/>
 			)}
-			{(item.issue_description || issuePlaces) && (
+			{(answer.issue_description || issuePlaces) && (
 				<Field
 					label={
 						issuePlaces
@@ -102,15 +100,58 @@ export function BookingFeedbackAnswer({
 								})
 							: t("ongelmat", "Ongelmat")
 					}
-					text={item.issue_description ?? "–"}
+					text={answer.issue_description ?? "–"}
 				/>
 			)}
-			{item.comments && (
+			{answer.comments && (
 				<Field
 					label={t("muutaPalautetta", "Muuta palautetta")}
-					text={item.comments}
+					text={answer.comments}
 				/>
 			)}
+		</div>
+	);
+}
+
+export interface BookingFeedbackAnswerProps {
+	item: ReservationFeedback;
+	/** Show the booking's title (left out where the page is already about the booking) */
+	showTitle?: boolean;
+}
+
+/**
+ * What a booker said about one booking, with when and who, and the staff notes. Staff see it
+ * on the feedback page and on the reservation page.
+ */
+export function BookingFeedbackAnswer({
+	item,
+	showTitle = true,
+}: BookingFeedbackAnswerProps) {
+	const { t } = useTranslation();
+	const { formatRange, formatWeekdayShort } = useDateFormatter();
+
+	return (
+		<div className="space-y-2">
+			<FeedbackAnswerFields
+				answer={item}
+				resources={item.resources}
+				meta={
+					<p className="text-xs text-stone-600 dark:text-stone-400">
+						{showTitle && (
+							<span className="font-medium text-stone-900 dark:text-stone-100">
+								{item.title}
+								{" · "}
+							</span>
+						)}
+						{formatWeekdayShort(item.start_time)}{" "}
+						{formatRange(item.start_time, item.end_time)}
+						{item.resources.length > 0 &&
+							` · ${item.resources.map((r) => r.name).join(", ")}`}
+						{" · "}
+						{item.user_name || t("poistettuKayttaja", "Poistettu käyttäjä")}
+					</p>
+				}
+			/>
 			{item.admin_notes && (
 				<Field
 					label={t("yllapidonMuistiinpanot", "Ylläpidon muistiinpanot")}

@@ -178,6 +178,24 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
         "{problems} {handled} {dismissed}"
     );
     assert_eq!(dev_open, 2, "the dev user should have open requests");
+    // ...and a history of their own: answered, skipped, never asked, and bookings ahead
+    let (dev_answered, dev_dismissed, dev_not_asked, dev_upcoming): (i64, i64, i64, i64) =
+        sqlx::query_as(
+            "WITH b AS (SELECT o.reservation_id, o.start_time, max(o.end_time) AS end_time \
+                        FROM occurrences o JOIN reservations r ON r.id = o.reservation_id \
+                        JOIN users u ON u.id = r.user_id AND u.email = 'user@example.test' \
+                        GROUP BY o.reservation_id, o.start_time) \
+             SELECT COUNT(*) FILTER (WHERE f.answered_at IS NOT NULL), \
+                    COUNT(*) FILTER (WHERE f.dismissed_at IS NOT NULL), \
+                    COUNT(*) FILTER (WHERE f.id IS NULL AND b.end_time < TIMESTAMPTZ '2026-11-11 12:00 Europe/Helsinki'), \
+                    COUNT(*) FILTER (WHERE b.start_time > TIMESTAMPTZ '2026-11-11 12:00 Europe/Helsinki') \
+             FROM b LEFT JOIN reservation_feedback f \
+                 ON f.reservation_id = b.reservation_id AND f.start_time = b.start_time",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(dev_answered >= 2 && dev_dismissed >= 1 && dev_not_asked >= 1 && dev_upcoming >= 1);
     assert_eq!(orphans, 0);
     for visibility in ["public", "users", "groups"] {
         let n: i64 = sqlx::query_scalar(

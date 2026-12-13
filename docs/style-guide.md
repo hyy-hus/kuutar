@@ -90,6 +90,11 @@ There is no divider under the header.
 A `PageHeader` with a count subtitle and a primary "Lisää …" action, then a grid of `EntityCard`s
 (`grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3`) or a stacked list. When there is nothing to show, use `EmptyState`.
 
+When one list has views that differ in kind rather than in a filter (Omat varaukset: Tulevat /
+Menneet), switch them with a `SegmentedControl role="tablist"` under the header, kept in a `tab`
+search param so the view can be linked. Its `dot` marks a view that needs the user (past bookings
+waiting for feedback).
+
 ![Collections list](screenshots/pages/collections.png)
 
 `EntityCard` rules:
@@ -194,7 +199,10 @@ never a global banner, modal or popup. `SurveyCard` is the pattern: the question
 kiitos" that counts as an answer for the cooldown, and an `<output>` thank-you in place of the
 form. `BookingFeedbackCard` follows it for bookings: the booking's time and resources under the
 question, and follow-up questions as yes/no pairs that reveal their text field only on "Kyllä".
-On the home page several cards stack, at most three before a "Näytä N muuta" button.
+On the home page several cards stack, at most three before a "Näytä N muuta" button. Past
+bookings (`PastBookingRow`) show the same state for good: "Odottaa palautetta" with an "Anna
+palaute" button that opens the card inline, the rating chip and "Näytä vastauksesi" once answered,
+and nothing when no feedback was asked.
 
 ### Unread state
 

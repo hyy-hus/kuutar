@@ -3,9 +3,9 @@ use sqlx::{PgPool, types::Json};
 use uuid::Uuid;
 
 use super::models::{
-    FeedbackRequest, FeedbackResource, NormalizedAnswer, PENDING_DAYS, ReservationFeedback,
-    ReservationFeedbackAnswer, ReservationFeedbackListQuery, ReservationFeedbackPage,
-    ResourceFeedbackSummary,
+    FeedbackRequest, FeedbackResource, NormalizedAnswer, OwnAnswer, PENDING_DAYS,
+    ReservationFeedback, ReservationFeedbackAnswer, ReservationFeedbackListQuery,
+    ReservationFeedbackPage, ResourceFeedbackSummary,
 };
 use crate::{
     domains::{
@@ -47,7 +47,8 @@ pub async fn pending_for_user(
                 FROM occurrences o JOIN resources res ON res.id = o.resource_id
                 WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time)
                    AS "resources!: Json<Vec<FeedbackResource>>",
-               false AS "answered!", false AS "dismissed!"
+               false AS "answered!", false AS "dismissed!",
+               NULL::json AS "answer: Json<OwnAnswer>"
         FROM reservation_feedback f
         JOIN reservations r ON r.id = f.reservation_id
         WHERE f.user_id = $1 AND f.answered_at IS NULL AND f.dismissed_at IS NULL
@@ -79,7 +80,14 @@ pub async fn find_request(
                 WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time)
                    AS "resources!: Json<Vec<FeedbackResource>>",
                f.answered_at IS NOT NULL AS "answered!",
-               f.dismissed_at IS NOT NULL AS "dismissed!"
+               f.dismissed_at IS NOT NULL AS "dismissed!",
+               CASE WHEN f.answered_at IS NOT NULL THEN json_build_object(
+                   'answered_at', f.answered_at, 'rating', f.rating,
+                   'attendee_count', f.attendee_count, 'had_issues', f.had_issues,
+                   'issue_description', f.issue_description,
+                   'issue_resource_ids', f.issue_resource_ids,
+                   'had_damage', f.had_damage, 'damage_description', f.damage_description,
+                   'comments', f.comments) END AS "answer: Json<OwnAnswer>"
         FROM reservation_feedback f
         JOIN reservations r ON r.id = f.reservation_id
         WHERE f.id = $1 AND r.deleted_at IS NULL
@@ -99,6 +107,7 @@ pub async fn find_request(
             resources: row.resources,
             answered: row.answered,
             dismissed: row.dismissed,
+            answer: row.answer,
         },
         row.user_id,
     ))

@@ -1652,7 +1652,8 @@ async fn seed_survey_responses(
     for i in 0..total {
         // Skip the dev accounts so they can still be asked
         let user = &users[4 + (i * 3) % (users.len() - 4)];
-        let created_at = now - Duration::days(rng.range(1, 180)) - Duration::minutes(rng.range(0, 600));
+        let created_at =
+            now - Duration::days(rng.range(1, 180)) - Duration::minutes(rng.range(0, 600));
         if i % 7 == 6 {
             sqlx::query(
                 "INSERT INTO survey_responses (user_id, outcome, created_at) VALUES ($1, 'dismissed', $2)",
@@ -1671,7 +1672,8 @@ async fn seed_survey_responses(
             };
             let feedback = rng.chance(45).then(|| *rng.pick(FEEDBACK));
             let suggestions = rng.chance(30).then(|| *rng.pick(SUGGESTIONS));
-            let read = (feedback.is_some() || suggestions.is_some()) && created_at < now - Duration::days(30);
+            let read = (feedback.is_some() || suggestions.is_some())
+                && created_at < now - Duration::days(30);
             sqlx::query(
                 "INSERT INTO survey_responses (user_id, outcome, rating, feedback, suggestions, \
                  created_at, handled_at, handled_by) VALUES ($1, 'answered', $2, $3, $4, $5, $6, $7)",
@@ -1693,8 +1695,9 @@ async fn seed_survey_responses(
 
 /// Post-reservation feedback for bookings that ended in the last two months: answers (some
 /// reporting problems or damage, some handled), dismissals and open requests. The dev user
-/// (`users[1]`) gets two bookings of their own that ended in the last few days, left open, so
-/// the front-page cards show once reservation feedback is switched on.
+/// (`users[1]`) gets a history of their own: two recent bookings left open, so the front-page
+/// cards show once reservation feedback is switched on, older answered and skipped ones, some
+/// from before feedback was asked, and two upcoming bookings.
 async fn seed_reservation_feedback(
     tx: &mut Transaction<'_, Postgres>,
     rng: &mut Rng,
@@ -1721,11 +1724,36 @@ async fn seed_reservation_feedback(
         "Great space for our meetup.",
     ];
 
-    // Two ended bookings for the dev user, on resources that are free at those times
+    // The dev user's own history, on resources that are free at those times: two recent
+    // bookings left open (the home-page cards), older ones answered or skipped, some from
+    // before feedback was asked, and a couple ahead (one waiting for approval)
+    #[derive(Clone, Copy, PartialEq)]
+    enum Dev {
+        Open,
+        Answered,
+        AnsweredWithProblem,
+        Dismissed,
+        NotAsked,
+        Upcoming,
+        Pending,
+    }
     let dev = &users[1];
-    let mut dev_bookings = vec![];
-    for (days_ago, title) in [(1, "Hallituksen kokous"), (3, "Lautapeli-ilta")] {
-        let day = (now - Duration::days(days_ago)).with_timezone(&Helsinki).date_naive();
+    let plan: [(i64, &str, i64, Dev); 9] = [
+        (1, "Hallituksen kokous", 2, Dev::Open),
+        (3, "Lautapeli-ilta", 1, Dev::Open),
+        (9, "Opintopiiri", 1, Dev::Answered),
+        (16, "Saunailta", 1, Dev::AnsweredWithProblem),
+        (23, "Kerhon kokous", 1, Dev::Dismissed),
+        (75, "Syyskauden avajaiset", 2, Dev::NotAsked),
+        (110, "Vuosikokous", 1, Dev::NotAsked),
+        (-4, "Leffailta", 1, Dev::Upcoming),
+        (-12, "Joulupuurot", 1, Dev::Pending),
+    ];
+    let mut count = 0;
+    for (days_ago, title, resource_count, kind) in plan {
+        let day = (now - Duration::days(days_ago))
+            .with_timezone(&Helsinki)
+            .date_naive();
         let start = Helsinki
             .from_local_datetime(&day.and_hms_opt(17, 0, 0).unwrap())
             .unwrap()
@@ -1739,19 +1767,25 @@ async fn seed_reservation_feedback(
         )
         .bind(start)
         .bind(end)
-        .bind(if days_ago == 1 { 2_i64 } else { 1 })
+        .bind(resource_count)
         .fetch_all(&mut **tx)
         .await?;
         if resources.is_empty() {
             continue;
         }
+        let status = if kind == Dev::Pending {
+            "pending"
+        } else {
+            "confirmed"
+        };
         let id: Uuid = sqlx::query_scalar(
             "INSERT INTO reservations (user_id, title, status, created_at) \
-             VALUES ($1, $2, 'confirmed', $3) RETURNING id",
+             VALUES ($1, $2, $3::reservation_status, $4) RETURNING id",
         )
         .bind(dev.id)
         .bind(title)
-        .bind(start - Duration::days(10))
+        .bind(status)
+        .bind((start - Duration::days(10)).min(now))
         .fetch_one(&mut **tx)
         .await?;
         for resource in &resources {
@@ -1766,18 +1800,30 @@ async fn seed_reservation_feedback(
             .execute(&mut **tx)
             .await?;
         }
-        dev_bookings.push((id, start, end));
-    }
-    let mut count = 0;
-    for (id, start, end) in &dev_bookings {
+        if matches!(kind, Dev::NotAsked | Dev::Upcoming | Dev::Pending) {
+            continue;
+        }
+        let answered = matches!(kind, Dev::Answered | Dev::AnsweredWithProblem);
+        let problem = kind == Dev::AnsweredWithProblem;
         sqlx::query(
-            "INSERT INTO reservation_feedback (reservation_id, start_time, end_time, user_id, created_at) \
-             VALUES ($1, $2, $3, $4, $3)",
+            "INSERT INTO reservation_feedback (reservation_id, start_time, end_time, user_id, \
+             created_at, emailed_at, answered_at, dismissed_at, rating, attendee_count, \
+             had_issues, issue_description, had_damage, comments) \
+             VALUES ($1, $2, $3, $4, $3, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
         )
         .bind(id)
         .bind(start)
         .bind(end)
         .bind(dev.id)
+        .bind((days_ago > 1).then(|| end + Duration::hours(14)))
+        .bind(answered.then(|| end + Duration::hours(16)))
+        .bind((kind == Dev::Dismissed).then(|| end + Duration::hours(16)))
+        .bind(answered.then_some(if problem { 3_i16 } else { 5 }))
+        .bind(answered.then_some(if problem { 6 } else { 14 }))
+        .bind(answered.then_some(problem))
+        .bind(problem.then_some("Saunan kiuas ei lämmennyt kunnolla."))
+        .bind(answered.then_some(false))
+        .bind((kind == Dev::Answered).then_some("Kaikki sujui hyvin, kiitos!"))
         .execute(&mut **tx)
         .await?;
         count += 1;
