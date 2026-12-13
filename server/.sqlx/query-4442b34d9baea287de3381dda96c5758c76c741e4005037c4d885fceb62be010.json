@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"count!\"\n        FROM reservation_feedback f\n        JOIN reservations r ON r.id = f.reservation_id\n        LEFT JOIN users u ON u.id = f.user_id\n        WHERE f.answered_at IS NOT NULL\n          AND ($1 OR EXISTS (\n                SELECT 1 FROM occurrences o\n                WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time\n                  AND o.resource_id = ANY($2)))\n          AND ($3::bool IS NULL OR (f.handled_at IS NOT NULL) = $3)\n          AND (NOT $4 OR f.had_issues IS TRUE OR f.had_damage IS TRUE)\n          AND ($5::uuid IS NULL OR EXISTS (\n                SELECT 1 FROM occurrences o\n                WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time\n                  AND o.resource_id = $5))\n          AND ($6::text IS NULL OR r.title ILIKE $6 OR u.name ILIKE $6\n               OR f.issue_description ILIKE $6 OR f.damage_description ILIKE $6\n               OR f.comments ILIKE $6)\n          AND ($7::uuid IS NULL OR f.reservation_id = $7)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "UuidArray",
+        "Bool",
+        "Bool",
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4442b34d9baea287de3381dda96c5758c76c741e4005037c4d885fceb62be010"
+}

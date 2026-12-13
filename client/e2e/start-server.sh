@@ -27,6 +27,8 @@ export S3_ENDPOINT="http://127.0.0.1:9"
 export S3_REGION="eu-north-1"
 export AWS_ACCESS_KEY_ID="e2e"
 export AWS_SECRET_ACCESS_KEY="e2e"
+# Make booking feedback requests within seconds of a booking ending
+export FEEDBACK_SCHEDULER_SECONDS=2
 
 cd "$(dirname "$0")/../../server"
 

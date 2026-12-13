@@ -99,6 +99,10 @@ pub struct Config {
     #[arg(long, env = "GRAPH_POLL_SECONDS", default_value_t = 60)]
     pub graph_poll_seconds: u64,
 
+    /// How often the reservation feedback scheduler makes requests and sends the emails
+    #[arg(long, env = "FEEDBACK_SCHEDULER_SECONDS", default_value_t = 600)]
+    pub feedback_scheduler_seconds: u64,
+
     #[arg(
         long,
         env = "GRAPH_BASE_URL",

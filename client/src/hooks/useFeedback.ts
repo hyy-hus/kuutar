@@ -15,6 +15,12 @@ export type SurveySummary = components["schemas"]["SurveySummary"];
 export type FeedbackSettings = components["schemas"]["FeedbackSettings"];
 export type UpdateFeedbackSettings =
 	components["schemas"]["UpdateFeedbackSettings"];
+export type FeedbackRequest = components["schemas"]["FeedbackRequest"];
+export type ReservationFeedbackAnswer =
+	components["schemas"]["ReservationFeedbackAnswer"];
+export type ReservationFeedback = components["schemas"]["ReservationFeedback"];
+export type ResourceFeedbackSummary =
+	components["schemas"]["ResourceFeedbackSummary"];
 
 export interface FeedbackListParams {
 	status: HandledFilter;
@@ -37,7 +43,24 @@ export const feedbackKeys = {
 		[...feedbackKeys.surveys(), "list", params] as const,
 	surveySummary: (from: string) =>
 		[...feedbackKeys.surveys(), "summary", from] as const,
+	requests: () => [...feedbackKeys.all, "requests"] as const,
+	pendingRequests: () => [...feedbackKeys.requests(), "pending"] as const,
+	request: (id: string) => [...feedbackKeys.requests(), "detail", id] as const,
+	bookings: () => [...feedbackKeys.all, "bookings"] as const,
+	bookingList: (params: BookingFeedbackListParams) =>
+		[...feedbackKeys.bookings(), "list", params] as const,
+	bookingSummary: (days: number) =>
+		[...feedbackKeys.bookings(), "summary", days] as const,
 };
+
+export interface BookingFeedbackListParams {
+	status: HandledFilter;
+	problemsOnly?: boolean;
+	resourceId?: string;
+	reservationId?: string;
+	q?: string;
+	limit?: number;
+}
 
 export interface SurveyListParams {
 	status: HandledFilter;
@@ -291,6 +314,154 @@ export function useUpdateFeedbackSettings() {
 		onSuccess: (saved) => {
 			queryClient.setQueryData(feedbackKeys.settings(), saved);
 			queryClient.invalidateQueries({ queryKey: feedbackKeys.surveyPrompt() });
+			queryClient.invalidateQueries({ queryKey: feedbackKeys.requests() });
+		},
+	});
+}
+
+/** The signed-in user's ended bookings that wait for feedback; a failed check shows none */
+export function useFeedbackRequests({ enabled }: { enabled: boolean }) {
+	return useQuery({
+		queryKey: feedbackKeys.pendingRequests(),
+		queryFn: async () => {
+			const { data } = await api.GET("/feedback/reservation-requests");
+			return data ?? [];
+		},
+		enabled,
+		staleTime: 1000 * 60 * 10,
+	});
+}
+
+/** One of the user's own requests, e.g. from the email link */
+export function useFeedbackRequest(id: string | undefined) {
+	return useQuery({
+		queryKey: feedbackKeys.request(id ?? ""),
+		queryFn: async () => {
+			const { data, error } = await api.GET(
+				"/feedback/reservation-requests/{id}",
+				{ params: { path: { id: id ?? "" } } },
+			);
+			if (error || !data) throw loadError();
+			return data;
+		},
+		enabled: Boolean(id),
+		retry: false,
+	});
+}
+
+/** Sends an answer. The pending list is left alone so the card can show its thanks. */
+export function useAnswerFeedbackRequest() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async ({
+			id,
+			answer,
+		}: {
+			id: string;
+			answer: ReservationFeedbackAnswer;
+		}) => {
+			const { error, response } = await api.POST(
+				"/feedback/reservation-requests/{id}",
+				{ params: { path: { id } }, body: answer },
+			);
+			if (!response.ok) {
+				throw new Error(
+					apiErrorMessage(
+						error,
+						i18next.t(
+							"vastauksenLahetysEpaonnistui",
+							"Vastauksen lähettäminen epäonnistui.",
+						),
+					),
+				);
+			}
+		},
+		onSuccess: (_, { id }) => {
+			queryClient.invalidateQueries({ queryKey: feedbackKeys.request(id) });
+			queryClient.invalidateQueries({ queryKey: feedbackKeys.bookings() });
+		},
+	});
+}
+
+export function useDismissFeedbackRequest() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (id: string) => {
+			await api.POST("/feedback/reservation-requests/{id}/dismiss", {
+				params: { path: { id } },
+			});
+		},
+		// Hide at once; if the call failed the card comes back on a later visit
+		onMutate: (id) =>
+			queryClient.setQueryData<FeedbackRequest[]>(
+				feedbackKeys.pendingRequests(),
+				(requests) => requests?.filter((r) => r.id !== id),
+			),
+	});
+}
+
+/** Booking feedback the caller may see (all for admins, their resources for moderators) */
+export function useBookingFeedback(
+	params: BookingFeedbackListParams,
+	{ enabled = true }: { enabled?: boolean } = {},
+) {
+	return useQuery({
+		queryKey: feedbackKeys.bookingList(params),
+		queryFn: async () => {
+			const { data, error } = await api.GET("/feedback/reservations", {
+				params: {
+					query: {
+						status: params.status,
+						problems_only: params.problemsOnly,
+						resource_id: params.resourceId,
+						reservation_id: params.reservationId,
+						q: params.q || undefined,
+						limit: params.limit,
+					},
+				},
+			});
+			if (error || !data) throw loadError();
+			return data;
+		},
+		enabled,
+		placeholderData: (previous) => previous,
+	});
+}
+
+/** Answers per resource over the last `days` */
+export function useBookingFeedbackSummary(days: number) {
+	return useQuery({
+		queryKey: feedbackKeys.bookingSummary(days),
+		queryFn: async () => {
+			const { data, error } = await api.GET("/feedback/reservations/summary", {
+				params: { query: { days } },
+			});
+			if (error || !data) throw loadError();
+			return data;
+		},
+	});
+}
+
+export function useUpdateBookingFeedback() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async ({
+			id,
+			update,
+		}: {
+			id: string;
+			update: HandledUpdate;
+		}) => {
+			const { data, error } = await api.PATCH("/feedback/reservations/{id}", {
+				params: { path: { id } },
+				body: update,
+			});
+			if (error || !data) throw saveError(error);
+			return data;
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: feedbackKeys.bookings() });
+			queryClient.invalidateQueries({ queryKey: feedbackKeys.counts() });
 		},
 	});
 }

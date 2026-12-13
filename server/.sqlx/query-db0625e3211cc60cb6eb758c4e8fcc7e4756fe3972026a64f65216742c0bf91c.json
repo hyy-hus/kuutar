@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE reservation_feedback SET\n            answered_at = now(), dismissed_at = NULL,\n            rating = $2, attendee_count = $3,\n            had_issues = $4, issue_description = $5, issue_resource_ids = $6,\n            had_damage = $7, damage_description = $8, comments = $9\n        WHERE id = $1 AND answered_at IS NULL\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Int4",
+        "Bool",
+        "Text",
+        "UuidArray",
+        "Bool",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "db0625e3211cc60cb6eb758c4e8fcc7e4756fe3972026a64f65216742c0bf91c"
+}

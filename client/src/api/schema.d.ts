@@ -435,6 +435,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/feedback/reservation-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/reservation-requests */
+        get: operations["pending_feedback_requests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/reservation-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/reservation-requests/{id} */
+        get: operations["get_feedback_request"];
+        put?: never;
+        /** POST /feedback/reservation-requests/{id} */
+        post: operations["answer_feedback_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/reservation-requests/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /feedback/reservation-requests/{id}/dismiss */
+        post: operations["dismiss_feedback_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/reservations */
+        get: operations["list_reservation_feedback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/reservations/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/reservations/summary */
+        get: operations["reservation_feedback_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/reservations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/reservations/{id} */
+        get: operations["get_reservation_feedback"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** PATCH /feedback/reservations/{id} */
+        patch: operations["update_reservation_feedback"];
+        trace?: never;
+    };
     "/feedback/settings": {
         parameters: {
             query?: never;
@@ -1677,7 +1781,7 @@ export interface components {
          * @description The events that trigger a notification email.
          * @enum {string}
          */
-        EmailTemplateKey: "reservation_created" | "reservation_confirmed" | "reservation_cancelled" | "user_welcome";
+        EmailTemplateKey: "reservation_created" | "reservation_confirmed" | "reservation_cancelled" | "user_welcome" | "reservation_feedback_request";
         /** @description Unhandled feedback, for the admin menu badge */
         FeedbackCounts: {
             /**
@@ -1687,12 +1791,48 @@ export interface components {
             bug_reports_open: number;
             /**
              * Format: int64
+             * @description Unhandled booking feedback that reports problems or has comments, on resources the
+             *     requester moderates (all for admins)
+             */
+            reservation_feedback_open: number;
+            /**
+             * Format: int64
              * @description Survey answers with written feedback that no admin has read yet (0 for non-admins)
              */
             surveys_unread: number;
         };
+        /** @description A booking its owner is asked about */
+        FeedbackRequest: {
+            /** @description Already answered (only when fetched by id, e.g. from the email link) */
+            answered: boolean;
+            /** @description Dismissed without answering */
+            dismissed: boolean;
+            /** Format: date-time */
+            end_time: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            reservation_id: string;
+            resources: components["schemas"]["FeedbackResource"][];
+            /** Format: date-time */
+            start_time: string;
+            title: string;
+        };
+        /** @description A resource of the booking */
+        FeedbackResource: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         /** @description Feedback settings, admin only */
         FeedbackSettings: {
+            /** @description Whether people are asked how their bookings went */
+            reservation_feedback_enabled: boolean;
+            /**
+             * Format: date-time
+             * @description When reservation feedback was last switched on; earlier bookings are never asked about
+             */
+            reservation_feedback_started_at?: string | null;
             /**
              * Format: int32
              * @description Days before a user who answered or dismissed the survey is asked again
@@ -2086,6 +2226,65 @@ export interface components {
             user_id: string;
             user_name?: string | null;
         };
+        /** @description An answer, as staff see it */
+        ReservationFeedback: {
+            admin_notes?: string | null;
+            /** Format: date-time */
+            answered_at: string;
+            /** Format: int32 */
+            attendee_count?: number | null;
+            comments?: string | null;
+            damage_description?: string | null;
+            /** Format: date-time */
+            end_time: string;
+            had_damage?: boolean | null;
+            had_issues?: boolean | null;
+            /** Format: date-time */
+            handled_at?: string | null;
+            handled_by_name?: string | null;
+            /** Format: uuid */
+            id: string;
+            issue_description?: string | null;
+            issue_resource_ids: string[];
+            /** Format: int32 */
+            rating: number;
+            /** Format: uuid */
+            reservation_id: string;
+            resources: components["schemas"]["FeedbackResource"][];
+            /** Format: date-time */
+            start_time: string;
+            title: string;
+            /** Format: uuid */
+            user_id?: string | null;
+            user_name?: string | null;
+        };
+        /** @description How the booking went */
+        ReservationFeedbackAnswer: {
+            /**
+             * Format: int32
+             * @description How many people came
+             */
+            attendee_count?: number | null;
+            comments?: string | null;
+            damage_description?: string | null;
+            /** @description Did something break */
+            had_damage?: boolean | null;
+            /** @description Were there problems with the space or equipment */
+            had_issues?: boolean | null;
+            issue_description?: string | null;
+            /** @description Which of the booking's resources the problems were with */
+            issue_resource_ids?: string[];
+            /**
+             * Format: int32
+             * @description 1–5
+             */
+            rating: number;
+        };
+        ReservationFeedbackPage: {
+            items: components["schemas"]["ReservationFeedback"][];
+            /** Format: int64 */
+            total: number;
+        };
         /** @enum {string} */
         ReservationStatus: "pending" | "confirmed" | "cancelled";
         ReservationWithOccurrences: components["schemas"]["Reservation"] & {
@@ -2152,6 +2351,23 @@ export interface components {
             updated_at: string;
             /** @description Groups that can see the resource when it is not public */
             visible_group_ids: string[];
+        };
+        /** @description Answers per resource over a period */
+        ResourceFeedbackSummary: {
+            /** Format: int64 */
+            answers: number;
+            /** Format: double */
+            average_attendees?: number | null;
+            /** Format: double */
+            average_rating?: number | null;
+            name: string;
+            /**
+             * Format: int64
+             * @description Answers that report problems or damage
+             */
+            problems: number;
+            /** Format: uuid */
+            resource_id: string;
         };
         ResourceUsage: {
             color?: string | null;
@@ -2479,19 +2695,24 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** @description Changes the feedback settings. Switching the survey on starts a new round of first prompts. */
+        /**
+         * @description Changes the feedback settings; fields left out keep their value. Switching the survey on
+         *     starts a new round of first prompts, and switching reservation feedback on starts asking
+         *     about bookings that end from then on.
+         */
         UpdateFeedbackSettings: {
+            reservation_feedback_enabled?: boolean | null;
             /**
              * Format: int32
              * @description 1–730
              */
-            survey_cooldown_days: number;
-            survey_enabled: boolean;
+            survey_cooldown_days?: number | null;
+            survey_enabled?: boolean | null;
             /**
              * Format: int32
              * @description 0–365
              */
-            survey_spread_days: number;
+            survey_spread_days?: number | null;
         };
         UpdateGroup: {
             /** @description Localized Tiptap documents, e.g. {"fi": {"type": "doc", ...}} */
@@ -3931,6 +4152,306 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pending_feedback_requests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requester's ended bookings that are waiting for feedback, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackRequest"][];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_feedback_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Feedback request UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One of the requester's own requests, e.g. from the email link */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackRequest"];
+                };
+            };
+            /** @description Not found, or not the requester's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    answer_feedback_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Feedback request UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReservationFeedbackAnswer"];
+            };
+        };
+        responses: {
+            /** @description Answer saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Acting as another user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found, or not the requester's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already answered */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid answer */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    dismiss_feedback_request: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Feedback request UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No longer shown on the front page */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Acting as another user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found, or not the requester's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_reservation_feedback: {
+        parameters: {
+            query?: {
+                /** @description open (default), handled or all */
+                status?: components["schemas"]["HandledFilter"];
+                /** @description Only answers that report problems or damage */
+                problems_only?: boolean;
+                /** @description Only bookings that include this resource */
+                resource_id?: string;
+                /** @description Only the bookings of this reservation */
+                reservation_id?: string;
+                /** @description Search in the title, the booker's name and the answers */
+                q?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Booking feedback on resources the requester moderates (all for admins), newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationFeedbackPage"];
+                };
+            };
+            /** @description Admin or moderator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reservation_feedback_summary: {
+        parameters: {
+            query?: {
+                /** @description Days back from now, 1–1095 (default 90) */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Answers per resource over the period */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResourceFeedbackSummary"][];
+                };
+            };
+            /** @description Invalid period */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin or moderator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_reservation_feedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Feedback UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationFeedback"];
+                };
+            };
+            /** @description Admin or moderator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found, or about resources the requester does not moderate */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_reservation_feedback: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Feedback UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandledUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReservationFeedback"];
+                };
+            };
+            /** @description Admin or moderator required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found, or about resources the requester does not moderate */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

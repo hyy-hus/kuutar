@@ -156,6 +156,29 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     .unwrap();
     assert!(answered > 0 && dismissed > 0 && with_text > 0);
     assert_eq!(dev, 0, "the dev user should still be askable");
+    // Booking feedback: answers with problems, handled ones, dismissals, and open requests for
+    // the dev user; every row is about a booking that exists
+    assert!(s.reservation_feedback > 2);
+    let (problems, handled, dismissed, dev_open, orphans): (i64, i64, i64, i64, i64) =
+        sqlx::query_as(
+            "SELECT COUNT(*) FILTER (WHERE had_issues OR had_damage), \
+                    COUNT(*) FILTER (WHERE handled_at IS NOT NULL), \
+                    COUNT(*) FILTER (WHERE dismissed_at IS NOT NULL), \
+                    COUNT(*) FILTER (WHERE answered_at IS NULL AND dismissed_at IS NULL \
+                        AND user_id = (SELECT id FROM users WHERE email = 'user@example.test')), \
+                    COUNT(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM occurrences o \
+                        WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time)) \
+             FROM reservation_feedback f",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(
+        problems > 0 && handled > 0 && dismissed > 0,
+        "{problems} {handled} {dismissed}"
+    );
+    assert_eq!(dev_open, 2, "the dev user should have open requests");
+    assert_eq!(orphans, 0);
     for visibility in ["public", "users", "groups"] {
         let n: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM news WHERE visibility = $1::text::news_visibility",
@@ -204,6 +227,7 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
         "news",
         "bug_reports",
         "survey_responses",
+        "reservation_feedback",
     ] {
         let n: i64 =
             sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))

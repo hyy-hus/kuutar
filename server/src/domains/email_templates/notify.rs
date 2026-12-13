@@ -120,6 +120,86 @@ async fn send_welcome_email(pool: &PgPool, config: &Config, user_id: Uuid) -> Re
     .await
 }
 
+/// Sends the "how did it go?" email for one post-reservation feedback request: the booking's
+/// resources at that time, with a link that opens the feedback form. Awaited by the scheduler,
+/// which has already marked the request as emailed.
+pub async fn send_feedback_request(
+    pool: &PgPool,
+    config: &Config,
+    feedback_id: Uuid,
+) -> Result<(), AppError> {
+    let request = sqlx::query!(
+        r#"
+        SELECT f.reservation_id, f.start_time, r.title,
+               u.name AS "user_name!", u.email AS "email!", u.language AS "language!"
+        FROM reservation_feedback f
+        JOIN reservations r ON r.id = f.reservation_id
+        JOIN users u ON u.id = f.user_id AND u.deleted_at IS NULL
+        WHERE f.id = $1
+        "#,
+        feedback_id
+    )
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::NotFound)?;
+
+    let lang = normalize_language(&request.language);
+    let occurrences = sqlx::query!(
+        r#"
+        SELECT o.id, o.reservation_id, o.resource_id, o.start_time, o.end_time, o.created_at,
+               res.name AS resource_name
+        FROM occurrences o
+        JOIN resources res ON res.id = o.resource_id
+        WHERE o.reservation_id = $1 AND o.start_time = $2
+        ORDER BY res.name
+        "#,
+        request.reservation_id,
+        request.start_time,
+    )
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|row| {
+        let occurrence = Occurrence {
+            id: row.id,
+            reservation_id: row.reservation_id,
+            resource_id: row.resource_id,
+            start_time: row.start_time,
+            end_time: row.end_time,
+            created_at: row.created_at,
+        };
+        format_occurrence(&occurrence, &row.resource_name, lang)
+    })
+    .collect::<Vec<_>>()
+    .join("\n");
+
+    let base = config.app_base_url.trim_end_matches('/');
+    let vars = Variables::from([
+        ("app_name", config.app_name.clone()),
+        ("user_name", request.user_name),
+        ("title", request.title),
+        ("occurrences", occurrences),
+        (
+            "feedback_url",
+            format!(
+                "{base}/reservations/{}?feedback={feedback_id}",
+                request.reservation_id
+            ),
+        ),
+    ]);
+
+    deliver(
+        pool,
+        config,
+        EmailTemplateKey::ReservationFeedbackRequest,
+        lang,
+        &request.email,
+        None,
+        &vars,
+    )
+    .await
+}
+
 /// Renders the stored (or default) template for `lang` and sends it.
 async fn deliver(
     pool: &PgPool,
@@ -250,6 +330,12 @@ pub fn sample_variables(config: &Config, lang: &str) -> Variables {
         (
             "cancel_reason",
             format!("{}: Tilaisuus peruttiin", reason_label(lang)),
+        ),
+        (
+            "feedback_url",
+            format!(
+                "{base}/reservations/00000000-0000-0000-0000-000000000000?feedback=00000000-0000-0000-0000-000000000000"
+            ),
         ),
     ])
 }

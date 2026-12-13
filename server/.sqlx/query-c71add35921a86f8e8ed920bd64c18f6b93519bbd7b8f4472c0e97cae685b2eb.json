@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE feedback_settings SET\n            survey_started_at = CASE\n                WHEN NOT coalesce($1, survey_enabled) THEN NULL\n                WHEN survey_enabled THEN survey_started_at\n                ELSE now() END,\n            survey_enabled = coalesce($1, survey_enabled),\n            survey_spread_days = coalesce($2, survey_spread_days),\n            survey_cooldown_days = coalesce($3, survey_cooldown_days),\n            reservation_feedback_started_at = CASE\n                WHEN NOT coalesce($4, reservation_feedback_enabled) THEN NULL\n                WHEN reservation_feedback_enabled THEN reservation_feedback_started_at\n                ELSE now() END,\n            reservation_feedback_enabled = coalesce($4, reservation_feedback_enabled),\n            updated_at = now()\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Int2",
+        "Int2",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c71add35921a86f8e8ed920bd64c18f6b93519bbd7b8f4472c0e97cae685b2eb"
+}

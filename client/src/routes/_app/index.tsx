@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { BookingFeedbackCards } from "#/components/BookingFeedbackCard";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
 import { groupResources } from "#/components/calendar/ResourceFilter";
@@ -267,6 +268,8 @@ function HomePage() {
 						{openRounds.map((round) => (
 							<RoundNotice key={round.id} round={round} />
 						))}
+
+						<BookingFeedbackCards />
 
 						<SurveyPromptCard />
 

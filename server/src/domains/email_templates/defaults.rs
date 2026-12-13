@@ -20,10 +20,19 @@ const RESERVATION_VARIABLES: [&str; 8] = [
 
 const USER_VARIABLES: [&str; 4] = ["app_name", "user_name", "email", "app_url"];
 
+const FEEDBACK_VARIABLES: [&str; 5] = [
+    "app_name",
+    "user_name",
+    "title",
+    "occurrences",
+    "feedback_url",
+];
+
 /// Placeholders that can be used in a template's subject and body.
 pub fn variables(key: EmailTemplateKey) -> &'static [&'static str] {
     match key {
         EmailTemplateKey::UserWelcome => &USER_VARIABLES,
+        EmailTemplateKey::ReservationFeedbackRequest => &FEEDBACK_VARIABLES,
         _ => &RESERVATION_VARIABLES,
     }
 }
@@ -74,6 +83,11 @@ pub fn default_subject(key: EmailTemplateKey) -> HashMap<String, String> {
             ("fi", "Tervetuloa palveluun {{app_name}}"),
             ("sv", "Välkommen till {{app_name}}"),
             ("en", "Welcome to {{app_name}}"),
+        ],
+        EmailTemplateKey::ReservationFeedbackRequest => [
+            ("fi", "Miten varaus meni? {{title}}"),
+            ("sv", "Hur gick bokningen? {{title}}"),
+            ("en", "How did your booking go? {{title}}"),
         ],
     };
     pairs
@@ -130,9 +144,61 @@ fn welcome_body() -> LocalizedRichText {
     .collect()
 }
 
+fn feedback_doc(greeting: &str, intro: &str, hint: &str, link_label: &str) -> Value {
+    json!({"type": "doc", "content": [
+        paragraph(greeting),
+        paragraph(intro),
+        paragraph("{{occurrences}}"),
+        paragraph(hint),
+        {"type": "paragraph", "content": [{
+            "type": "text",
+            "text": link_label,
+            "marks": [{"type": "link", "attrs": {"href": "{{feedback_url}}"}}]
+        }]},
+    ]})
+}
+
+fn feedback_body() -> LocalizedRichText {
+    [
+        (
+            "fi",
+            feedback_doc(
+                "Hei,",
+                "Miten varauksesi {{title}} meni? Vastaaminen vie alle minuutin.",
+                "Kerro myös, jos tilassa tai välineissä oli ongelmia tai jotain meni rikki, niin saamme ne korjattua.",
+                "Anna palautetta",
+            ),
+        ),
+        (
+            "sv",
+            feedback_doc(
+                "Hej,",
+                "Hur gick din bokning {{title}}? Det tar mindre än en minut att svara.",
+                "Berätta också om det fanns problem med lokalen eller utrustningen eller om något gick sönder, så att vi kan åtgärda det.",
+                "Ge respons",
+            ),
+        ),
+        (
+            "en",
+            feedback_doc(
+                "Hello,",
+                "How did your booking {{title}} go? Answering takes less than a minute.",
+                "Please also tell us if there were problems with the space or equipment, or if something broke, so we can fix it.",
+                "Give feedback",
+            ),
+        ),
+    ]
+    .into_iter()
+    .map(|(lang, document)| (lang.to_string(), document))
+    .collect()
+}
+
 pub fn default_body(key: EmailTemplateKey) -> LocalizedRichText {
     if key == EmailTemplateKey::UserWelcome {
         return welcome_body();
+    }
+    if key == EmailTemplateKey::ReservationFeedbackRequest {
+        return feedback_body();
     }
 
     let entries = match key {
@@ -196,7 +262,9 @@ pub fn default_body(key: EmailTemplateKey) -> LocalizedRichText {
                 "View reservation",
             ),
         ],
-        EmailTemplateKey::UserWelcome => unreachable!("handled above"),
+        EmailTemplateKey::UserWelcome | EmailTemplateKey::ReservationFeedbackRequest => {
+            unreachable!("handled above")
+        }
     };
     entries
         .into_iter()

@@ -1,8 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Check, Mail, Pencil, Phone, RotateCcw, Trash2, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { openAuthDialog } from "#/components/AccountArea";
 import { BackLink } from "#/components/BackLink";
+import { BookingFeedbackAnswer } from "#/components/BookingFeedbackAnswer";
+import { BookingFeedbackCard } from "#/components/BookingFeedbackCard";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
 import { CancelReservationDialog } from "#/components/CancelReservationDialog";
@@ -15,6 +18,11 @@ import { ReservationStatusChip } from "#/components/ReservationStatusChip";
 import { RichTextContent } from "#/components/RichTextContent";
 import { useAuth, useIsAdmin, useModeration } from "#/hooks/useAuth";
 import {
+	useAnswerFeedbackRequest,
+	useBookingFeedback,
+	useFeedbackRequest,
+} from "#/hooks/useFeedback";
+import {
 	useDeleteReservation,
 	useReservation,
 	useSplitReservation,
@@ -24,9 +32,108 @@ import { useResources } from "#/hooks/useResorces";
 import { useDateFormatter } from "#/utils/date";
 import { canSplitOccurrence, planSplit } from "#/utils/series";
 
+interface ReservationSearch {
+	/** A feedback request to answer, from the request email */
+	feedback?: string;
+}
+
 export const Route = createFileRoute("/_app/reservations/$id")({
+	validateSearch: (search: Record<string, unknown>): ReservationSearch => ({
+		feedback:
+			typeof search.feedback === "string" && search.feedback
+				? search.feedback
+				: undefined,
+	}),
 	component: ViewReservationPage,
 });
+
+/** The feedback form the request email links to; asks guests to sign in first */
+function FeedbackFromLink({ requestId }: { requestId: string }) {
+	const { t } = useTranslation();
+	const { user } = useAuth();
+	const { data: request, isError } = useFeedbackRequest(
+		user ? requestId : undefined,
+	);
+	const answer = useAnswerFeedbackRequest();
+	// Stays up after answering so the thanks can be read
+	const [answered, setAnswered] = useState(false);
+
+	if (!user) {
+		return (
+			<Callout
+				variant="info"
+				title={t(
+					"kirjauduAntaaksesiPalautetta",
+					"Kirjaudu antaaksesi palautetta",
+				)}
+			>
+				<Button size="sm" className="mt-2" onClick={openAuthDialog}>
+					{t("kirjauduSisaan", "Kirjaudu sisään")}
+				</Button>
+			</Callout>
+		);
+	}
+	if (isError) {
+		return (
+			<Callout variant="warning">
+				{t(
+					"palautepyyntoaEiLoytynyt",
+					"Palautepyyntöä ei löytynyt. Se voi kuulua toiselle käyttäjälle.",
+				)}
+			</Callout>
+		);
+	}
+	if (!request) return null;
+	if (request.answered && !answered) {
+		return (
+			<Callout variant="success">
+				{t(
+					"palauteJoAnnettu",
+					"Olet jo antanut palautetta tästä varauksesta. Kiitos!",
+				)}
+			</Callout>
+		);
+	}
+	return (
+		<BookingFeedbackCard
+			request={request}
+			onSubmit={async (a) => {
+				await answer.mutateAsync({ id: request.id, answer: a });
+				setAnswered(true);
+			}}
+		/>
+	);
+}
+
+/** What the booker said about this reservation's bookings, for staff */
+function FeedbackForStaff({ reservationId }: { reservationId: string }) {
+	const { t } = useTranslation();
+	const { data } = useBookingFeedback({
+		status: "all",
+		reservationId,
+		limit: 20,
+	});
+	if (!data || data.items.length === 0) return null;
+	return (
+		<section className="space-y-3">
+			<h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
+				{t("varaajanPalaute", "Varaajan palaute ({{count}})", {
+					count: data.total,
+				})}
+			</h2>
+			<ul className="space-y-4">
+				{data.items.map((item) => (
+					<li
+						key={item.id}
+						className="rounded-md border border-stone-300 p-3 dark:border-stone-700"
+					>
+						<BookingFeedbackAnswer item={item} showTitle={false} />
+					</li>
+				))}
+			</ul>
+		</section>
+	);
+}
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
 	return (
@@ -43,9 +150,10 @@ function ViewReservationPage() {
 	const { t } = useTranslation();
 	const { formatDateTime } = useDateFormatter();
 	const { id } = Route.useParams();
+	const { feedback: feedbackRequestId } = Route.useSearch();
 	const navigate = useNavigate();
 	const { isAdmin } = useIsAdmin();
-	const { canDecide: mayDecide } = useModeration();
+	const { canDecide: mayDecide, moderatedIds } = useModeration();
 	const { user } = useAuth();
 
 	const { data: reservation, isLoading, isError } = useReservation(id);
@@ -70,9 +178,13 @@ function ViewReservationPage() {
 				<BackLink to="/reservations">
 					{t("takaisinOmiinVarauksiin", "Takaisin omiin varauksiin")}
 				</BackLink>
-				<Callout variant="danger">
-					{t("varaustaEiLytynyt", "Varausta ei löytynyt.")}
-				</Callout>
+				{feedbackRequestId ? (
+					<FeedbackFromLink requestId={feedbackRequestId} />
+				) : (
+					<Callout variant="danger">
+						{t("varaustaEiLytynyt", "Varausta ei löytynyt.")}
+					</Callout>
+				)}
 			</PageContainer>
 		);
 	}
@@ -95,6 +207,9 @@ function ViewReservationPage() {
 	const canCancel = (canEdit || decides) && !isCancelled;
 	const occurrences = reservation.occurrences || [];
 	const resourceNames = new Map(resources?.map((r) => [r.id, r.name]));
+	// Admins, and moderators of any of its resources, see what the booker said about it
+	const seesFeedback =
+		isAdmin || occurrences.some((o) => moderatedIds.has(o.resource_id));
 
 	const rrule = reservation.rrule;
 	const handleDetach = async (occurrence: (typeof occurrences)[number]) => {
@@ -244,6 +359,8 @@ function ViewReservationPage() {
 				</Callout>
 			)}
 
+			{feedbackRequestId && <FeedbackFromLink requestId={feedbackRequestId} />}
+
 			<RichTextContent
 				value={reservation.description}
 				className="text-sm text-stone-700 dark:text-stone-300"
@@ -333,6 +450,8 @@ function ViewReservationPage() {
 					</dl>
 				</Section>
 			)}
+
+			{seesFeedback && <FeedbackForStaff reservationId={reservation.id} />}
 		</DetailLayout>
 	);
 }

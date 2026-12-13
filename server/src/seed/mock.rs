@@ -270,6 +270,7 @@ pub struct Summary {
     pub news: usize,
     pub bug_reports: usize,
     pub survey_responses: usize,
+    pub reservation_feedback: usize,
 }
 
 /// SplitMix64. Small, deterministic and independent of the `rand` crate's API.
@@ -1517,6 +1518,8 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
     summary.news = seed_news(&mut tx, &mut rng, &users, now, org_groups[0], staff_group).await?;
     summary.bug_reports = seed_bug_reports(&mut tx, &users, now).await?;
     summary.survey_responses = seed_survey_responses(&mut tx, &mut rng, &users, now, prod).await?;
+    summary.reservation_feedback =
+        seed_reservation_feedback(&mut tx, &mut rng, &users, now, prod).await?;
 
     tx.commit().await.context("commit mock data")?;
     Ok(summary)
@@ -1683,6 +1686,172 @@ async fn seed_survey_responses(
             .execute(&mut **tx)
             .await?;
         }
+        count += 1;
+    }
+    Ok(count)
+}
+
+/// Post-reservation feedback for bookings that ended in the last two months: answers (some
+/// reporting problems or damage, some handled), dismissals and open requests. The dev user
+/// (`users[1]`) gets two bookings of their own that ended in the last few days, left open, so
+/// the front-page cards show once reservation feedback is switched on.
+async fn seed_reservation_feedback(
+    tx: &mut Transaction<'_, Postgres>,
+    rng: &mut Rng,
+    users: &[UserRec],
+    now: Dt,
+    prod: bool,
+) -> Result<usize> {
+    const ISSUES: &[&str] = &[
+        "Projektori ei löytänyt kannettavaa HDMI:n kautta.",
+        "Tila oli edellisen käyttäjän jäljiltä siivoamatta.",
+        "Ovikoodi ei toiminut, pääsimme sisään vasta talonmiehen avulla.",
+        "Astianpesukone ei käynnistynyt.",
+        "The speakers kept cutting out.",
+    ];
+    const DAMAGE: &[&str] = &[
+        "Yksi tuoli hajosi, jalka irtosi.",
+        "Lasi rikkoutui keittiössä.",
+        "Valkotaulun tussit loppuivat ja yksi tussi kuivui.",
+    ];
+    const COMMENTS: &[&str] = &[
+        "Kaikki toimi hyvin, kiitos!",
+        "Tila oli juuri sopivan kokoinen.",
+        "Lisää tuoleja olisi tarvittu.",
+        "Great space for our meetup.",
+    ];
+
+    // Two ended bookings for the dev user, on resources that are free at those times
+    let dev = &users[1];
+    let mut dev_bookings = vec![];
+    for (days_ago, title) in [(1, "Hallituksen kokous"), (3, "Lautapeli-ilta")] {
+        let day = (now - Duration::days(days_ago)).with_timezone(&Helsinki).date_naive();
+        let start = Helsinki
+            .from_local_datetime(&day.and_hms_opt(17, 0, 0).unwrap())
+            .unwrap()
+            .with_timezone(&Utc);
+        let end = start + Duration::hours(3);
+        let resources: Vec<Uuid> = sqlx::query_scalar(
+            "SELECT r.id FROM resources r WHERE r.deleted_at IS NULL \
+             AND NOT EXISTS (SELECT 1 FROM occurrences o WHERE o.resource_id = r.id \
+                             AND o.start_time < $2 AND o.end_time > $1) \
+             ORDER BY r.name LIMIT $3",
+        )
+        .bind(start)
+        .bind(end)
+        .bind(if days_ago == 1 { 2_i64 } else { 1 })
+        .fetch_all(&mut **tx)
+        .await?;
+        if resources.is_empty() {
+            continue;
+        }
+        let id: Uuid = sqlx::query_scalar(
+            "INSERT INTO reservations (user_id, title, status, created_at) \
+             VALUES ($1, $2, 'confirmed', $3) RETURNING id",
+        )
+        .bind(dev.id)
+        .bind(title)
+        .bind(start - Duration::days(10))
+        .fetch_one(&mut **tx)
+        .await?;
+        for resource in &resources {
+            sqlx::query(
+                "INSERT INTO occurrences (reservation_id, resource_id, start_time, end_time) \
+                 VALUES ($1, $2, $3, $4)",
+            )
+            .bind(id)
+            .bind(resource)
+            .bind(start)
+            .bind(end)
+            .execute(&mut **tx)
+            .await?;
+        }
+        dev_bookings.push((id, start, end));
+    }
+    let mut count = 0;
+    for (id, start, end) in &dev_bookings {
+        sqlx::query(
+            "INSERT INTO reservation_feedback (reservation_id, start_time, end_time, user_id, created_at) \
+             VALUES ($1, $2, $3, $4, $3)",
+        )
+        .bind(id)
+        .bind(start)
+        .bind(end)
+        .bind(dev.id)
+        .execute(&mut **tx)
+        .await?;
+        count += 1;
+    }
+
+    // Everyone else's recent bookings
+    let limit: i64 = if prod { 45 } else { 10 };
+    let bookings: Vec<(Uuid, Dt, Dt, Uuid, Vec<Uuid>)> = sqlx::query_as(
+        "SELECT o.reservation_id, o.start_time, max(o.end_time), r.user_id, \
+                array_agg(o.resource_id ORDER BY o.resource_id) \
+         FROM occurrences o JOIN reservations r ON r.id = o.reservation_id \
+         WHERE r.status = 'confirmed' AND r.source = 'kuutar' AND r.deleted_at IS NULL \
+           AND r.user_id <> $2 AND o.start_time > $1 - interval '60 days' AND o.start_time < $1 \
+         GROUP BY o.reservation_id, o.start_time, r.user_id \
+         HAVING max(o.end_time) <= $1 \
+         ORDER BY max(o.end_time) DESC, o.reservation_id \
+         LIMIT $3",
+    )
+    .bind(now)
+    .bind(dev.id)
+    .bind(limit)
+    .fetch_all(&mut **tx)
+    .await?;
+    let admin = users.iter().find(|u| u.admin).map(|u| u.id);
+    for (i, (reservation_id, start, end, user_id, resources)) in bookings.iter().enumerate() {
+        let recent = *end > now - Duration::days(14);
+        let emailed_at = (*end < now - Duration::days(1)).then(|| *end + Duration::hours(14));
+        let (answered_at, dismissed_at) = match (i % 10, recent) {
+            (0, true) => (None, None),
+            (1, _) => (None, Some(*end + Duration::hours(15))),
+            _ => (Some(*end + Duration::hours(rng.range(14, 60))), None),
+        };
+        let answered_at = answered_at.map(|at| at.min(now));
+        let dismissed_at = dismissed_at.map(|at| at.min(now));
+        let had_issues = answered_at.map(|_| rng.chance(20));
+        let had_damage = answered_at.map(|_| rng.chance(8));
+        let rating: Option<i16> = answered_at.map(|_| match (had_issues, had_damage) {
+            (_, Some(true)) => 2,
+            (Some(true), _) => 3,
+            _ => [4, 4, 5, 5, 5, 3][rng.below(6)],
+        });
+        // Older answers are mostly handled; the newest are left for the badge
+        let handled = answered_at.is_some_and(|at| at < now - Duration::days(2)) && i % 3 != 2;
+        sqlx::query(
+            "INSERT INTO reservation_feedback (reservation_id, start_time, end_time, user_id, \
+             created_at, emailed_at, answered_at, dismissed_at, rating, attendee_count, \
+             had_issues, issue_description, issue_resource_ids, had_damage, damage_description, \
+             comments, handled_at, handled_by, admin_notes) \
+             VALUES ($1,$2,$3,$4,$3,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)",
+        )
+        .bind(reservation_id)
+        .bind(start)
+        .bind(end)
+        .bind(user_id)
+        .bind(emailed_at)
+        .bind(answered_at)
+        .bind(dismissed_at)
+        .bind(rating)
+        .bind(answered_at.map(|_| rng.range(3, 60) as i32))
+        .bind(had_issues)
+        .bind((had_issues == Some(true)).then(|| *rng.pick(ISSUES)))
+        .bind(if had_issues == Some(true) && resources.len() > 1 {
+            vec![resources[0]]
+        } else {
+            vec![]
+        })
+        .bind(had_damage)
+        .bind((had_damage == Some(true)).then(|| *rng.pick(DAMAGE)))
+        .bind(answered_at.and_then(|_| rng.chance(30).then(|| *rng.pick(COMMENTS))))
+        .bind(handled.then(|| answered_at.unwrap() + Duration::days(2)))
+        .bind(handled.then_some(admin).flatten())
+        .bind((handled && had_damage == Some(true)).then_some("Korvattu, laskutettu varaajalta."))
+        .execute(&mut **tx)
+        .await?;
         count += 1;
     }
     Ok(count)

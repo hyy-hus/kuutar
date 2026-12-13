@@ -1,0 +1,259 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT f.id, f.reservation_id, r.title, f.start_time, f.end_time,\n               (SELECT coalesce(json_agg(json_build_object('id', res.id, 'name', res.name)\n                                         ORDER BY res.name), '[]'::json)\n                FROM occurrences o JOIN resources res ON res.id = o.resource_id\n                WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time)\n                   AS \"resources!: Json<Vec<FeedbackResource>>\",\n               f.user_id, u.name AS \"user_name?\",\n               f.answered_at AS \"answered_at!\", f.rating AS \"rating!\", f.attendee_count,\n               f.had_issues, f.issue_description, f.issue_resource_ids,\n               f.had_damage, f.damage_description, f.comments,\n               f.handled_at, h.name AS \"handled_by_name?\", f.admin_notes\n        FROM reservation_feedback f\n        JOIN reservations r ON r.id = f.reservation_id\n        LEFT JOIN users u ON u.id = f.user_id\n        LEFT JOIN users h ON h.id = f.handled_by\n        WHERE f.answered_at IS NOT NULL\n          AND ($1 OR EXISTS (\n                SELECT 1 FROM occurrences o\n                WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time\n                  AND o.resource_id = ANY($2)))\n          AND ($3::bool IS NULL OR (f.handled_at IS NOT NULL) = $3)\n          AND (NOT $4 OR f.had_issues IS TRUE OR f.had_damage IS TRUE)\n          AND ($5::uuid IS NULL OR EXISTS (\n                SELECT 1 FROM occurrences o\n                WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time\n                  AND o.resource_id = $5))\n          AND ($6::text IS NULL OR r.title ILIKE $6 OR u.name ILIKE $6\n               OR f.issue_description ILIKE $6 OR f.damage_description ILIKE $6\n               OR f.comments ILIKE $6)\n          AND ($9::uuid IS NULL OR f.reservation_id = $9)\n        ORDER BY f.answered_at DESC, f.id\n        LIMIT $7 OFFSET $8\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "reservation_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "reservation_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "start_time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "start_time"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "end_time",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "end_time"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "resources!: Json<Vec<FeedbackResource>>",
+        "type_info": "Json",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "user_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "answered_at!",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "answered_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "rating!",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "rating"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "attendee_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "attendee_count"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "had_issues",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "had_issues"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "issue_description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "issue_description"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "issue_resource_ids",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "issue_resource_ids"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "had_damage",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "had_damage"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "damage_description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "damage_description"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "comments",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "comments"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "handled_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "handled_at"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "handled_by_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "admin_notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservation_feedback",
+            "name": "admin_notes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "UuidArray",
+        "Bool",
+        "Bool",
+        "Uuid",
+        "Text",
+        "Int8",
+        "Int8",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "d2f72921bf59f7bcf0695d58d2be53bfed5a5c68b29f5c1e2cba4cc44b39d0fd"
+}

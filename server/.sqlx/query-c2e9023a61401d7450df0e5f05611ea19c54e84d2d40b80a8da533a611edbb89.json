@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO reservation_feedback (reservation_id, start_time, end_time, user_id)\n        SELECT o.reservation_id, o.start_time, max(o.end_time), r.user_id\n        FROM occurrences o\n        JOIN reservations r ON r.id = o.reservation_id\n        JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL\n        WHERE r.status = 'confirmed' AND r.deleted_at IS NULL AND r.source = 'kuutar'\n          -- Bookings are at most a few days long; this keeps the scan small\n          AND o.start_time > $3 AND o.start_time < $1\n        GROUP BY o.reservation_id, o.start_time, r.user_id\n        HAVING max(o.end_time) <= $1 AND max(o.end_time) > $2\n        ON CONFLICT (reservation_id, start_time) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c2e9023a61401d7450df0e5f05611ea19c54e84d2d40b80a8da533a611edbb89"
+}

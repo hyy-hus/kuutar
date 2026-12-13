@@ -30,6 +30,7 @@ pub fn test_config() -> Config {
         graph_client_secret: None,
         graph_intake_mailbox: None,
         graph_poll_seconds: 60,
+        feedback_scheduler_seconds: 600,
         graph_base_url: "https://graph.microsoft.com/v1.0".to_string(),
         graph_login_url: "https://login.microsoftonline.com".to_string(),
         outlook_fallback_user_email: None,
