@@ -21,6 +21,7 @@ interface Ids {
 	block: string;
 	restriction: string;
 	news: string;
+	bugReport: string;
 }
 
 interface Shot {
@@ -162,6 +163,11 @@ const SHOTS: Shot[] = [
 	{ name: "admin-users-batch-register", path: "/admin/users/batch-register" },
 	{ name: "admin-user-detail", path: (i) => `/admin/users/${i.user}` },
 	{ name: "admin-user-edit", path: (i) => `/admin/users/edit/${i.user}` },
+	{ name: "admin-feedback-bugs", path: "/admin/feedback/bugs" },
+	{
+		name: "admin-feedback-bug-detail",
+		path: (i) => `/admin/feedback/bugs/${i.bugReport}`,
+	},
 	{ name: "admin-rounds", path: "/admin/rounds" },
 	{ name: "admin-round-new", path: "/admin/rounds/create" },
 	{ name: "admin-round-detail", path: (i) => `/admin/rounds/${i.round}` },
@@ -262,6 +268,15 @@ test.beforeAll(async ({ playwright }) => {
 			),
 			(n) => n.name === "Joulun aukioloajat",
 			"news item",
+		),
+		bugReport: first(
+			(
+				await get<{ items: { id: string; message: string }[] }>(
+					"/feedback/bug-reports?status=all&limit=200",
+				)
+			).items.map((b) => ({ id: b.id, name: b.message })),
+			(b) => b.name.startsWith("Varauslomake ei tallennu"),
+			"bug report",
 		),
 	};
 	await request.dispose();

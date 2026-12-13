@@ -13,6 +13,7 @@ import {
 	Home,
 	type LucideIcon,
 	Mail,
+	MessageSquare,
 	Newspaper,
 	Repeat,
 	Shield,
@@ -26,6 +27,7 @@ import { AccountArea } from "#/components/AccountArea";
 import type { Theme } from "#/components/ThemeSwitcher";
 import { Tooltip } from "#/components/Tooltip";
 import { useAuth, useIsAdmin, useModeration } from "#/hooks/useAuth";
+import { useFeedbackCounts } from "#/hooks/useFeedback";
 import { useUnreadNewsCount } from "#/hooks/useNews";
 import { cn } from "#/utils/cn";
 import { formatUnreadCount } from "#/utils/news";
@@ -49,6 +51,7 @@ export function SideBar({
 	const { data: unreadNews = 0 } = useUnreadNewsCount({
 		enabled: Boolean(user),
 	});
+	const { data: feedbackCounts } = useFeedbackCounts({ enabled: isAdmin });
 
 	/** Who sees a link: everyone, signed-in users, admins and moderators, or admins only */
 	type Access = "public" | "auth" | "staff" | "admin";
@@ -59,6 +62,8 @@ export function SideBar({
 		access: Access;
 		/** Unread count; shown as a pill, or a dot when collapsed */
 		badge?: number;
+		/** Screen-reader text for the badge; defaults to "N unread" */
+		badgeText?: (count: number) => string;
 	}
 	interface NavGroup {
 		key: string;
@@ -125,6 +130,15 @@ export function SideBar({
 					label: t("aikataulu", "Aikataulu"),
 					icon: CalendarRange,
 					access: "staff",
+				},
+				{
+					to: "/admin/feedback",
+					label: t("palaute", "Palaute"),
+					icon: MessageSquare,
+					access: "admin",
+					badge: feedbackCounts?.bug_reports_open,
+					badgeText: (count) =>
+						t("avoimiaCount", "{{count}} avointa", { count }),
 				},
 				{
 					to: "/admin/rounds",
@@ -204,9 +218,13 @@ export function SideBar({
 	const renderLink = (item: NavItem) => {
 		const Icon = item.icon;
 		const badge = item.badge ? formatUnreadCount(item.badge) : null;
-		const unreadText = badge
-			? t("lukemattomiaCount", "{{count}} lukematonta", { count: item.badge })
-			: null;
+		const unreadText =
+			badge && item.badge
+				? (item.badgeText?.(item.badge) ??
+					t("lukemattomiaCount", "{{count}} lukematonta", {
+						count: item.badge,
+					}))
+				: null;
 		const fullLabel = unreadText ? `${item.label}, ${unreadText}` : item.label;
 		const link = (
 			<Link

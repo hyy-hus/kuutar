@@ -2,6 +2,7 @@ pub mod auth;
 pub mod collections;
 pub mod contracts;
 pub mod email_templates;
+pub mod feedback;
 pub mod groups;
 pub mod moderation;
 pub mod news;

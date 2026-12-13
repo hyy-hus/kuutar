@@ -1,0 +1,134 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT b.id, b.created_at, b.user_id,\n               u.name AS \"user_name?\", u.email AS \"user_email?\",\n               b.message, b.wants_reply, b.reply_email,\n               b.context->>'href' AS page,\n               b.handled_at\n        FROM bug_reports b\n        LEFT JOIN users u ON u.id = b.user_id\n        WHERE ($1::bool IS NULL OR (b.handled_at IS NOT NULL) = $1)\n          AND ($2::text IS NULL\n               OR b.message ILIKE $2 OR b.reply_email ILIKE $2\n               OR u.name ILIKE $2 OR u.email ILIKE $2)\n        ORDER BY b.created_at DESC, b.id\n        LIMIT $3 OFFSET $4\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "user_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "user_email?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "message",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "message"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "wants_reply",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "wants_reply"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "reply_email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "reply_email"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "page",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "handled_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "handled_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      null,
+      true
+    ]
+  },
+  "hash": "6b98ff9d9c293ffa87f3a27e3c27a7b571091709681adff263240545a5e6c0b8"
+}

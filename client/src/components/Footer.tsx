@@ -2,10 +2,11 @@
 
 import { SiGithub } from "@icons-pack/react-simple-icons";
 import { Link } from "@tanstack/react-router";
-import { Loader2, ShieldCheck } from "lucide-react";
+import { LifeBuoy, Loader2, ShieldCheck } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useAppConfig } from "#/hooks/useAppConfig";
 import { useHealth } from "#/hooks/useHealth";
+import { openBugReportDialog } from "#/utils/bugReport";
 
 const linkClass =
 	"text-stone-600 hover:text-stone-900 hover:underline dark:text-stone-400 dark:hover:text-stone-100";
@@ -83,6 +84,16 @@ export function Footer() {
 									)}
 								</span>
 							</a>
+						</li>
+						<li>
+							<button
+								type="button"
+								onClick={openBugReportDialog}
+								className={`${linkClass} flex items-start gap-2 text-left`}
+							>
+								<LifeBuoy size={16} className="mt-0.5 shrink-0" />
+								<span>{t("ilmoitaOngelmasta", "Ilmoita ongelmasta")}</span>
+							</button>
 						</li>
 					</ul>
 				</div>

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import babel from "@rolldown/plugin-babel";
 import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
@@ -9,7 +10,16 @@ import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vite";
 import { cspPlugin } from "./csp.ts";
 
+const pkg = JSON.parse(
+	readFileSync(new URL("./package.json", import.meta.url), "utf8"),
+) as { version: string };
+
 const config = defineConfig({
+	// Sent with bug reports, so admins know which client the reporter ran
+	define: {
+		__APP_VERSION__: JSON.stringify(pkg.version),
+		__APP_COMMIT__: JSON.stringify(process.env.GITHUB_SHA?.slice(0, 7) ?? null),
+	},
 	resolve: {
 		tsconfigPaths: true,
 	},
