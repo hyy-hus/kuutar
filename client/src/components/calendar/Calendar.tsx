@@ -457,16 +457,18 @@ export function Calendar({
 					)}
 				</div>
 
-				{me && (
-					<PersonFilter
-						className="md:ml-auto"
-						personId={userFilter}
-						personName={person?.name}
-						onChange={(user) => onSearchChange({ user })}
-					/>
-				)}
 				<ResourceFilter
-					className={me ? undefined : "md:ml-auto"}
+					className="md:ml-auto"
+					extra={
+						me && (
+							<PersonFilter
+								personId={userFilter}
+								personName={person?.name}
+								onChange={(user) => onSearchChange({ user })}
+							/>
+						)
+					}
+					extraSummary={userFilter ? (person?.name ?? "…") : undefined}
 					resources={resources ?? []}
 					collections={collections ?? []}
 					selectedIds={activeResourceIds}

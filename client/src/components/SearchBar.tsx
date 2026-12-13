@@ -135,14 +135,10 @@ export function SearchBar({ onSearch }: SearchBarProps) {
 									handleEscape();
 								}
 							}}
-							placeholder={
-								signedIn
-									? t(
-											"etsiVarauksiaTilojaJaHenkiloita",
-											"Etsi varauksia, tiloja ja henkilöitä",
-										)
-									: t("etsiVarauksiaJaTiloja", "Etsi varauksia ja tiloja")
-							}
+							placeholder={t(
+								"etsiVarauksiaJaTiloja",
+								"Etsi varauksia ja tiloja",
+							)}
 							aria-keyshortcuts="Control+K Meta+K"
 							className={cn(
 								"w-full transition-all duration-150 text-sm",

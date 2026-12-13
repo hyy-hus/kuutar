@@ -36,7 +36,7 @@ test("a member finds a person, their bookings and filters the calendar by them",
 
 	const page = await signedInPage(browser, member.email);
 	await page
-		.getByPlaceholder("Search bookings, spaces and people")
+		.getByPlaceholder("Search bookings and spaces")
 		.fill(booker.name);
 	await page.getByRole("button", { name: booker.name }).click();
 
@@ -49,19 +49,18 @@ test("a member finds a person, their bookings and filters the calendar by them",
 	const event = (title: string) =>
 		page.getByRole("link", { name: new RegExp(`^${title}`) });
 	await page.getByRole("link", { name: "Show in calendar" }).click();
-	await expect(page.getByText(`Booked by: ${booker.name}`)).toBeVisible();
+	const filter = page.getByRole("button", { name: /^Filter/ });
+	await expect(filter).toContainText(booker.name);
 	await expect(event(mine)).toBeVisible();
 	await expect(event(theirs)).toHaveCount(0);
+	await filter.click();
 	await page.getByRole("button", { name: "Show everyone's bookings" }).click();
-	await expect(
-		page.getByRole("button", { name: "Booked by", exact: true }),
-	).toBeVisible();
+	await expect(filter).not.toContainText(booker.name);
 	await expect(event(theirs)).toBeVisible();
 	await expect(event(mine)).toBeVisible();
 
 	// The filter also picks a person by name
-	await page.getByRole("button", { name: "Booked by", exact: true }).click();
-	await page.getByLabel("Show one person's bookings").fill(other.name);
+	await page.getByLabel("Booked by").fill(other.name);
 	await page.getByRole("button", { name: other.name }).click();
 	await expect(event(theirs)).toBeVisible();
 	await expect(event(mine)).toHaveCount(0);
@@ -69,8 +68,7 @@ test("a member finds a person, their bookings and filters the calendar by them",
 	// Guests cannot look people up
 	const guest = await guestPage(browser);
 	await guest.goto("/calendar");
-	await expect(guest.getByPlaceholder("Search bookings and spaces")).toBeVisible();
-	await expect(
-		guest.getByRole("button", { name: "Booked by", exact: true }),
-	).toHaveCount(0);
+	await guest.getByRole("button", { name: /^Filter/ }).click();
+	await expect(guest.getByText(/^Choose which resources to show/)).toBeVisible();
+	await expect(guest.getByLabel("Booked by")).toHaveCount(0);
 });

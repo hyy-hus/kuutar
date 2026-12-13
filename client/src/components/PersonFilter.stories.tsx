@@ -32,15 +32,13 @@ export const Idle: Story = {};
 export const Searching: Story = {
 	play: async ({ canvasElement, args }) => {
 		const canvas = within(canvasElement);
-		await userEvent.click(canvas.getByRole("button"));
-		const body = within(document.body);
-		await userEvent.type(body.getByRole("textbox"), "ma");
-		await userEvent.click(await body.findByText("Matti Mallikas"));
+		await userEvent.type(canvas.getByRole("textbox"), "ma");
+		await userEvent.click(await canvas.findByText("Matti Mallikas"));
 		await expect(args.onChange).toHaveBeenCalledWith(people[1].id);
 	},
 };
 
-/** A person chosen: a removable chip */
+/** A person chosen, with the way back to everyone */
 export const Chosen: Story = {
 	args: { personId: people[0].id, personName: people[0].name },
 };

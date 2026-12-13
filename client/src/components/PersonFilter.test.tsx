@@ -26,12 +26,9 @@ describe("PersonFilter", () => {
 	it("searches by name and picks a person", async () => {
 		const onChange = vi.fn();
 		renderWithProviders(<PersonFilter onChange={onChange} />);
-		await userEvent.click(screen.getByRole("button", { name: "Booked by" }));
-		expect(screen.getByText("Type at least 2 characters.")).toBeVisible();
-		await userEvent.type(
-			screen.getByLabelText("Show one person's bookings"),
-			"ma",
-		);
+		await userEvent.type(screen.getByLabelText("Booked by"), "m");
+		expect(screen.queryByRole("button")).toBeNull();
+		await userEvent.type(screen.getByLabelText("Booked by"), "a");
 		await userEvent.click(
 			screen.getByRole("button", { name: "Maija Meikäläinen" }),
 		);
@@ -41,17 +38,13 @@ describe("PersonFilter", () => {
 	it("says when nobody matches", async () => {
 		search.mockReturnValue({ people: [], isLoading: false });
 		renderWithProviders(<PersonFilter onChange={vi.fn()} />);
-		await userEvent.click(screen.getByRole("button", { name: "Booked by" }));
-		await userEvent.type(
-			screen.getByLabelText("Show one person's bookings"),
-			"zz",
-		);
+		await userEvent.type(screen.getByLabelText("Booked by"), "zz");
 		expect(
 			screen.getByText("No people with bookings you can see."),
 		).toBeVisible();
 	});
 
-	it("shows the chosen person as a chip that clears the filter", async () => {
+	it("shows the chosen person with a way back to everyone", async () => {
 		const onChange = vi.fn();
 		renderWithProviders(
 			<PersonFilter
