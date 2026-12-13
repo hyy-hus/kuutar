@@ -13,6 +13,8 @@ export type SurveyAnswer = components["schemas"]["SurveyAnswer"];
 export type SurveyResponse = components["schemas"]["SurveyResponse"];
 export type SurveySummary = components["schemas"]["SurveySummary"];
 export type FeedbackSettings = components["schemas"]["FeedbackSettings"];
+export type UpdateFeedbackSettings =
+	components["schemas"]["UpdateFeedbackSettings"];
 
 export interface FeedbackListParams {
 	status: HandledFilter;
@@ -279,7 +281,7 @@ export function useFeedbackSettings() {
 export function useUpdateFeedbackSettings() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (settings: FeedbackSettings) => {
+		mutationFn: async (settings: UpdateFeedbackSettings) => {
 			const { data, error } = await api.PUT("/feedback/settings", {
 				body: settings,
 			});

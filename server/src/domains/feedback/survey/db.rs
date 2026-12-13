@@ -12,24 +12,17 @@ use crate::{
 
 /// What decides whether a user may be asked
 pub struct Eligibility {
-    /// Answered or dismissed within the cooldown
-    pub recently_responded: bool,
+    /// Their latest answer or dismissal
+    pub last_response: Option<DateTime<Utc>>,
     /// Has had a confirmed reservation that has already ended
     pub has_used_kuutar: bool,
 }
 
-pub async fn eligibility(
-    pool: &PgPool,
-    user_id: Uuid,
-    cooldown_days: i16,
-) -> Result<Eligibility, AppError> {
+pub async fn eligibility(pool: &PgPool, user_id: Uuid) -> Result<Eligibility, AppError> {
     let row = sqlx::query!(
         r#"
         SELECT
-            EXISTS (
-                SELECT 1 FROM survey_responses
-                WHERE user_id = $1 AND created_at > now() - make_interval(days => $2)
-            ) AS "recent!",
+            (SELECT max(created_at) FROM survey_responses WHERE user_id = $1) AS last_response,
             EXISTS (
                 SELECT 1 FROM reservations r
                 JOIN occurrences o ON o.reservation_id = r.id
@@ -38,12 +31,11 @@ pub async fn eligibility(
             ) AS "used!"
         "#,
         user_id,
-        cooldown_days as i32,
     )
     .fetch_one(pool)
     .await?;
     Ok(Eligibility {
-        recently_responded: row.recent,
+        last_response: row.last_response,
         has_used_kuutar: row.used,
     })
 }

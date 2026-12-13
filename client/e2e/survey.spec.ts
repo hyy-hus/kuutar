@@ -13,7 +13,11 @@ const SETTINGS = "/feedback/settings";
 // The survey setting is global; switch it off again so other tests never see the card
 test.afterEach(async ({ request }) => {
 	const api = await adminApi(request);
-	await api.put(SETTINGS, { survey_percentage: 0, survey_cooldown_days: 90 });
+	await api.put(SETTINGS, {
+		survey_enabled: false,
+		survey_spread_days: 30,
+		survey_cooldown_days: 90,
+	});
 });
 
 test("a member who has booked answers the survey and the admin reads it", async ({
@@ -40,12 +44,13 @@ test("a member who has booked answers the survey and the admin reads it", async 
 	await expect(memberPage.getByRole("heading", { name: "Home" })).toBeVisible();
 	await expect(card).toHaveCount(0);
 
-	// The admin asks everyone
+	// The admin switches it on for everyone at once (no spread, so the test needn't wait)
 	await page.goto("/admin/feedback/surveys");
 	await page.getByText("Survey settings").click();
-	await page.getByLabel("Share asked (%)").fill("100");
+	await page.getByLabel(/Ask users/).check();
+	await page.getByLabel("Spread the first prompts over (days)").fill("0");
 	await page.getByRole("button", { name: "Save" }).click();
-	await expect(page.getByText("Asking 100%")).toBeVisible();
+	await expect(page.getByText("Saved.")).toBeVisible();
 
 	await memberPage.reload();
 	await card.getByRole("radio", { name: "4" }).click();

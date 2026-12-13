@@ -53,7 +53,7 @@ function SurveyPage() {
 				title={t("tyytyvaisyyskysely", "Tyytyväisyyskysely")}
 				subtitle={t(
 					"tyytyvaisyyskyselyKuvaus",
-					"Osa käyttäjistä saa etusivulle kyselyn, jossa pyydetään arvosanaa 1–5 ja vapaata palautetta.",
+					"Käyttäjät saavat etusivulle kyselyn, jossa pyydetään arvosanaa 1–5 ja vapaata palautetta.",
 				)}
 			/>
 			<FeedbackTabs />
@@ -136,49 +136,72 @@ function Summary() {
 	);
 }
 
+/** When every user has had their first prompt: the start plus the spread */
+function spreadEnd(startedAt: string, spreadDays: number): Date {
+	return new Date(new Date(startedAt).getTime() + spreadDays * 86_400_000);
+}
+
 function SurveySettings() {
 	const { t } = useTranslation();
+	const { formatDateOnly } = useDateFormatter();
 	const { data: settings } = useFeedbackSettings();
 	const save = useUpdateFeedbackSettings();
-	const [percentage, setPercentage] = useState("");
+	const [enabled, setEnabled] = useState(false);
+	const [spread, setSpread] = useState("");
 	const [cooldown, setCooldown] = useState("");
-	const ids = { percentage: useId(), cooldown: useId() };
+	const ids = {
+		enabled: useId(),
+		spread: useId(),
+		cooldown: useId(),
+	};
 
 	useEffect(() => {
 		if (settings) {
-			setPercentage(String(settings.survey_percentage));
+			setEnabled(settings.survey_enabled);
+			setSpread(String(settings.survey_spread_days));
 			setCooldown(String(settings.survey_cooldown_days));
 		}
 	}, [settings]);
 
 	if (!settings) return null;
-	const pct = Number(percentage);
+	const spreadDays = Number(spread);
 	const days = Number(cooldown);
 	const valid =
-		Number.isInteger(pct) &&
-		pct >= 0 &&
-		pct <= 100 &&
+		spread !== "" &&
+		Number.isInteger(spreadDays) &&
+		spreadDays >= 0 &&
+		spreadDays <= 365 &&
 		Number.isInteger(days) &&
 		days >= 1 &&
 		days <= 730;
 	const changed =
-		pct !== settings.survey_percentage ||
+		enabled !== settings.survey_enabled ||
+		spreadDays !== settings.survey_spread_days ||
 		days !== settings.survey_cooldown_days;
+	const end =
+		settings.survey_enabled && settings.survey_started_at
+			? spreadEnd(settings.survey_started_at, settings.survey_spread_days)
+			: null;
 
 	return (
 		<details className="group rounded-md border border-stone-300 bg-stone-50 p-4 dark:border-stone-700 dark:bg-stone-900">
 			<summary className="focus-ring flex cursor-pointer select-none flex-wrap items-center gap-2 text-sm font-medium">
 				{t("kyselynAsetukset", "Kyselyn asetukset")}
-				{settings.survey_percentage === 0 ? (
+				{settings.survey_enabled ? (
+					<StatusChip variant="success">{t("kaytossa", "Käytössä")}</StatusChip>
+				) : (
 					<StatusChip variant="neutral">
 						{t("poisPaalta", "Pois päältä")}
 					</StatusChip>
-				) : (
-					<StatusChip variant="success">
-						{t("kysytaanProsentilta", "Kysytään {{pct}} %:lta", {
-							pct: settings.survey_percentage,
-						})}
-					</StatusChip>
+				)}
+				{end && end > new Date() && (
+					<span className="text-xs font-normal text-stone-600 dark:text-stone-400">
+						{t(
+							"kaikkiaKysytaanViimeistaan",
+							"Kaikilta on kysytty viimeistään {{date}}",
+							{ date: formatDateOnly(end) },
+						)}
+					</span>
 				)}
 			</summary>
 			<form
@@ -187,30 +210,52 @@ function SurveySettings() {
 					e.preventDefault();
 					if (valid) {
 						save.mutate({
-							survey_percentage: pct,
+							survey_enabled: enabled,
+							survey_spread_days: spreadDays,
 							survey_cooldown_days: days,
 						});
 					}
 				}}
 			>
+				<label
+					htmlFor={ids.enabled}
+					className="flex items-start gap-2 text-sm font-medium"
+				>
+					<input
+						id={ids.enabled}
+						type="checkbox"
+						checked={enabled}
+						onChange={(e) => setEnabled(e.target.checked)}
+						className="mt-0.5 h-4 w-4 cursor-pointer accent-purple-600"
+					/>
+					<span>
+						{t("kyselyKaytossa", "Kysy käyttäjiltä")}
+						<span className="block text-xs font-normal text-stone-600 dark:text-stone-400">
+							{t(
+								"kyselyKaytossaOhje",
+								"Kysely näytetään kaikille, joilla on ollut varaus, kullekin omana satunnaisena ajankohtanaan.",
+							)}
+						</span>
+					</span>
+				</label>
 				<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 					<div className="space-y-1">
-						<label htmlFor={ids.percentage} className="text-sm font-medium">
-							{t("kysyttavienOsuus", "Kysyttävien osuus (%)")}
+						<label htmlFor={ids.spread} className="text-sm font-medium">
+							{t("kyselyHajautus", "Ensimmäiset kyselyt jaetaan (päivää)")}
 						</label>
 						<Input
-							id={ids.percentage}
+							id={ids.spread}
 							type="number"
 							min={0}
-							max={100}
+							max={365}
 							step={1}
-							value={percentage}
-							onChange={(e) => setPercentage(e.target.value)}
+							value={spread}
+							onChange={(e) => setSpread(e.target.value)}
 						/>
 						<p className="text-xs text-stone-600 dark:text-stone-400">
 							{t(
-								"kysyttavienOsuusOhje",
-								"Joka vuosineljännes arvotaan näin suuri osa käyttäjistä, joilla on ollut varaus. 0 = kysely pois päältä.",
+								"kyselyHajautusOhje",
+								"Jokaiselle käyttäjälle arvotaan oma hetki tältä ajalta käyttöönotosta lukien. 0 = kaikille heti.",
 							)}
 						</p>
 					</div>
@@ -239,7 +284,7 @@ function SurveySettings() {
 					<p className="text-xs text-red-600 dark:text-red-400">
 						{t(
 							"kyselyAsetuksetVirhe",
-							"Osuuden pitää olla 0–100 ja välin 1–730 päivää.",
+							"Jakson pitää olla 0–365 ja välin 1–730 päivää.",
 						)}
 					</p>
 				)}

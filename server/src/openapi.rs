@@ -211,6 +211,7 @@ impl Modify for SecurityAddon {
             feedback::bug_reports::models::BugReportSummary,
             feedback::bug_reports::models::BugReportPage,
             feedback::models::FeedbackSettings,
+            feedback::models::UpdateFeedbackSettings,
             feedback::survey::models::SurveyPrompt,
             feedback::survey::models::SurveyAnswer,
             feedback::survey::models::SurveyResponse,

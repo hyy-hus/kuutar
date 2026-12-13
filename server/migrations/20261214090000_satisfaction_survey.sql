@@ -1,15 +1,20 @@
--- Satisfaction survey: a random share of users is asked to rate Kuutar 1–5, at most once per
--- cooldown. Purely additive, and off until an admin sets a percentage above 0.
+-- Satisfaction survey: every user who has had a booking is asked to rate Kuutar 1–5, at a
+-- random moment of their own within `survey_spread_days` of the survey being switched on, and
+-- again once the cooldown has passed. Purely additive, and off until an admin switches it on.
 
 -- Single-row table for feedback settings, like booking_settings
 CREATE TABLE feedback_settings (
     id BOOLEAN PRIMARY KEY DEFAULT TRUE CHECK (id),
-    -- Share of eligible users asked each quarter; 0 turns the survey off
-    survey_percentage SMALLINT NOT NULL DEFAULT 0,
+    survey_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    -- When the survey was last switched on; each user's first prompt falls within the spread
+    survey_started_at TIMESTAMPTZ,
+    -- Days over which the first prompts are spread; 0 asks everyone at once
+    survey_spread_days SMALLINT NOT NULL DEFAULT 30,
     -- Days after an answer or a dismissal before the same user can be asked again
     survey_cooldown_days SMALLINT NOT NULL DEFAULT 90,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT feedback_settings_survey_percentage CHECK (survey_percentage BETWEEN 0 AND 100),
+    CONSTRAINT feedback_settings_survey_spread CHECK (survey_spread_days BETWEEN 0 AND 365),
+    CONSTRAINT feedback_settings_survey_started CHECK (NOT survey_enabled OR survey_started_at IS NOT NULL),
     CONSTRAINT feedback_settings_survey_cooldown CHECK (survey_cooldown_days BETWEEN 1 AND 730)
 );
 

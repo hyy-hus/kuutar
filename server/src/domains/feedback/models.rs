@@ -1,3 +1,4 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 use validator::Validate;
@@ -98,12 +99,26 @@ pub struct FeedbackCounts {
 }
 
 /// Feedback settings, admin only
-#[derive(Debug, Serialize, Deserialize, Validate, ToSchema)]
+#[derive(Debug, Serialize, ToSchema)]
 pub struct FeedbackSettings {
-    /// Share of eligible users asked to rate Kuutar each quarter, 0–100; 0 turns the survey off
-    #[validate(range(min = 0, max = 100))]
-    pub survey_percentage: i16,
-    /// Days before a user who answered or dismissed the survey can be asked again, 1–730
+    /// Whether users are asked the satisfaction survey
+    pub survey_enabled: bool,
+    /// When the survey was last switched on
+    pub survey_started_at: Option<DateTime<Utc>>,
+    /// Days over which the first prompts are spread at random; 0 asks everyone at once
+    pub survey_spread_days: i16,
+    /// Days before a user who answered or dismissed the survey is asked again
+    pub survey_cooldown_days: i16,
+}
+
+/// Changes the feedback settings. Switching the survey on starts a new round of first prompts.
+#[derive(Debug, Deserialize, Validate, ToSchema)]
+pub struct UpdateFeedbackSettings {
+    pub survey_enabled: bool,
+    /// 0–365
+    #[validate(range(min = 0, max = 365))]
+    pub survey_spread_days: i16,
+    /// 1–730
     #[validate(range(min = 1, max = 730))]
     pub survey_cooldown_days: i16,
 }

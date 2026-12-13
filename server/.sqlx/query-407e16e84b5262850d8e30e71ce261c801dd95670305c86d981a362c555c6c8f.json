@@ -1,0 +1,62 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT survey_enabled, survey_started_at, survey_spread_days, survey_cooldown_days\n        FROM feedback_settings\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "survey_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "feedback_settings",
+            "name": "survey_enabled"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "survey_started_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "feedback_settings",
+            "name": "survey_started_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "survey_spread_days",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "feedback_settings",
+            "name": "survey_spread_days"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "survey_cooldown_days",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "feedback_settings",
+            "name": "survey_cooldown_days"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false,
+      true,
+      false,
+      false
+    ]
+  },
+  "hash": "407e16e84b5262850d8e30e71ce261c801dd95670305c86d981a362c555c6c8f"
+}

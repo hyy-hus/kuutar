@@ -1695,14 +1695,21 @@ export interface components {
         FeedbackSettings: {
             /**
              * Format: int32
-             * @description Days before a user who answered or dismissed the survey can be asked again, 1–730
+             * @description Days before a user who answered or dismissed the survey is asked again
              */
             survey_cooldown_days: number;
+            /** @description Whether users are asked the satisfaction survey */
+            survey_enabled: boolean;
             /**
              * Format: int32
-             * @description Share of eligible users asked to rate Kuutar each quarter, 0–100; 0 turns the survey off
+             * @description Days over which the first prompts are spread at random; 0 asks everyone at once
              */
-            survey_percentage: number;
+            survey_spread_days: number;
+            /**
+             * Format: date-time
+             * @description When the survey was last switched on
+             */
+            survey_started_at?: string | null;
         };
         Group: {
             /** Format: date-time */
@@ -2471,6 +2478,20 @@ export interface components {
             subject: {
                 [key: string]: string;
             };
+        };
+        /** @description Changes the feedback settings. Switching the survey on starts a new round of first prompts. */
+        UpdateFeedbackSettings: {
+            /**
+             * Format: int32
+             * @description 1–730
+             */
+            survey_cooldown_days: number;
+            survey_enabled: boolean;
+            /**
+             * Format: int32
+             * @description 0–365
+             */
+            survey_spread_days: number;
         };
         UpdateGroup: {
             /** @description Localized Tiptap documents, e.g. {"fi": {"type": "doc", ...}} */
@@ -3953,7 +3974,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FeedbackSettings"];
+                "application/json": components["schemas"]["UpdateFeedbackSettings"];
             };
         };
         responses: {

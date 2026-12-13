@@ -3,7 +3,7 @@ use validator::Validate;
 
 use super::{
     bug_reports,
-    models::{FeedbackCounts, FeedbackSettings},
+    models::{FeedbackCounts, FeedbackSettings, UpdateFeedbackSettings},
     settings, survey,
 };
 use crate::{
@@ -69,7 +69,7 @@ pub async fn get_feedback_settings(
     path = "/feedback/settings",
     tag = "Feedback",
     security(("bearer_auth" = [])),
-    request_body = FeedbackSettings,
+    request_body = UpdateFeedbackSettings,
     responses(
         (status = 200, description = "Settings saved", body = FeedbackSettings),
         (status = 403, description = "Admin required"),
@@ -79,7 +79,7 @@ pub async fn get_feedback_settings(
 pub async fn update_feedback_settings(
     State(state): State<AuthState>,
     RequireAdmin(_admin): RequireAdmin,
-    Json(payload): Json<FeedbackSettings>,
+    Json(payload): Json<UpdateFeedbackSettings>,
 ) -> Result<Json<FeedbackSettings>, AppError> {
     payload.validate()?;
     settings::save(&state.pool, &payload).await?;

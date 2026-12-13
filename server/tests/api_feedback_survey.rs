@@ -79,16 +79,21 @@ async fn give_past_reservation(pool: &PgPool, user_id: Uuid) {
     .unwrap();
 }
 
-async fn set_percentage(app: &Router, admin: &str, percentage: i16) {
-    let (status, _) = request(
+async fn set_survey(app: &Router, admin: &str, enabled: bool, spread_days: i16) -> Value {
+    let (status, body) = request(
         app,
         "PUT",
         "/feedback/settings",
         Some(admin),
-        Some(json!({ "survey_percentage": percentage, "survey_cooldown_days": 90 })),
+        Some(json!({
+            "survey_enabled": enabled,
+            "survey_spread_days": spread_days,
+            "survey_cooldown_days": 90,
+        })),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
+    body
 }
 
 async fn prompt(app: &Router, user: &str) -> bool {
@@ -98,7 +103,7 @@ async fn prompt(app: &Router, user: &str) -> bool {
 }
 
 #[sqlx::test]
-async fn the_survey_is_off_until_an_admin_sets_a_percentage(pool: PgPool) {
+async fn the_survey_is_off_until_an_admin_switches_it_on(pool: PgPool) {
     let app = app(pool.clone(), test_config());
     let (user, user_id, _) = setup_user_token(&pool, Role::User).await;
     give_past_reservation(&pool, user_id).await;
@@ -119,7 +124,7 @@ async fn the_survey_is_off_until_an_admin_sets_a_percentage(pool: PgPool) {
 async fn only_users_who_have_reserved_are_asked_and_then_not_again(pool: PgPool) {
     let app = app(pool.clone(), test_config());
     let admin = setup_admin_token(&pool).await;
-    set_percentage(&app, &admin, 100).await;
+    set_survey(&app, &admin, true, 0).await;
 
     let (user, user_id, _) = setup_user_token(&pool, Role::User).await;
     assert!(!prompt(&app, &user).await, "no reservation yet");
@@ -179,7 +184,7 @@ async fn only_users_who_have_reserved_are_asked_and_then_not_again(pool: PgPool)
 async fn admins_acting_as_a_user_are_not_asked(pool: PgPool) {
     let app = app(pool.clone(), test_config());
     let admin = setup_admin_token(&pool).await;
-    set_percentage(&app, &admin, 100).await;
+    set_survey(&app, &admin, true, 0).await;
     let (_, user_id, _) = setup_user_token(&pool, Role::User).await;
     give_past_reservation(&pool, user_id).await;
 
@@ -210,7 +215,7 @@ async fn admins_acting_as_a_user_are_not_asked(pool: PgPool) {
 async fn admins_read_summarize_and_mark_answers(pool: PgPool) {
     let app = app(pool.clone(), test_config());
     let admin = setup_admin_token(&pool).await;
-    set_percentage(&app, &admin, 100).await;
+    set_survey(&app, &admin, true, 0).await;
 
     let mut users = vec![];
     for (rating, text) in [
@@ -307,17 +312,26 @@ async fn invalid_input_is_rejected(pool: PgPool) {
         "PUT",
         "/feedback/settings",
         Some(&admin),
-        Some(json!({ "survey_percentage": 101, "survey_cooldown_days": 90 })),
+        Some(json!({
+            "survey_enabled": true,
+            "survey_spread_days": 366,
+            "survey_cooldown_days": 90,
+        })),
     )
     .await;
     assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
     let (_, settings) = request(&app, "GET", "/feedback/settings", Some(&admin), None).await;
     assert_eq!(
         settings,
-        json!({ "survey_percentage": 0, "survey_cooldown_days": 90 })
+        json!({
+            "survey_enabled": false,
+            "survey_started_at": null,
+            "survey_spread_days": 30,
+            "survey_cooldown_days": 90,
+        })
     );
 
-    set_percentage(&app, &admin, 100).await;
+    set_survey(&app, &admin, true, 0).await;
     let (user, user_id, _) = setup_user_token(&pool, Role::User).await;
     give_past_reservation(&pool, user_id).await;
     let (status, _) = request(
@@ -339,4 +353,69 @@ async fn invalid_input_is_rejected(pool: PgPool) {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test]
+async fn first_prompts_are_spread_over_the_period(pool: PgPool) {
+    let app = app(pool.clone(), test_config());
+    let admin = setup_admin_token(&pool).await;
+    let settings = set_survey(&app, &admin, true, 30).await;
+    assert!(settings["survey_started_at"].is_string());
+
+    let mut users = vec![];
+    for _ in 0..20 {
+        let (user, user_id, _) = setup_user_token(&pool, Role::User).await;
+        give_past_reservation(&pool, user_id).await;
+        users.push(user);
+    }
+    let shown = |app: Router, users: Vec<String>| async move {
+        let mut n = 0;
+        for user in &users {
+            if prompt(&app, user).await {
+                n += 1;
+            }
+        }
+        n
+    };
+    let backdate = |days: i32| {
+        let pool = pool.clone();
+        async move {
+            sqlx::query(
+                "UPDATE feedback_settings SET survey_started_at = now() - make_interval(days => $1)",
+            )
+            .bind(days)
+            .execute(&pool)
+            .await
+            .unwrap();
+        }
+    };
+
+    // Just switched on: nobody's moment has come yet
+    assert_eq!(shown(app.clone(), users.clone()).await, 0);
+    // Halfway: some, not all
+    backdate(15).await;
+    let halfway = shown(app.clone(), users.clone()).await;
+    assert!(
+        (1..20).contains(&halfway),
+        "{halfway} of 20 halfway through"
+    );
+    // After the period: everyone
+    backdate(31).await;
+    assert_eq!(shown(app.clone(), users.clone()).await, 20);
+
+    // Saving again keeps the start; switching off and on starts a new spread
+    let again = set_survey(&app, &admin, true, 30).await;
+    assert_eq!(again["survey_started_at"], {
+        let (_, s) = request(&app, "GET", "/feedback/settings", Some(&admin), None).await;
+        s["survey_started_at"].clone()
+    });
+    let off = set_survey(&app, &admin, false, 30).await;
+    assert_eq!(off["survey_started_at"], Value::Null);
+    assert_eq!(shown(app.clone(), users.clone()).await, 0);
+    set_survey(&app, &admin, true, 30).await;
+    assert_eq!(
+        shown(app.clone(), users.clone()).await,
+        0,
+        "a new spread from now"
+    );
 }

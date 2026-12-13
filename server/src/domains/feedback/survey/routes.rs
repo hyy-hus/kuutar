@@ -33,12 +33,17 @@ async fn should_ask(state: &AuthState, user: &AuthUser) -> Result<bool, AppError
         return Ok(false);
     }
     let settings = settings::get(&state.pool).await?;
-    let quarter = sampling::quarter_key(Utc::now());
-    if !sampling::is_selected(user.id, &quarter, settings.survey_percentage) {
+    if !settings.survey_enabled {
         return Ok(false);
     }
-    let e = db::eligibility(&state.pool, user.id, settings.survey_cooldown_days).await?;
-    Ok(e.has_used_kuutar && !e.recently_responded)
+    let schedule = sampling::Schedule {
+        started_at: settings.survey_started_at,
+        spread_days: settings.survey_spread_days,
+        cooldown_days: settings.survey_cooldown_days,
+    };
+    let e = db::eligibility(&state.pool, user.id).await?;
+    let due = sampling::due_at(user.id, schedule, e.last_response);
+    Ok(e.has_used_kuutar && due.is_some_and(|due| due <= Utc::now()))
 }
 
 /// Refuses an answer or dismissal that the user was not asked for

@@ -1,75 +1,103 @@
-use chrono::{DateTime, Datelike, Utc};
-use chrono_tz::Europe::Helsinki;
+//! When each user is asked. Everyone is asked, but not all at once: each user has a fixed
+//! random offset within the spread period, counted from when the survey was switched on.
+//! After an answer or a dismissal the next prompt comes once the cooldown has passed, so the
+//! later rounds stay as staggered as the first.
+
+use chrono::{DateTime, Duration, Utc};
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-/// The calendar quarter of `now` in Helsinki, e.g. "2026Q4"; the sample changes with it
-pub fn quarter_key(now: DateTime<Utc>) -> String {
-    let local = now.with_timezone(&Helsinki);
-    format!("{}Q{}", local.year(), local.month0() / 3 + 1)
+/// The survey settings that decide timing
+#[derive(Debug, Clone, Copy)]
+pub struct Schedule {
+    /// None while the survey is off
+    pub started_at: Option<DateTime<Utc>>,
+    pub spread_days: i16,
+    pub cooldown_days: i16,
 }
 
-/// Whether `user_id` is in the `percentage` share of users drawn for `quarter`. The draw is
-/// a hash, so it is the same on every request and every server, and independent between
-/// quarters.
-pub fn is_selected(user_id: Uuid, quarter: &str, percentage: i16) -> bool {
-    if percentage <= 0 {
-        return false;
+/// The user's own random point within the spread, as a stable hash of their id
+pub fn offset(user_id: Uuid, spread_days: i16) -> Duration {
+    let minutes = i64::from(spread_days.max(0)) * 24 * 60;
+    if minutes == 0 {
+        return Duration::zero();
     }
-    if percentage >= 100 {
-        return true;
-    }
-    let mut hasher = Sha256::new();
-    hasher.update(user_id.as_bytes());
-    hasher.update(quarter.as_bytes());
-    let digest = hasher.finalize();
+    let digest = Sha256::digest(user_id.as_bytes());
     let mut first = [0u8; 8];
     first.copy_from_slice(&digest[..8]);
-    u64::from_be_bytes(first) % 100 < percentage as u64
+    Duration::minutes((u64::from_be_bytes(first) % minutes as u64) as i64)
+}
+
+/// When the user is next due to be asked; None while the survey is off
+pub fn due_at(
+    user_id: Uuid,
+    schedule: Schedule,
+    last_response: Option<DateTime<Utc>>,
+) -> Option<DateTime<Utc>> {
+    let started_at = schedule.started_at?;
+    Some(match last_response {
+        Some(at) => at + Duration::days(i64::from(schedule.cooldown_days)),
+        None => started_at + offset(user_id, schedule.spread_days),
+    })
 }
 
 #[cfg(test)]
 mod tests {
-    use chrono::TimeZone;
-
     use super::*;
 
     fn users(n: u128) -> Vec<Uuid> {
         (1..=n).map(Uuid::from_u128).collect()
     }
 
-    #[test]
-    fn quarters_follow_helsinki_time() {
-        let utc = |y, m, d, h| Utc.with_ymd_and_hms(y, m, d, h, 0, 0).unwrap();
-        assert_eq!(quarter_key(utc(2026, 12, 13, 9)), "2026Q4");
-        assert_eq!(quarter_key(utc(2026, 4, 1, 0)), "2026Q2");
-        // 23:30 UTC on 31 Dec is already New Year in Helsinki
-        assert_eq!(quarter_key(utc(2026, 12, 31, 23)), "2027Q1");
-    }
-
-    #[test]
-    fn zero_and_hundred_are_exact() {
-        for id in users(200) {
-            assert!(!is_selected(id, "2026Q4", 0));
-            assert!(is_selected(id, "2026Q4", 100));
+    fn schedule(spread_days: i16) -> Schedule {
+        Schedule {
+            started_at: Some(Utc::now()),
+            spread_days,
+            cooldown_days: 90,
         }
     }
 
     #[test]
-    fn about_the_requested_share_is_selected() {
-        let selected = users(10_000)
-            .into_iter()
-            .filter(|&id| is_selected(id, "2026Q4", 30))
-            .count();
-        assert!((2_700..=3_300).contains(&selected), "{selected} of 10 000");
+    fn nobody_is_due_while_the_survey_is_off() {
+        let off = Schedule {
+            started_at: None,
+            ..schedule(30)
+        };
+        assert_eq!(due_at(Uuid::from_u128(1), off, None), None);
     }
 
     #[test]
-    fn the_draw_is_stable_and_differs_between_quarters() {
-        let ids = users(1_000);
-        let draw =
-            |q: &str| -> Vec<bool> { ids.iter().map(|&id| is_selected(id, q, 50)).collect() };
-        assert_eq!(draw("2026Q4"), draw("2026Q4"));
-        assert_ne!(draw("2026Q4"), draw("2027Q1"));
+    fn without_a_spread_everyone_is_due_at_once() {
+        let s = schedule(0);
+        for id in users(100) {
+            assert_eq!(due_at(id, s, None), s.started_at);
+        }
+    }
+
+    #[test]
+    fn first_prompts_spread_evenly_and_stay_put() {
+        let s = schedule(30);
+        let start = s.started_at.unwrap();
+        let mut per_ten_days = [0; 3];
+        for id in users(3_000) {
+            let due = due_at(id, s, None).unwrap();
+            assert_eq!(due_at(id, s, None), Some(due), "stable");
+            let after = due - start;
+            assert!(after >= Duration::zero() && after < Duration::days(30));
+            per_ten_days[(after.num_days() / 10) as usize] += 1;
+        }
+        for n in per_ten_days {
+            assert!((850..=1_150).contains(&n), "{per_ten_days:?}");
+        }
+    }
+
+    #[test]
+    fn after_a_response_the_cooldown_decides() {
+        let s = schedule(30);
+        let answered = Utc::now() - Duration::days(10);
+        assert_eq!(
+            due_at(Uuid::from_u128(7), s, Some(answered)),
+            Some(answered + Duration::days(90))
+        );
     }
 }
