@@ -128,6 +128,20 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     // News covers every visibility level, a draft, a scheduled item and both highlight states,
     // and the dev user has unread news.
     assert_eq!(s.news, 12);
+    // Bug reports: some open, some handled, some from guests
+    assert_eq!(s.bug_reports, 12);
+    let (open, guests): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE handled_at IS NULL), COUNT(*) FILTER (WHERE user_id IS NULL) \
+         FROM bug_reports",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(
+        open > 0 && open < 12,
+        "bug reports should be partly handled"
+    );
+    assert!(guests > 0, "no guest bug reports");
     for visibility in ["public", "users", "groups"] {
         let n: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM news WHERE visibility = $1::text::news_visibility",
@@ -174,6 +188,7 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
         "collections",
         "reservation_rounds",
         "news",
+        "bug_reports",
     ] {
         let n: i64 =
             sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))

@@ -382,6 +382,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/feedback/bug-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/bug-reports */
+        get: operations["list_bug_reports"];
+        put?: never;
+        /** POST /feedback/bug-reports */
+        post: operations["create_bug_report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/bug-reports/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/bug-reports/{id} */
+        get: operations["get_bug_report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** PATCH /feedback/bug-reports/{id} */
+        patch: operations["update_bug_report"];
+        trace?: never;
+    };
+    "/feedback/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/counts */
+        get: operations["feedback_counts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups": {
         parameters: {
             query?: never;
@@ -1199,6 +1252,66 @@ export interface components {
          * @enum {string}
          */
         Bucket: "day" | "week" | "month";
+        /** @description A bug report with everything that was captured */
+        BugReport: {
+            admin_notes?: string | null;
+            context: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            handled_at?: string | null;
+            /** Format: uuid */
+            handled_by?: string | null;
+            handled_by_name?: string | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description Admin who sent the report while impersonating the user
+             */
+            impersonator_id?: string | null;
+            impersonator_name?: string | null;
+            message: string;
+            reply_email?: string | null;
+            user_agent?: string | null;
+            user_email?: string | null;
+            /** Format: uuid */
+            user_id?: string | null;
+            user_name?: string | null;
+            wants_reply: boolean;
+        };
+        /** @description One page of bug reports */
+        BugReportPage: {
+            items: components["schemas"]["BugReportSummary"][];
+            /**
+             * Format: int64
+             * @description Matching reports across every page
+             */
+            total: number;
+        };
+        /** @description A bug report in the admin list */
+        BugReportSummary: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            handled_at?: string | null;
+            /** Format: uuid */
+            id: string;
+            message: string;
+            /** @description The page the report was sent from (`context.href`) */
+            page?: string | null;
+            reply_email?: string | null;
+            user_email?: string | null;
+            /**
+             * Format: uuid
+             * @description None for guests and deleted users
+             */
+            user_id?: string | null;
+            user_name?: string | null;
+            wants_reply: boolean;
+        };
         CancelReservationPayload: {
             /** @description Optional explanation, included in the cancellation email */
             reason?: string | null;
@@ -1445,6 +1558,14 @@ export interface components {
          * @enum {string}
          */
         EmailTemplateKey: "reservation_created" | "reservation_confirmed" | "reservation_cancelled" | "user_welcome";
+        /** @description Unhandled feedback, for the admin menu badge */
+        FeedbackCounts: {
+            /**
+             * Format: int64
+             * @description Open bug reports (0 for non-admins)
+             */
+            bug_reports_open: number;
+        };
         Group: {
             /** Format: date-time */
             created_at: string;
@@ -1466,6 +1587,18 @@ export interface components {
             group_name: string;
             /** Format: double */
             hours: number;
+        };
+        /**
+         * @description Which items a feedback list shows
+         * @enum {string}
+         */
+        HandledFilter: "open" | "handled" | "all";
+        /** @description Marks a feedback item handled or open again, and/or changes its admin notes */
+        HandledUpdate: {
+            /** @description Omit to keep the current notes; an empty string clears them */
+            admin_notes?: string | null;
+            /** @description Omit to keep the current state */
+            handled?: boolean | null;
         };
         HashMap: {
             [key: string]: string;
@@ -1562,6 +1695,22 @@ export interface components {
             pending_now: number;
             totals: components["schemas"]["UsageTotals"];
             trend: components["schemas"]["TrendPoint"][];
+        };
+        /** @description A new bug report */
+        NewBugReport: {
+            /**
+             * @description What the client knew when the report was sent: page, versions, recent errors…
+             *     Stored as is; must be a JSON object of at most 16 KiB.
+             */
+            context?: {
+                [key: string]: unknown;
+            };
+            /** @description What happened, in the reporter's words */
+            message: string;
+            /** @description Where to send the answer; required when `wants_reply` is set, ignored otherwise */
+            reply_email?: string | null;
+            /** @description The reporter wants an answer at `reply_email` */
+            wants_reply?: boolean;
         };
         /** @description A full news item. */
         News: {
@@ -3378,6 +3527,181 @@ export interface operations {
             };
             /** @description Email sending is not configured */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_bug_reports: {
+        parameters: {
+            query?: {
+                /** @description Defaults to `open` */
+                status?: "open" | "handled" | "all";
+                /** @description Free-text search */
+                q?: string | null;
+                limit?: number | null;
+                offset?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bug reports, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BugReportPage"];
+                };
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_bug_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewBugReport"];
+            };
+        };
+        responses: {
+            /** @description Report received */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid report */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many reports; see Retry-After */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_bug_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Bug report UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bug report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BugReport"];
+                };
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_bug_report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Bug report UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandledUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated bug report */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BugReport"];
+                };
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    feedback_counts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Unhandled feedback the requester can see */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackCounts"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

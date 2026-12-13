@@ -1,0 +1,208 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT b.id, b.created_at, b.user_id,\n               u.name AS \"user_name?\", u.email AS \"user_email?\",\n               b.message, b.wants_reply, b.reply_email, b.context, b.user_agent,\n               b.impersonator_id, i.name AS \"impersonator_name?\",\n               b.handled_at, b.handled_by, h.name AS \"handled_by_name?\",\n               b.admin_notes\n        FROM bug_reports b\n        LEFT JOIN users u ON u.id = b.user_id\n        LEFT JOIN users i ON i.id = b.impersonator_id\n        LEFT JOIN users h ON h.id = b.handled_by\n        WHERE b.id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "user_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "user_email?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "message",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "message"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "wants_reply",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "wants_reply"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "reply_email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "reply_email"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "context",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "context"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "user_agent",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "user_agent"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "impersonator_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "impersonator_id"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "impersonator_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "handled_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "handled_at"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "handled_by",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "handled_by"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "handled_by_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "admin_notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "bug_reports",
+            "name": "admin_notes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ]
+  },
+  "hash": "beff064575cb758a555773196093311d453e87835fc48e63436f51ebfc33fb06"
+}

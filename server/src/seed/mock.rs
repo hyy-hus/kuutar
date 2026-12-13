@@ -268,6 +268,7 @@ pub struct Summary {
     pub occurrences: usize,
     pub rounds: usize,
     pub news: usize,
+    pub bug_reports: usize,
 }
 
 /// SplitMix64. Small, deterministic and independent of the `rand` crate's API.
@@ -453,6 +454,10 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
         }
         q.execute(&mut *tx).await?;
     }
+    // Bug reports keep their row when the user is deleted, so they carry a marker instead
+    sqlx::query("DELETE FROM bug_reports WHERE context->>'seed' = 'mock'")
+        .execute(&mut *tx)
+        .await?;
     let news_titles: Vec<String> = NEWS.iter().map(|(fi, _, _)| fi.to_string()).collect();
     sqlx::query("DELETE FROM news WHERE title->>'fi' = ANY($1)")
         .bind(news_titles)
@@ -1502,9 +1507,107 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
     }
 
     summary.news = seed_news(&mut tx, &mut rng, &users, now, org_groups[0], staff_group).await?;
+    summary.bug_reports = seed_bug_reports(&mut tx, &users, now).await?;
 
     tx.commit().await.context("commit mock data")?;
     Ok(summary)
+}
+
+/// Bug reports: guests and users, with and without a reply address, open and handled, some
+/// with recent client errors in their context. Every context carries `"seed": "mock"` so
+/// `reset` finds the guest reports.
+async fn seed_bug_reports(
+    tx: &mut Transaction<'_, Postgres>,
+    users: &[UserRec],
+    now: Dt,
+) -> Result<usize> {
+    const REPORTS: &[(&str, &str)] = &[
+        (
+            "Varauslomake ei tallennu, nappi vain pyörii.",
+            "/reservations/create",
+        ),
+        (
+            "Kalenteri näyttää väärän viikon kun vaihdan kuukautta.",
+            "/calendar",
+        ),
+        ("En saa kirjautumiskoodia sähköpostiin.", "/"),
+        ("Sopimuksen tulostus tuottaa tyhjän sivun.", "/contracts"),
+        (
+            "Toistuvan varauksen yksi kerta katosi listasta.",
+            "/reservations",
+        ),
+        (
+            "The English page still shows some Finnish words.",
+            "/resources",
+        ),
+        ("Mobiilissa valikko jää auki sivun vaihtuessa.", "/news"),
+        ("Tilastosivu latautuu todella hitaasti.", "/stats"),
+        (
+            "Kun peruin varauksen, sain virheilmoituksen mutta se silti peruuntui.",
+            "/reservations",
+        ),
+        ("Hakukenttä ei löydä tilaa sen lyhenteellä.", "/resources"),
+        ("Saunan varaus näkyy kahteen kertaan.", "/calendar"),
+        ("Kuva ei näy resurssin tiedoissa.", "/resources"),
+    ];
+    let admin = users.iter().find(|u| u.admin).map(|u| u.id);
+    for (i, (message, page)) in REPORTS.iter().enumerate() {
+        // Every third one is from a guest; the dev user sent the first
+        let user = match i {
+            0 => Some(&users[1]),
+            _ if i % 3 == 2 => None,
+            _ => users.get(4 + i * 7),
+        };
+        let wants_reply = i % 2 == 0;
+        let reply_email = wants_reply.then(|| match user {
+            Some(_) => format!("reply{i}@{MOCK_DOMAIN}"),
+            None => format!("guest{i}@{MOCK_DOMAIN}"),
+        });
+        let errors = if i % 4 == 0 {
+            serde_json::json!([
+                { "kind": "api", "method": "POST", "path": "/reservations", "status": 500,
+                  "at": (now - Duration::days(i as i64) - Duration::minutes(2)).to_rfc3339() }
+            ])
+        } else {
+            serde_json::json!([])
+        };
+        let context = serde_json::json!({
+            "seed": "mock",
+            "href": page,
+            "title": "Kuutar",
+            "locale": if i == 5 { "en" } else { "fi" },
+            "theme": if i % 5 == 0 { "dark" } else { "light" },
+            "viewport": if i == 6 { "390x844" } else { "1440x900" },
+            "online": true,
+            "clientVersion": "0.9.0",
+            "serverVersion": "0.9.0",
+            "recentErrors": errors,
+        });
+        let created_at = now - Duration::days(i as i64 * 3) - Duration::hours(i as i64);
+        let handled = i >= 7;
+        sqlx::query(
+            "INSERT INTO bug_reports (user_id, message, wants_reply, reply_email, context, \
+             user_agent, created_at, handled_at, handled_by, admin_notes) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)",
+        )
+        .bind(user.map(|u| u.id))
+        .bind(*message)
+        .bind(wants_reply)
+        .bind(reply_email)
+        .bind(context)
+        .bind(if i == 6 {
+            "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Version/18.1 Mobile/15E148 Safari/604.1"
+        } else {
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/142.0 Safari/537.36"
+        })
+        .bind(created_at)
+        .bind(handled.then(|| created_at + Duration::days(1)))
+        .bind(handled.then_some(admin).flatten())
+        .bind((i == 7).then_some("Korjattu versiossa 0.9.0."))
+        .execute(&mut **tx)
+        .await?;
+    }
+    Ok(REPORTS.len())
 }
 
 /// News items: every visibility level, a draft, a scheduled item, current and expired highlights,

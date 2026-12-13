@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { LogIn, LogOut, Settings, UserCog } from "lucide-react";
+import { LifeBuoy, LogIn, LogOut, Settings, UserCog } from "lucide-react";
 import { Popover } from "radix-ui";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -7,6 +7,7 @@ import LocaleSwitcher from "#/components/LocaleSwitcher";
 import { type Theme, ThemeSwitcher } from "#/components/ThemeSwitcher";
 import { Tooltip } from "#/components/Tooltip";
 import { useAuth } from "#/hooks/useAuth";
+import { openBugReportDialog } from "#/utils/bugReport";
 import { cn } from "#/utils/cn";
 
 /** Asks the shell to open the sign-in dialog (see `AuthDialog`) */
@@ -77,6 +78,24 @@ function Preferences({
 	);
 }
 
+/** Opens the bug report dialog; in both the guest and the signed-in menu */
+function ReportProblemItem({ onSelect }: { onSelect: () => void }) {
+	const { t } = useTranslation();
+	return (
+		<button
+			type="button"
+			onClick={() => {
+				onSelect();
+				openBugReportDialog();
+			}}
+			className={cn(rowClass, "h-10 w-full gap-3 px-2")}
+		>
+			<LifeBuoy size={16} aria-hidden="true" />
+			{t("ilmoitaOngelmasta", "Ilmoita ongelmasta")}
+		</button>
+	);
+}
+
 /**
  * The one account control at the bottom of the sidebar: a compact row (avatar, name,
  * email) that opens a menu with profile, language, theme and sign-out. Guests get a quiet
@@ -92,12 +111,13 @@ export function AccountMenu({
 }: AccountMenuProps) {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
+	const [settingsOpen, setSettingsOpen] = useState(false);
 
 	if (!user) {
 		const signInLabel = t("kirjauduSisn", "Kirjaudu sisään");
 		const settingsLabel = t("asetukset", "Asetukset");
 		const settings = (
-			<Popover.Root>
+			<Popover.Root open={settingsOpen} onOpenChange={setSettingsOpen}>
 				<Tooltip content={settingsLabel}>
 					<Popover.Trigger asChild>
 						<button
@@ -111,6 +131,8 @@ export function AccountMenu({
 				</Tooltip>
 				<MenuContent collapsed={collapsed}>
 					<Preferences theme={theme} onThemeChange={onThemeChange} />
+					<div className="my-1 border-t border-stone-300 dark:border-stone-700" />
+					<ReportProblemItem onSelect={() => setSettingsOpen(false)} />
 				</MenuContent>
 			</Popover.Root>
 		);
@@ -206,6 +228,7 @@ export function AccountMenu({
 				<div className="my-1 border-t border-stone-300 dark:border-stone-700" />
 				<Preferences theme={theme} onThemeChange={onThemeChange} />
 				<div className="my-1 border-t border-stone-300 dark:border-stone-700" />
+				<ReportProblemItem onSelect={() => setOpen(false)} />
 				<button
 					type="button"
 					onClick={() => {

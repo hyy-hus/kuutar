@@ -1,4 +1,5 @@
 import createClient, { type Middleware } from "openapi-fetch";
+import { recordApiError } from "#/utils/errorLog";
 import {
 	clearTokens,
 	endImpersonation,
@@ -182,4 +183,18 @@ const authMiddleware: Middleware = {
 	},
 };
 
-api.use(authMiddleware);
+/** Remembers failed calls for bug reports (see `utils/errorLog`) */
+const errorLogMiddleware: Middleware = {
+	onResponse({ request, response, schemaPath }) {
+		if (!response.ok)
+			recordApiError(request.method, schemaPath, response.status);
+		return undefined;
+	},
+	onError({ request, schemaPath }) {
+		recordApiError(request.method, schemaPath, 0);
+		return undefined;
+	},
+};
+
+// onResponse runs in reverse order, so the log sees the response after any token-refresh retry
+api.use(errorLogMiddleware, authMiddleware);

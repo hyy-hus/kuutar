@@ -5,6 +5,7 @@ use crate::domains::auth;
 use crate::domains::collections;
 use crate::domains::contracts;
 use crate::domains::email_templates;
+use crate::domains::feedback;
 use crate::domains::groups;
 use crate::domains::moderation;
 use crate::domains::news;
@@ -75,6 +76,13 @@ impl Modify for SecurityAddon {
         collections::routes::update_collection,
         collections::routes::delete_collection,
         collections::routes::get_collection_moderators,
+
+        // Feedback
+        feedback::routes::feedback_counts,
+        feedback::bug_reports::routes::create_bug_report,
+        feedback::bug_reports::routes::list_bug_reports,
+        feedback::bug_reports::routes::get_bug_report,
+        feedback::bug_reports::routes::update_bug_report,
 
         // News
         news::routes::list_news,
@@ -187,6 +195,13 @@ impl Modify for SecurityAddon {
             collections::models::Collection,
             collections::models::CreateCollection,
             collections::models::UpdateCollection,
+            feedback::models::FeedbackCounts,
+            feedback::models::HandledFilter,
+            feedback::models::HandledUpdate,
+            feedback::bug_reports::models::NewBugReport,
+            feedback::bug_reports::models::BugReport,
+            feedback::bug_reports::models::BugReportSummary,
+            feedback::bug_reports::models::BugReportPage,
             news::models::News,
             news::models::NewsSummary,
             news::models::NewsInput,
@@ -284,6 +299,7 @@ impl Modify for SecurityAddon {
         (name = "Settings", description = "System-wide settings such as the default booking window"),
         (name = "Contracts", description = "Contract document management endpoints"),
         (name = "Email templates", description = "Editable notification email templates"),
+        (name = "Feedback", description = "Bug reports and other feedback from users"),
         (name = "Stats", description = "System statistics and usage analytics endpoints")
     ),
     modifiers(&SecurityAddon)

@@ -9,6 +9,7 @@ import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AuthDialog } from "#/components/AuthPopover";
+import { BugReportDialogHost } from "#/components/BugReportDialog";
 import { Button } from "#/components/Button";
 import { ImpersonationArea } from "#/components/ImpersonationBanner";
 import { SearchBar } from "#/components/SearchBar";
@@ -144,6 +145,7 @@ function AppLayout() {
 			</header>
 
 			<AuthDialog />
+			<BugReportDialogHost />
 
 			{/* Mobile Backdrop Overlay */}
 			{isDrawerOpen && (

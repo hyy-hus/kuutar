@@ -5,6 +5,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { routeTree } from "./routeTree.gen";
+import { listenForScriptErrors } from "./utils/errorLog";
 import { dropLegacyTokens } from "./utils/tokens";
 import "./styles.css";
 import "./i18n";
@@ -20,6 +21,8 @@ const queryClient = new QueryClient({
 		},
 	},
 });
+
+listenForScriptErrors();
 
 // A refreshed token can change what the API returns (e.g. admin-only resources)
 if (typeof window !== "undefined") {

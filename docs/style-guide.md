@@ -160,6 +160,8 @@ and summary on wide screens, and `StickyFormActions`.
 | Availability right now | `AvailabilityChip` ("Vapaa nyt" success, "Varattu klo X asti" neutral, "Rajoitus klo X asti" warning; nothing for resources the user can't book) on resource cards and the resource page. `FreeNowList` on the home page lists only the free ones (at most 8) with a "Varaa nyt" button that fills the booking form, and counts the rest. Both read `useResourceAvailability`, which computes `utils/resourceAvailability.ts` from today's data |
 | Period of a list | `PeriodNavigator` in a `FilterBar`: arrows, a start date and a length. Lengths default to 1/3/6/12 months; pass `lengths={["week", 1]}` for a week or a month |
 | Figures and charts (Tilastot) | `components/stats/`: `StatCard` (mono eyebrow + big number + muted hint) in a row of four, `Panel` around each chart or list, `BarList` for rankings and distributions (collapses past 8 rows behind "Näytä kaikki"), `BusyHoursHeatmap` (weekday × 24 h, purple steps, toggle to booked hours only). The page filters with `PeriodNavigator` + `ResourceFilter` in one `FilterBar`, like the calendar |
+| Small form in a dialog | radix `Dialog` styled like `CancelReservationDialog`: title, a one-line description, fields, inline `role="alert"` error, right-aligned buttons (ghost "Peruuta", then the primary). On success, swap the form for an `<output>` thank-you and a "Sulje" button; there are no toasts. `BugReportDialog` is one, opened from anywhere with `openBugReportDialog()` |
+| Feedback items (admin) | `FeedbackStatusChip` (Avoin warning / Käsitelty success) on list rows and detail headers, and `HandledControls` at the end of the detail page: "Merkitse käsitellyksi" / "Avaa uudelleen" plus admin notes. Lists filter Avoimet / Käsitellyt / Kaikki with a `SegmentedControl` |
 | Admin acting as a user | `ImpersonationBanner`: a full-width warning-tinted strip above the header (icon, "Toimit käyttäjänä …", "Palaa omaan istuntoon"). The only use of the status tokens outside `StatusChip` and `Callout`, because it describes the whole session, not page content. Don't add other global banners next to it |
 
 Before writing a new component, check `client/src/components/` and the Storybook stories. A new
@@ -176,8 +178,14 @@ with tooltips. Each nav item has an access level (`public` / `auth` / `staff` / 
 A nav item can carry a `badge` count, e.g. unread news: an accent pill on the right
 (`bg-accent text-surface rounded-full`, capped at `99+`) when expanded, an accent dot on the icon
 when collapsed. The count always goes into the link's accessible name ("Tiedotteet, 3 lukematonta"),
-since the pill is `aria-hidden`. Badge counts are cached queries without polling; refresh them by
+since the pill is `aria-hidden`; give `badgeText` when the count is not "unread" (Palaute: "2 avointa"). Badge counts are cached queries without polling; refresh them by
 invalidating after the action that changes them.
+
+### Asking for feedback
+
+"Ilmoita ongelmasta" is in the account menu (guests: the settings menu) and the footer, never a
+floating button. Prompts that ask users something (surveys, post-reservation questions) are
+dismissible cards in the page body, on the home page only; never a global banner, modal or popup.
 
 ### Unread state
 
