@@ -45,7 +45,7 @@ export function PastBookingRow({
 
 	return (
 		<li className="space-y-3 px-4 py-3">
-			<div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+			<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:gap-3">
 				<div className="min-w-0 flex-1 space-y-0.5">
 					<Link
 						to="/reservations/$id"

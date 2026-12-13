@@ -1209,6 +1209,6 @@
 	"eiMenneitaVarauksia": "Ei menneitä varauksia",
 	"tulevat": "Tulevat",
 	"menneet": "Menneet",
-	"menneetOdottaaPalautetta_one": "Menneet ({{count}} odottaa palautetta)",
-	"menneetOdottaaPalautetta_other": "Menneet ({{count}} odottaa palautetta)"
+	"odottaaPalautettaCount_one": "({{count}} odottaa palautetta)",
+	"odottaaPalautettaCount_other": "({{count}} odottaa palautetta)"
 }

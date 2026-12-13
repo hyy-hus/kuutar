@@ -1209,6 +1209,6 @@
 	"eiMenneitaVarauksia": "No past bookings",
 	"tulevat": "Upcoming",
 	"menneet": "Past",
-	"menneetOdottaaPalautetta_one": "Past ({{count}} awaiting feedback)",
-	"menneetOdottaaPalautetta_other": "Past ({{count}} awaiting feedback)"
+	"odottaaPalautettaCount_one": "({{count}} awaiting feedback)",
+	"odottaaPalautettaCount_other": "({{count}} awaiting feedback)"
 }

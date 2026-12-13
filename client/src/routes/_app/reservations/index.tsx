@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
 import { EmptyState } from "#/components/EmptyState";
+import { FilterBar } from "#/components/FilterBar";
 import { PageContainer } from "#/components/PageContainer";
 import { PageHeader } from "#/components/PageHeader";
 import { PastBookingRow } from "#/components/PastBookingRow";
@@ -316,36 +317,44 @@ function UserDashboardPage() {
 				</div>
 			)}
 
-			<SegmentedControl<Tab>
-				role="tablist"
-				aria-label={t("omatVaraukset", "Omat varaukset")}
-				value={tab}
-				onChange={(value) =>
-					updateSearch({ tab: value === "past" ? "past" : undefined })
-				}
-				options={[
-					{ value: "upcoming", label: t("tulevat", "Tulevat") },
-					{
-						value: "past",
-						label:
-							openRequests.length > 0
-								? t(
-										"menneetOdottaaPalautetta",
-										"Menneet ({{count}} odottaa palautetta)",
-										{
-											count: openRequests.length,
-										},
-									)
-								: t("menneet", "Menneet"),
-						dot: openRequests.length > 0,
-					},
-				]}
-			/>
-
-			<ResourceFilterField
-				value={selectedResources}
-				onChange={(resources) => updateSearch({ resources })}
-			/>
+			<FilterBar>
+				<SegmentedControl<Tab>
+					role="tablist"
+					aria-label={t("omatVaraukset", "Omat varaukset")}
+					value={tab}
+					onChange={(value) =>
+						updateSearch({ tab: value === "past" ? "past" : undefined })
+					}
+					options={[
+						{ value: "upcoming", label: t("tulevat", "Tulevat") },
+						{
+							value: "past",
+							// The dot marks bookings waiting for feedback; the count is for screen readers
+							label: (
+								<>
+									{t("menneet", "Menneet")}
+									{openRequests.length > 0 && (
+										<span className="sr-only">
+											{" "}
+											{t(
+												"odottaaPalautettaCount",
+												"({{count}} odottaa palautetta)",
+												{ count: openRequests.length },
+											)}
+										</span>
+									)}
+								</>
+							),
+							dot: openRequests.length > 0,
+						},
+					]}
+				/>
+				<ResourceFilterField
+					className="ml-auto"
+					value={selectedResources}
+					onChange={(resources) => updateSearch({ resources })}
+				/>
+			</FilterBar>
 
 			{tab === "past" ? (
 				<PastBookings selectedResources={selectedResources} />

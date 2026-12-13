@@ -1209,6 +1209,6 @@
 	"eiMenneitaVarauksia": "Inga tidigare bokningar",
 	"tulevat": "Kommande",
 	"menneet": "Tidigare",
-	"menneetOdottaaPalautetta_one": "Tidigare ({{count}} väntar på respons)",
-	"menneetOdottaaPalautetta_other": "Tidigare ({{count}} väntar på respons)"
+	"odottaaPalautettaCount_one": "({{count}} väntar på respons)",
+	"odottaaPalautettaCount_other": "({{count}} väntar på respons)"
 }
