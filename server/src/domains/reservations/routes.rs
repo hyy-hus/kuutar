@@ -81,7 +81,7 @@ async fn validate_recurring_permission(
 /// Contact details stay visible to the reservation's owner.
 /// Leaves out admin-only fields unless the viewer is an admin or moderates one of the
 /// reservation's resources; owners keep their own contact details
-fn sanitize_reservation_for_role(
+pub(crate) fn sanitize_reservation_for_role(
     mut res: ReservationWithOccurrences,
     viewer: &Viewer,
 ) -> ReservationWithOccurrences {
@@ -163,6 +163,7 @@ pub async fn list_reservations(
             None,
             &[],
             touching,
+            None,
         )
         .await?;
         // The listing only holds occurrences up to now; drop requests that also have later ones
@@ -236,6 +237,7 @@ pub async fn list_reservations(
         None,
         &viewer_group_ids,
         touching,
+        None,
     )
     .await?;
 
@@ -291,6 +293,7 @@ pub async fn list_my_reservations(
         is_admin,
         Some(auth_user.id),
         &users_db::group_ids(&auth_state.pool, auth_user.id).await?,
+        None,
         None,
     )
     .await?;

@@ -10,6 +10,7 @@ use crate::domains::groups;
 use crate::domains::moderation;
 use crate::domains::news;
 use crate::domains::outlook_sync;
+use crate::domains::people;
 use crate::domains::reservable_blocks;
 use crate::domains::reservations;
 use crate::domains::resources;
@@ -130,6 +131,9 @@ impl Modify for SecurityAddon {
         reservations::routes::list_reservations,
         reservations::routes::list_my_reservations,
         reservations::past::list_my_past_bookings,
+        people::routes::search_people,
+        people::routes::get_person,
+        people::routes::list_person_reservations,
         reservations::routes::get_reservation,
         reservations::routes::create_reservation,
         reservations::routes::check_reservation_conflicts,
@@ -254,6 +258,7 @@ impl Modify for SecurityAddon {
             reservations::past::PastBookingFeedback,
             reservations::past::PastBooking,
             reservations::past::PastBookingPage,
+            people::models::Person,
             reservations::models::CreateReservationPayload,
             reservations::models::CreateOccurrencePayload,
             reservations::models::UpdateReservationPayload,
@@ -334,6 +339,7 @@ impl Modify for SecurityAddon {
         (name = "Settings", description = "System-wide settings such as the default booking window"),
         (name = "Contracts", description = "Contract document management endpoints"),
         (name = "Email templates", description = "Editable notification email templates"),
+        (name = "People", description = "Finding a person and their upcoming bookings"),
         (name = "Feedback", description = "Bug reports, satisfaction surveys and other feedback from users"),
         (name = "Stats", description = "System statistics and usage analytics endpoints")
     ),

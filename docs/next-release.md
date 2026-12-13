@@ -9,6 +9,7 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 - Palaute varauksista: varauksen päätyttyä varaajan etusivulle tulee kysymys siitä, miten varaus meni (arvosana 1–5), montako osallistujaa oli, oliko tilassa tai välineissä ongelmia ja menikö jotain rikki. Seuraavana aamuna klo 9 lähtee lisäksi sähköposti, toistuvasta varauksesta enintään kerran 30 päivässä. Ylläpito ja tilojen moderaattorit näkevät vastaukset kohdassa Palaute → Varausten palaute ja varauksen sivulla, sekä tilakohtaiset keskiarvot. Ylläpito ottaa toiminnon käyttöön samalla sivulla (oletuksena pois päältä); sähköpostin tekstiä voi muokata sähköpostipohjissa. (#196)
 
 - Omat varaukset jakautuu välilehtiin Tulevat ja Menneet. Tulevat näyttää kaikki tulevat varaukset ilman kuukausittaista selaamista, ja Menneet listaa päättyneet varaukset uusimmasta alkaen. Menneissä näkyy kunkin varauksen palaute: odottavan palautteen voi antaa suoraan listalta (myös ohitetun tai yli kaksi viikkoa vanhan), ja annetun vastauksen voi katsoa. (#197)
+- Henkilöhaku: kirjautuneet käyttäjät löytävät yläpalkin haulla henkilöitä nimellä. Henkilön sivulla näkyvät hänen tulevat varauksensa, ja "Näytä kalenterissa" avaa kalenterin, jossa näkyvät vain hänen varauksensa. Kalenteria voi myös suodattaa varaajan mukaan uudella Varaaja-suodattimella. Haku löytää vain henkilöt, joilla on kalenterissa näkyviä varauksia viimeisen vuoden ajalta tai tulevaisuudessa, eikä näytä yhteystietoja. (#PR)
 
 ## Korjattua
 

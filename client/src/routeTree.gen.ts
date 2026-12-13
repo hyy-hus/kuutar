@@ -29,6 +29,7 @@ import { Route as AppContractsIndexRouteImport } from './routes/_app/contracts/i
 import { Route as AppNewsIndexRouteImport } from './routes/_app/news/index'
 import { Route as AppNewsIdRouteImport } from './routes/_app/news/$id'
 import { Route as AppNewsCreateRouteImport } from './routes/_app/news/create'
+import { Route as AppPeopleIdRouteImport } from './routes/_app/people/$id'
 import { Route as AppReservableBlocksIndexRouteImport } from './routes/_app/reservable-blocks/index'
 import { Route as AppReservableBlocksIdRouteImport } from './routes/_app/reservable-blocks/$id'
 import { Route as AppReservableBlocksCreateRouteImport } from './routes/_app/reservable-blocks/create'
@@ -166,6 +167,11 @@ const AppNewsIdRoute = AppNewsIdRouteImport.update({
 const AppNewsCreateRoute = AppNewsCreateRouteImport.update({
   id: '/news/create',
   path: '/news/create',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPeopleIdRoute = AppPeopleIdRouteImport.update({
+  id: '/people/$id',
+  path: '/people/$id',
   getParentRoute: () => AppRoute,
 } as any)
 const AppReservableBlocksIndexRoute =
@@ -386,6 +392,7 @@ export interface FileRoutesByFullPath {
   '/collections/create': typeof AppCollectionsCreateRoute
   '/news/$id': typeof AppNewsIdRoute
   '/news/create': typeof AppNewsCreateRoute
+  '/people/$id': typeof AppPeopleIdRoute
   '/reservable-blocks/$id': typeof AppReservableBlocksIdRoute
   '/reservable-blocks/create': typeof AppReservableBlocksCreateRoute
   '/reservations/$id': typeof AppReservationsIdRoute
@@ -445,6 +452,7 @@ export interface FileRoutesByTo {
   '/collections/create': typeof AppCollectionsCreateRoute
   '/news/$id': typeof AppNewsIdRoute
   '/news/create': typeof AppNewsCreateRoute
+  '/people/$id': typeof AppPeopleIdRoute
   '/reservable-blocks/$id': typeof AppReservableBlocksIdRoute
   '/reservable-blocks/create': typeof AppReservableBlocksCreateRoute
   '/reservations/$id': typeof AppReservationsIdRoute
@@ -507,6 +515,7 @@ export interface FileRoutesById {
   '/_app/collections/create': typeof AppCollectionsCreateRoute
   '/_app/news/$id': typeof AppNewsIdRoute
   '/_app/news/create': typeof AppNewsCreateRoute
+  '/_app/people/$id': typeof AppPeopleIdRoute
   '/_app/reservable-blocks/$id': typeof AppReservableBlocksIdRoute
   '/_app/reservable-blocks/create': typeof AppReservableBlocksCreateRoute
   '/_app/reservations/$id': typeof AppReservationsIdRoute
@@ -569,6 +578,7 @@ export interface FileRouteTypes {
     | '/collections/create'
     | '/news/$id'
     | '/news/create'
+    | '/people/$id'
     | '/reservable-blocks/$id'
     | '/reservable-blocks/create'
     | '/reservations/$id'
@@ -628,6 +638,7 @@ export interface FileRouteTypes {
     | '/collections/create'
     | '/news/$id'
     | '/news/create'
+    | '/people/$id'
     | '/reservable-blocks/$id'
     | '/reservable-blocks/create'
     | '/reservations/$id'
@@ -689,6 +700,7 @@ export interface FileRouteTypes {
     | '/_app/collections/create'
     | '/_app/news/$id'
     | '/_app/news/create'
+    | '/_app/people/$id'
     | '/_app/reservable-blocks/$id'
     | '/_app/reservable-blocks/create'
     | '/_app/reservations/$id'
@@ -880,6 +892,13 @@ declare module '@tanstack/react-router' {
       path: '/news/create'
       fullPath: '/news/create'
       preLoaderRoute: typeof AppNewsCreateRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/people/$id': {
+      id: '/_app/people/$id'
+      path: '/people/$id'
+      fullPath: '/people/$id'
+      preLoaderRoute: typeof AppPeopleIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/reservable-blocks/': {
@@ -1228,6 +1247,7 @@ interface AppRouteChildren {
   AppCollectionsCreateRoute: typeof AppCollectionsCreateRoute
   AppNewsIdRoute: typeof AppNewsIdRoute
   AppNewsCreateRoute: typeof AppNewsCreateRoute
+  AppPeopleIdRoute: typeof AppPeopleIdRoute
   AppReservableBlocksIdRoute: typeof AppReservableBlocksIdRoute
   AppReservableBlocksCreateRoute: typeof AppReservableBlocksCreateRoute
   AppReservationsIdRoute: typeof AppReservationsIdRoute
@@ -1263,6 +1283,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCollectionsCreateRoute: AppCollectionsCreateRoute,
   AppNewsIdRoute: AppNewsIdRoute,
   AppNewsCreateRoute: AppNewsCreateRoute,
+  AppPeopleIdRoute: AppPeopleIdRoute,
   AppReservableBlocksIdRoute: AppReservableBlocksIdRoute,
   AppReservableBlocksCreateRoute: AppReservableBlocksCreateRoute,
   AppReservationsIdRoute: AppReservationsIdRoute,

@@ -10,7 +10,7 @@ use axum::{Json, Router, response::IntoResponse, routing::get};
 use config::Config;
 use domains::{
     auth::{self, AuthState},
-    collections, contracts, email_templates, feedback, groups, news, outlook_sync,
+    collections, contracts, email_templates, feedback, groups, news, outlook_sync, people,
     reservable_blocks, reservations, resources, restrictions, rounds, settings, stats,
 };
 use openapi::ApiDoc;
@@ -61,6 +61,7 @@ pub fn app(pool: PgPool, config: Config) -> Router {
         .nest("/collections", collections::router(auth_state.clone()))
         .nest("/news", news::router(auth_state.clone()))
         .nest("/feedback", feedback::router(auth_state.clone()))
+        .nest("/people", people::router(auth_state.clone()))
         .nest("/reservations", reservations::router(auth_state.clone()))
         .nest("/contracts", contracts::router(auth_state.clone()))
         .nest(

@@ -13,6 +13,8 @@ type Locale = "fi" | "en";
 interface Ids {
 	reservation: string;
 	pendingReservation: string;
+	/** The booker of `reservation` */
+	person: string;
 	resource: string;
 	collection: string;
 	group: string;
@@ -115,6 +117,7 @@ const SHOTS: Shot[] = [
 		path: (i) => `/reservations/edit/${i.reservation}`,
 	},
 	{ name: "reservation-round", path: (i) => `/reservations/rounds/${i.round}` },
+	{ name: "person", path: (i) => `/people/${i.person}` },
 
 	// Resources, collections, contracts
 	{ name: "resources", path: "/resources" },
@@ -219,15 +222,18 @@ test.beforeAll(async ({ playwright }) => {
 	// Half a year either side of the run's day (the API allows a year at most)
 	const halfYear = 182 * 86_400_000;
 	const range = `start_date=${new Date(PINNED_NOW.getTime() - halfYear).toISOString()}&end_date=${new Date(PINNED_NOW.getTime() + halfYear).toISOString()}`;
-	const reservations = await get<(Named & { status: string; rrule?: string })[]>(
-		`/reservations?${range}`,
+	const reservations = await get<
+		(Named & { status: string; rrule?: string; user_id: string })[]
+	>(`/reservations?${range}`);
+	const reservation = first(
+		reservations,
+		(r) => r.status === "confirmed" && !!r.rrule,
+		"recurring reservation",
 	);
 	ids = {
-		reservation: first(
-			reservations,
-			(r) => r.status === "confirmed" && !!r.rrule,
-			"recurring reservation",
-		),
+		reservation,
+		person:
+			reservations.find((r) => r.id === reservation)?.user_id ?? reservation,
 		pendingReservation: first(
 			reservations,
 			(r) => r.status === "pending",

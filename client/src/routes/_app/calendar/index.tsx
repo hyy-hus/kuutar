@@ -14,6 +14,8 @@ export interface CalendarSearch {
 	/** Number of day columns in the days view */
 	days?: number;
 	resources?: string[];
+	/** Only this person's bookings */
+	user?: string;
 }
 
 /** Day ranges the calendar offers */
@@ -106,12 +108,14 @@ export const Route = createFileRoute("/_app/calendar/")({
 			: typeof search.resources === "string"
 				? search.resources.split(",").filter(Boolean)
 				: undefined,
+		user:
+			typeof search.user === "string" && search.user ? search.user : undefined,
 	}),
 	component: CalendarRoutePage,
 });
 
 function CalendarRoutePage() {
-	const { start, view, days, resources } = Route.useSearch();
+	const { start, view, days, resources, user } = Route.useSearch();
 	const navigate = Route.useNavigate();
 	// Links like "back to calendar" carry no date or resources; return to what was last viewed
 	const remembered =
@@ -158,6 +162,7 @@ function CalendarRoutePage() {
 			view={effectiveView}
 			days={effectiveDays}
 			selectedResourceIds={effectiveResources}
+			selectedUserId={user}
 			onSearchChange={handleSearchChange}
 		/>
 	);
