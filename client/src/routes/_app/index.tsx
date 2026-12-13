@@ -268,14 +268,14 @@ function HomePage() {
 							<RoundNotice key={round.id} round={round} />
 						))}
 
+						<SurveyPromptCard />
+
 						<HighlightedNews
 							items={highlights}
 							onDismiss={(id) => markNewsRead.mutate(id)}
 						/>
 
 						<HowToReserve dismissible />
-
-						<SurveyPromptCard />
 
 						<div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
 							<div className="lg:col-span-2">{upcomingSection}</div>
