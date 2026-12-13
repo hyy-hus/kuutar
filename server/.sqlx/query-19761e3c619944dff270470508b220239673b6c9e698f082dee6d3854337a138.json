@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO survey_responses (user_id, outcome) VALUES ($1, 'dismissed')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "19761e3c619944dff270470508b220239673b6c9e698f082dee6d3854337a138"
+}

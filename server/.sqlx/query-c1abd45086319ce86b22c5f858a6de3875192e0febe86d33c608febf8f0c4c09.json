@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO survey_responses (user_id, outcome, rating, feedback, suggestions)\n        VALUES ($1, 'answered', $2, $3, $4)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Int2",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c1abd45086319ce86b22c5f858a6de3875192e0febe86d33c608febf8f0c4c09"
+}

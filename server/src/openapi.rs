@@ -83,6 +83,14 @@ impl Modify for SecurityAddon {
         feedback::bug_reports::routes::list_bug_reports,
         feedback::bug_reports::routes::get_bug_report,
         feedback::bug_reports::routes::update_bug_report,
+        feedback::routes::get_feedback_settings,
+        feedback::routes::update_feedback_settings,
+        feedback::survey::routes::survey_prompt,
+        feedback::survey::routes::answer_survey,
+        feedback::survey::routes::dismiss_survey,
+        feedback::survey::routes::list_survey_responses,
+        feedback::survey::routes::survey_summary,
+        feedback::survey::routes::update_survey_response,
 
         // News
         news::routes::list_news,
@@ -202,6 +210,13 @@ impl Modify for SecurityAddon {
             feedback::bug_reports::models::BugReport,
             feedback::bug_reports::models::BugReportSummary,
             feedback::bug_reports::models::BugReportPage,
+            feedback::models::FeedbackSettings,
+            feedback::models::UpdateFeedbackSettings,
+            feedback::survey::models::SurveyPrompt,
+            feedback::survey::models::SurveyAnswer,
+            feedback::survey::models::SurveyResponse,
+            feedback::survey::models::SurveyPage,
+            feedback::survey::models::SurveySummary,
             news::models::News,
             news::models::NewsSummary,
             news::models::NewsInput,
@@ -299,7 +314,7 @@ impl Modify for SecurityAddon {
         (name = "Settings", description = "System-wide settings such as the default booking window"),
         (name = "Contracts", description = "Contract document management endpoints"),
         (name = "Email templates", description = "Editable notification email templates"),
-        (name = "Feedback", description = "Bug reports and other feedback from users"),
+        (name = "Feedback", description = "Bug reports, satisfaction surveys and other feedback from users"),
         (name = "Stats", description = "System statistics and usage analytics endpoints")
     ),
     modifiers(&SecurityAddon)

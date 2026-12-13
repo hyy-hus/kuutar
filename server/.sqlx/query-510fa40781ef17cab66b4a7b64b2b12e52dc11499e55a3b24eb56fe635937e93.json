@@ -1,0 +1,21 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"count!\" FROM survey_responses\n        WHERE outcome = 'answered' AND handled_at IS NULL\n          AND (feedback IS NOT NULL OR suggestions IS NOT NULL)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "510fa40781ef17cab66b4a7b64b2b12e52dc11499e55a3b24eb56fe635937e93"
+}

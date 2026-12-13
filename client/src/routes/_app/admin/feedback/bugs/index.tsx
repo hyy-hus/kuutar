@@ -6,6 +6,7 @@ import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
 import { EmptyState } from "#/components/EmptyState";
 import { FeedbackStatusChip } from "#/components/FeedbackStatusChip";
+import { FeedbackTabs } from "#/components/FeedbackTabs";
 import { FilterBar } from "#/components/FilterBar";
 import { Input } from "#/components/Input";
 import { PageContainer } from "#/components/PageContainer";
@@ -50,6 +51,8 @@ function BugReportList() {
 					t("ilmoituksiaMaara", "{{count}} ilmoitusta", { count: data.total })
 				}
 			/>
+
+			<FeedbackTabs />
 
 			<FilterBar>
 				<SegmentedControl<HandledFilter>

@@ -39,7 +39,7 @@ export async function authHeaders(
 export async function adminApi(request: APIRequestContext) {
 	const headers = await authHeaders(request);
 	const send = async (
-		method: "post" | "patch",
+		method: "post" | "patch" | "put",
 		path: string,
 		data: object,
 		auth: AuthHeaders = headers,
@@ -58,6 +58,8 @@ export async function adminApi(request: APIRequestContext) {
 		send,
 		post: (path: string, data: object, auth?: AuthHeaders) =>
 			send("post", path, data, auth),
+		put: (path: string, data: object, auth?: AuthHeaders) =>
+			send("put", path, data, auth),
 	};
 }
 

@@ -269,6 +269,7 @@ pub struct Summary {
     pub rounds: usize,
     pub news: usize,
     pub bug_reports: usize,
+    pub survey_responses: usize,
 }
 
 /// SplitMix64. Small, deterministic and independent of the `rand` crate's API.
@@ -454,6 +455,13 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
         }
         q.execute(&mut *tx).await?;
     }
+    // Survey answers outlive their user (as anonymous), so remove them before the users
+    sqlx::query(
+        "DELETE FROM survey_responses WHERE user_id IN (SELECT id FROM users WHERE email LIKE $1)",
+    )
+    .bind(&like)
+    .execute(&mut *tx)
+    .await?;
     // Bug reports keep their row when the user is deleted, so they carry a marker instead
     sqlx::query("DELETE FROM bug_reports WHERE context->>'seed' = 'mock'")
         .execute(&mut *tx)
@@ -1508,6 +1516,7 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
 
     summary.news = seed_news(&mut tx, &mut rng, &users, now, org_groups[0], staff_group).await?;
     summary.bug_reports = seed_bug_reports(&mut tx, &users, now).await?;
+    summary.survey_responses = seed_survey_responses(&mut tx, &mut rng, &users, now, prod).await?;
 
     tx.commit().await.context("commit mock data")?;
     Ok(summary)
@@ -1608,6 +1617,75 @@ async fn seed_bug_reports(
         .await?;
     }
     Ok(REPORTS.len())
+}
+
+/// Satisfaction survey answers over the last six months, mostly good, some with written
+/// feedback, a few read by an admin, plus dismissals. The dev user (`users[1]`) has none, so
+/// the survey can be tried by setting a percentage.
+async fn seed_survey_responses(
+    tx: &mut Transaction<'_, Postgres>,
+    rng: &mut Rng,
+    users: &[UserRec],
+    now: Dt,
+    prod: bool,
+) -> Result<usize> {
+    const FEEDBACK: &[&str] = &[
+        "Selkeä ja nopea käyttää.",
+        "Varaaminen onnistui puhelimella helposti.",
+        "Kalenterinäkymä on hyvä, mutta tilojen kuvat puuttuvat.",
+        "Hyväksyntä kesti pari päivää, muuten toimi.",
+        "Easy to use, thanks!",
+        "Hakutoiminto voisi löytää tilat myös lyhenteillä.",
+    ];
+    const SUGGESTIONS: &[&str] = &[
+        "Mahdollisuus kopioida edellinen varaus.",
+        "Muistutus sähköpostiin päivää ennen varausta.",
+        "Kalenterin tilaus omaan puhelimeen (iCal).",
+        "Tilan avainten noutotiedot varausvahvistukseen.",
+    ];
+    let total = if prod { 60 } else { 12 };
+    let admin = users.iter().find(|u| u.admin).map(|u| u.id);
+    let mut count = 0;
+    for i in 0..total {
+        // Skip the dev accounts so they can still be asked
+        let user = &users[4 + (i * 3) % (users.len() - 4)];
+        let created_at = now - Duration::days(rng.range(1, 180)) - Duration::minutes(rng.range(0, 600));
+        if i % 7 == 6 {
+            sqlx::query(
+                "INSERT INTO survey_responses (user_id, outcome, created_at) VALUES ($1, 'dismissed', $2)",
+            )
+            .bind(user.id)
+            .bind(created_at)
+            .execute(&mut **tx)
+            .await?;
+        } else {
+            // Mostly 4–5, some 3, a few low ones
+            let rating: i16 = match rng.below(10) {
+                0 => 2,
+                1 | 2 => 3,
+                3..=6 => 4,
+                _ => 5,
+            };
+            let feedback = rng.chance(45).then(|| *rng.pick(FEEDBACK));
+            let suggestions = rng.chance(30).then(|| *rng.pick(SUGGESTIONS));
+            let read = (feedback.is_some() || suggestions.is_some()) && created_at < now - Duration::days(30);
+            sqlx::query(
+                "INSERT INTO survey_responses (user_id, outcome, rating, feedback, suggestions, \
+                 created_at, handled_at, handled_by) VALUES ($1, 'answered', $2, $3, $4, $5, $6, $7)",
+            )
+            .bind(user.id)
+            .bind(rating)
+            .bind(feedback)
+            .bind(suggestions)
+            .bind(created_at)
+            .bind(read.then(|| created_at + Duration::days(2)))
+            .bind(read.then_some(admin).flatten())
+            .execute(&mut **tx)
+            .await?;
+        }
+        count += 1;
+    }
+    Ok(count)
 }
 
 /// News items: every visibility level, a draft, a scheduled item, current and expired highlights,

@@ -162,6 +162,8 @@ and summary on wide screens, and `StickyFormActions`.
 | Figures and charts (Tilastot) | `components/stats/`: `StatCard` (mono eyebrow + big number + muted hint) in a row of four, `Panel` around each chart or list, `BarList` for rankings and distributions (collapses past 8 rows behind "Näytä kaikki"), `BusyHoursHeatmap` (weekday × 24 h, purple steps, toggle to booked hours only). The page filters with `PeriodNavigator` + `ResourceFilter` in one `FilterBar`, like the calendar |
 | Small form in a dialog | radix `Dialog` styled like `CancelReservationDialog`: title, a one-line description, fields, inline `role="alert"` error, right-aligned buttons (ghost "Peruuta", then the primary). On success, swap the form for an `<output>` thank-you and a "Sulje" button; there are no toasts. `BugReportDialog` is one, opened from anywhere with `openBugReportDialog()` |
 | Feedback items (admin) | `FeedbackStatusChip` (Avoin warning / Käsitelty success) on list rows and detail headers, and `HandledControls` at the end of the detail page: "Merkitse käsitellyksi" / "Avaa uudelleen" plus admin notes. Lists filter Avoimet / Käsitellyt / Kaikki with a `SegmentedControl` |
+| Rating 1–5 | `RatingInput`: five numbered radio boxes in a row with "Huono" and "Erinomainen" under the ends. The question is its accessible name (`label`) |
+| Feedback admin pages | `FeedbackTabs` under the `PageHeader` of every page in Ylläpito → Palaute, with each tab's open count |
 | Admin acting as a user | `ImpersonationBanner`: a full-width warning-tinted strip above the header (icon, "Toimit käyttäjänä …", "Palaa omaan istuntoon"). The only use of the status tokens outside `StatusChip` and `Callout`, because it describes the whole session, not page content. Don't add other global banners next to it |
 
 Before writing a new component, check `client/src/components/` and the Storybook stories. A new
@@ -186,6 +188,9 @@ invalidating after the action that changes them.
 "Ilmoita ongelmasta" is in the account menu (guests: the settings menu) and the footer, never a
 floating button. Prompts that ask users something (surveys, post-reservation questions) are
 dismissible cards in the page body, on the home page only; never a global banner, modal or popup.
+`SurveyCard` is the pattern: the question and a `RatingInput` first, the optional text fields only
+after a rating is picked, an × "Ei nyt, kiitos" that counts as an answer for the cooldown, and an
+`<output>` thank-you in place of the form.
 
 ### Unread state
 

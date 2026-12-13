@@ -1,0 +1,154 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT s.id, s.created_at, s.user_id,\n               u.name AS \"user_name?\", u.email AS \"user_email?\",\n               s.rating AS \"rating!\", s.feedback, s.suggestions,\n               s.handled_at, h.name AS \"handled_by_name?\", s.admin_notes\n        FROM survey_responses s\n        LEFT JOIN users u ON u.id = s.user_id\n        LEFT JOIN users h ON h.id = s.handled_by\n        WHERE s.outcome = 'answered'\n          AND ($1::bool IS NULL OR (s.handled_at IS NOT NULL) = $1)\n          AND (NOT $2 OR s.feedback IS NOT NULL OR s.suggestions IS NOT NULL)\n          AND ($3::smallint IS NULL OR s.rating >= $3)\n          AND ($4::smallint IS NULL OR s.rating <= $4)\n          AND ($5::text IS NULL OR s.feedback ILIKE $5 OR s.suggestions ILIKE $5\n               OR u.name ILIKE $5 OR u.email ILIKE $5)\n        ORDER BY s.created_at DESC, s.id\n        LIMIT $6 OFFSET $7\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "survey_responses",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "survey_responses",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "survey_responses",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "user_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "user_email?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "rating!",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "survey_responses",
+            "name": "rating"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "feedback",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "survey_responses",
+            "name": "feedback"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "suggestions",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "survey_responses",
+            "name": "suggestions"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "handled_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "survey_responses",
+            "name": "handled_at"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "handled_by_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "admin_notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "survey_responses",
+            "name": "admin_notes"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Bool",
+        "Int2",
+        "Int2",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "ce763e3e9a7c386fd0c78b102d050b95dcb71030fd576c0de807f9b17d6c1c37"
+}

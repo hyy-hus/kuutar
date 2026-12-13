@@ -435,6 +435,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/feedback/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/settings */
+        get: operations["get_feedback_settings"];
+        /** PUT /feedback/settings */
+        put: operations["update_feedback_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/survey": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /feedback/survey */
+        post: operations["answer_survey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/survey/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** POST /feedback/survey/dismiss */
+        post: operations["dismiss_survey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/survey/prompt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/survey/prompt */
+        get: operations["survey_prompt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/surveys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/surveys */
+        get: operations["list_survey_responses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/surveys/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /feedback/surveys/summary */
+        get: operations["survey_summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/feedback/surveys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** PATCH /feedback/surveys/{id} */
+        patch: operations["update_survey_response"];
+        trace?: never;
+    };
     "/groups": {
         parameters: {
             query?: never;
@@ -1565,6 +1685,31 @@ export interface components {
              * @description Open bug reports (0 for non-admins)
              */
             bug_reports_open: number;
+            /**
+             * Format: int64
+             * @description Survey answers with written feedback that no admin has read yet (0 for non-admins)
+             */
+            surveys_unread: number;
+        };
+        /** @description Feedback settings, admin only */
+        FeedbackSettings: {
+            /**
+             * Format: int32
+             * @description Days before a user who answered or dismissed the survey is asked again
+             */
+            survey_cooldown_days: number;
+            /** @description Whether users are asked the satisfaction survey */
+            survey_enabled: boolean;
+            /**
+             * Format: int32
+             * @description Days over which the first prompts are spread at random; 0 asks everyone at once
+             */
+            survey_spread_days: number;
+            /**
+             * Format: date-time
+             * @description When the survey was last switched on
+             */
+            survey_started_at?: string | null;
         };
         Group: {
             /** Format: date-time */
@@ -2187,6 +2332,76 @@ export interface components {
             /** Format: date-time */
             to: string;
         };
+        /** @description An answer to the survey */
+        SurveyAnswer: {
+            /** @description Free-form feedback */
+            feedback?: string | null;
+            /**
+             * Format: int32
+             * @description 1 (poor) – 5 (excellent)
+             */
+            rating: number;
+            /** @description Changes or new features the user would like */
+            suggestions?: string | null;
+        };
+        SurveyPage: {
+            items: components["schemas"]["SurveyResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
+        /** @description Whether to show the survey to the requester now */
+        SurveyPrompt: {
+            show: boolean;
+        };
+        /** @description One answer, for admins */
+        SurveyResponse: {
+            admin_notes?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            feedback?: string | null;
+            /**
+             * Format: date-time
+             * @description When an admin marked it read
+             */
+            handled_at?: string | null;
+            handled_by_name?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            rating: number;
+            suggestions?: string | null;
+            user_email?: string | null;
+            /**
+             * Format: uuid
+             * @description None for deleted users
+             */
+            user_id?: string | null;
+            user_name?: string | null;
+        };
+        /** @description Ratings over a period */
+        SurveySummary: {
+            /**
+             * Format: int64
+             * @description Answers given
+             */
+            answered: number;
+            /**
+             * Format: double
+             * @description Mean rating; None without answers
+             */
+            average?: number | null;
+            /**
+             * Format: int64
+             * @description Prompts closed without answering
+             */
+            dismissed: number;
+            /** @description Answers per rating, from 1 to 5 */
+            distribution: number[];
+            /** Format: date-time */
+            from: string;
+            /** Format: date-time */
+            to: string;
+        };
         SyncLogEntry: {
             /** Format: date-time */
             created_at: string;
@@ -2263,6 +2478,20 @@ export interface components {
             subject: {
                 [key: string]: string;
             };
+        };
+        /** @description Changes the feedback settings. Switching the survey on starts a new round of first prompts. */
+        UpdateFeedbackSettings: {
+            /**
+             * Format: int32
+             * @description 1–730
+             */
+            survey_cooldown_days: number;
+            survey_enabled: boolean;
+            /**
+             * Format: int32
+             * @description 0–365
+             */
+            survey_spread_days: number;
         };
         UpdateGroup: {
             /** @description Localized Tiptap documents, e.g. {"fi": {"type": "doc", ...}} */
@@ -3702,6 +3931,291 @@ export interface operations {
             };
             /** @description Unauthorized */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_feedback_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feedback settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackSettings"];
+                };
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_feedback_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateFeedbackSettings"];
+            };
+        };
+        responses: {
+            /** @description Settings saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackSettings"];
+                };
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Out of range */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    answer_survey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SurveyAnswer"];
+            };
+        };
+        responses: {
+            /** @description Answer saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Acting as another user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The survey is not open for this user */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid answer */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    dismiss_survey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Not asked again until the cooldown has passed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Acting as another user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The survey is not open for this user */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    survey_prompt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether to show the survey to the requester */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyPrompt"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_survey_responses: {
+        parameters: {
+            query?: {
+                /** @description Defaults to `open` (unread) */
+                status?: "open" | "handled" | "all";
+                /** @description Only answers with written feedback or suggestions */
+                has_text?: boolean;
+                min_rating?: number | null;
+                max_rating?: number | null;
+                /** @description Free-text search */
+                q?: string | null;
+                limit?: number | null;
+                offset?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Survey answers, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyPage"];
+                };
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    survey_summary: {
+        parameters: {
+            query?: {
+                /** @description Start of the period (inclusive); defaults to 90 days before `to` */
+                from?: string | null;
+                /** @description End of the period (exclusive); defaults to now */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ratings over the period */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveySummary"];
+                };
+            };
+            /** @description Invalid period */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_survey_response: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Survey answer UUID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandledUpdate"];
+            };
+        };
+        responses: {
+            /** @description Updated answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SurveyResponse"];
+                };
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
