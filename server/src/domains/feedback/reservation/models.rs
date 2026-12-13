@@ -32,6 +32,24 @@ pub struct FeedbackRequest {
     pub answered: bool,
     /// Dismissed without answering
     pub dismissed: bool,
+    /// The requester's own answer, when answered (only when fetched by id). Never includes
+    /// what staff noted about it.
+    #[schema(value_type = Option<OwnAnswer>)]
+    pub answer: Option<sqlx::types::Json<OwnAnswer>>,
+}
+
+/// What the booker answered, as they see it
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+pub struct OwnAnswer {
+    pub answered_at: DateTime<Utc>,
+    pub rating: i16,
+    pub attendee_count: Option<i32>,
+    pub had_issues: Option<bool>,
+    pub issue_description: Option<String>,
+    pub issue_resource_ids: Vec<Uuid>,
+    pub had_damage: Option<bool>,
+    pub damage_description: Option<String>,
+    pub comments: Option<String>,
 }
 
 fn validate_text(text: &str) -> Result<(), ValidationError> {

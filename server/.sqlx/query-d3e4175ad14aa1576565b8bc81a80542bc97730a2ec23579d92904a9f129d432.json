@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"count!\" FROM (\n            SELECT 1\n            FROM occurrences o\n            JOIN reservations r ON r.id = o.reservation_id\n            WHERE r.user_id = $1 AND r.status = 'confirmed' AND r.deleted_at IS NULL\n              AND o.start_time < $2\n            GROUP BY o.reservation_id, o.start_time\n            HAVING max(o.end_time) <= $2\n        ) bookings\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "d3e4175ad14aa1576565b8bc81a80542bc97730a2ec23579d92904a9f129d432"
+}

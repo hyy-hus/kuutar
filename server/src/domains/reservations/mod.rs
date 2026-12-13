@@ -1,5 +1,6 @@
 pub mod db;
 pub mod models;
+pub mod past;
 pub mod routes;
 
 use crate::domains::auth::AuthState;
@@ -15,6 +16,7 @@ pub fn router(state: AuthState) -> Router {
             get(routes::list_reservations).post(routes::create_reservation),
         )
         .route("/me", get(routes::list_my_reservations))
+        .route("/me/past", get(past::list_my_past_bookings))
         .route(
             "/check-conflicts",
             post(routes::check_reservation_conflicts),

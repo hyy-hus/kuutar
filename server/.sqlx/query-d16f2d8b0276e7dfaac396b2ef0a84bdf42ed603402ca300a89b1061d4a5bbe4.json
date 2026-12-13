@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT f.id, f.reservation_id, r.title, f.start_time, f.end_time, f.user_id,\n               (SELECT coalesce(json_agg(json_build_object('id', res.id, 'name', res.name)\n                                         ORDER BY res.name), '[]'::json)\n                FROM occurrences o JOIN resources res ON res.id = o.resource_id\n                WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time)\n                   AS \"resources!: Json<Vec<FeedbackResource>>\",\n               f.answered_at IS NOT NULL AS \"answered!\",\n               f.dismissed_at IS NOT NULL AS \"dismissed!\"\n        FROM reservation_feedback f\n        JOIN reservations r ON r.id = f.reservation_id\n        WHERE f.id = $1 AND r.deleted_at IS NULL\n        ",
+  "query": "\n        SELECT f.id, f.reservation_id, r.title, f.start_time, f.end_time, f.user_id,\n               (SELECT coalesce(json_agg(json_build_object('id', res.id, 'name', res.name)\n                                         ORDER BY res.name), '[]'::json)\n                FROM occurrences o JOIN resources res ON res.id = o.resource_id\n                WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time)\n                   AS \"resources!: Json<Vec<FeedbackResource>>\",\n               f.answered_at IS NOT NULL AS \"answered!\",\n               f.dismissed_at IS NOT NULL AS \"dismissed!\",\n               CASE WHEN f.answered_at IS NOT NULL THEN json_build_object(\n                   'answered_at', f.answered_at, 'rating', f.rating,\n                   'attendee_count', f.attendee_count, 'had_issues', f.had_issues,\n                   'issue_description', f.issue_description,\n                   'issue_resource_ids', f.issue_resource_ids,\n                   'had_damage', f.had_damage, 'damage_description', f.damage_description,\n                   'comments', f.comments) END AS \"answer: Json<OwnAnswer>\"\n        FROM reservation_feedback f\n        JOIN reservations r ON r.id = f.reservation_id\n        WHERE f.id = $1 AND r.deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -86,6 +86,12 @@
         "name": "dismissed!",
         "type_info": "Bool",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "answer: Json<OwnAnswer>",
+        "type_info": "Json",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -102,8 +108,9 @@
       true,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "6550e2ee454059f33cab230399b62c619a6eb63f7a5be4460cffed72191742c0"
+  "hash": "d16f2d8b0276e7dfaac396b2ef0a84bdf42ed603402ca300a89b1061d4a5bbe4"
 }

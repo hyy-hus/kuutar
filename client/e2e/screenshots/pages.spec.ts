@@ -103,6 +103,7 @@ const SHOTS: Shot[] = [
 
 	// Reservations
 	{ name: "reservations", path: "/reservations" },
+	{ name: "reservations-past", path: "/reservations?tab=past" },
 	{ name: "reservation-new", path: "/reservations/create" },
 	{ name: "reservation-detail", path: (i) => `/reservations/${i.reservation}` },
 	{

@@ -1201,5 +1201,14 @@
 	"varaajanPalaute": "Varaajan palaute ({{count}})",
 	"palautelomakkeenOsoite": "Palautelomakkeen osoite",
 	"palautepyynto": "Palautepyyntö",
-	"palautepyyntoKuvaus": "Lähetetään varauksen jälkeisenä aamuna klo 9, kun varausten palaute on käytössä. Toistuvasta varauksesta enintään kerran 30 päivässä."
+	"palautepyyntoKuvaus": "Lähetetään varauksen jälkeisenä aamuna klo 9, kun varausten palaute on käytössä. Toistuvasta varauksesta enintään kerran 30 päivässä.",
+	"odottaaPalautetta": "Odottaa palautetta",
+	"annaPalaute": "Anna palaute",
+	"naytaVastauksesi": "Näytä vastauksesi",
+	"eiTuleviaVarauksia": "Ei tulevia varauksia",
+	"eiMenneitaVarauksia": "Ei menneitä varauksia",
+	"tulevat": "Tulevat",
+	"menneet": "Menneet",
+	"odottaaPalautettaCount_one": "({{count}} odottaa palautetta)",
+	"odottaaPalautettaCount_other": "({{count}} odottaa palautetta)"
 }

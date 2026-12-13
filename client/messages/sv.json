@@ -1201,5 +1201,14 @@
 	"varaajanPalaute": "Bokarens respons ({{count}})",
 	"palautelomakkeenOsoite": "Länk till responsformuläret",
 	"palautepyynto": "Begäran om respons",
-	"palautepyyntoKuvaus": "Skickas morgonen efter bokningen kl. 9 när respons på bokningar är aktiverad. För en återkommande bokning högst en gång per 30 dagar."
+	"palautepyyntoKuvaus": "Skickas morgonen efter bokningen kl. 9 när respons på bokningar är aktiverad. För en återkommande bokning högst en gång per 30 dagar.",
+	"odottaaPalautetta": "Väntar på respons",
+	"annaPalaute": "Ge respons",
+	"naytaVastauksesi": "Visa ditt svar",
+	"eiTuleviaVarauksia": "Inga kommande bokningar",
+	"eiMenneitaVarauksia": "Inga tidigare bokningar",
+	"tulevat": "Kommande",
+	"menneet": "Tidigare",
+	"odottaaPalautettaCount_one": "({{count}} väntar på respons)",
+	"odottaaPalautettaCount_other": "({{count}} väntar på respons)"
 }
