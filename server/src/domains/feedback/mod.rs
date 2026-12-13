@@ -1,28 +1,42 @@
-//! Feedback from the people who use Kuutar: bug reports for now, later satisfaction surveys
-//! and post-reservation feedback. Every kind shares the "handled" columns (`handled_at`,
+//! Feedback from the people who use Kuutar: bug reports and the satisfaction survey, later
+//! post-reservation feedback. Every kind shares the "handled" columns (`handled_at`,
 //! `handled_by`, `admin_notes`) and the [`models::HandledUpdate`] input that sets them.
 
 pub mod bug_reports;
 pub mod models;
 pub mod routes;
+pub mod settings;
+pub mod survey;
 
 use axum::{
     Router,
-    routing::{get, post},
+    routing::{get, patch, post},
 };
 
 use crate::domains::auth::AuthState;
 
 pub fn router(state: AuthState) -> Router {
+    use bug_reports::routes as bugs;
+    use survey::routes as surveys;
     Router::new()
         .route("/counts", get(routes::feedback_counts))
         .route(
+            "/settings",
+            get(routes::get_feedback_settings).put(routes::update_feedback_settings),
+        )
+        .route(
             "/bug-reports",
-            post(bug_reports::routes::create_bug_report).get(bug_reports::routes::list_bug_reports),
+            post(bugs::create_bug_report).get(bugs::list_bug_reports),
         )
         .route(
             "/bug-reports/{id}",
-            get(bug_reports::routes::get_bug_report).patch(bug_reports::routes::update_bug_report),
+            get(bugs::get_bug_report).patch(bugs::update_bug_report),
         )
+        .route("/survey", post(surveys::answer_survey))
+        .route("/survey/prompt", get(surveys::survey_prompt))
+        .route("/survey/dismiss", post(surveys::dismiss_survey))
+        .route("/surveys", get(surveys::list_survey_responses))
+        .route("/surveys/summary", get(surveys::survey_summary))
+        .route("/surveys/{id}", patch(surveys::update_survey_response))
         .with_state(state)
 }

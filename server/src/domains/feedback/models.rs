@@ -46,24 +46,36 @@ pub struct FeedbackListQuery {
 
 impl FeedbackListQuery {
     pub fn limit(&self) -> i64 {
-        self.limit
-            .unwrap_or(DEFAULT_PAGE_SIZE)
-            .clamp(1, MAX_PAGE_SIZE)
+        page_limit(self.limit)
     }
 
     pub fn offset(&self) -> i64 {
-        self.offset.unwrap_or(0).max(0)
+        page_offset(self.offset)
     }
 
     /// `q` as an ILIKE pattern, or None when it is empty
     pub fn pattern(&self) -> Option<String> {
-        let q = self.q.as_deref().map(str::trim).filter(|q| !q.is_empty())?;
-        let escaped = q
-            .replace('\\', "\\\\")
-            .replace('%', "\\%")
-            .replace('_', "\\_");
-        Some(format!("%{escaped}%"))
+        search_pattern(self.q.as_deref())
     }
+}
+
+/// A requested page size, defaulted and clamped
+pub fn page_limit(limit: Option<i64>) -> i64 {
+    limit.unwrap_or(DEFAULT_PAGE_SIZE).clamp(1, MAX_PAGE_SIZE)
+}
+
+pub fn page_offset(offset: Option<i64>) -> i64 {
+    offset.unwrap_or(0).max(0)
+}
+
+/// A free-text search as an ILIKE pattern, or None when it is empty
+pub fn search_pattern(q: Option<&str>) -> Option<String> {
+    let q = q.map(str::trim).filter(|q| !q.is_empty())?;
+    let escaped = q
+        .replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_");
+    Some(format!("%{escaped}%"))
 }
 
 /// Marks a feedback item handled or open again, and/or changes its admin notes
@@ -81,6 +93,19 @@ pub struct HandledUpdate {
 pub struct FeedbackCounts {
     /// Open bug reports (0 for non-admins)
     pub bug_reports_open: i64,
+    /// Survey answers with written feedback that no admin has read yet (0 for non-admins)
+    pub surveys_unread: i64,
+}
+
+/// Feedback settings, admin only
+#[derive(Debug, Serialize, Deserialize, Validate, ToSchema)]
+pub struct FeedbackSettings {
+    /// Share of eligible users asked to rate Kuutar each quarter, 0–100; 0 turns the survey off
+    #[validate(range(min = 0, max = 100))]
+    pub survey_percentage: i16,
+    /// Days before a user who answered or dismissed the survey can be asked again, 1–730
+    #[validate(range(min = 1, max = 730))]
+    pub survey_cooldown_days: i16,
 }
 
 #[cfg(test)]

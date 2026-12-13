@@ -142,6 +142,20 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
         "bug reports should be partly handled"
     );
     assert!(guests > 0, "no guest bug reports");
+    // Survey: answers with and without text, and dismissals; none from the dev user
+    assert_eq!(s.survey_responses, 12);
+    let (answered, dismissed, with_text, dev): (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE outcome = 'answered'), \
+                COUNT(*) FILTER (WHERE outcome = 'dismissed'), \
+                COUNT(*) FILTER (WHERE feedback IS NOT NULL OR suggestions IS NOT NULL), \
+                COUNT(*) FILTER (WHERE user_id = (SELECT id FROM users WHERE email = 'user@example.test')) \
+         FROM survey_responses",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(answered > 0 && dismissed > 0 && with_text > 0);
+    assert_eq!(dev, 0, "the dev user should still be askable");
     for visibility in ["public", "users", "groups"] {
         let n: i64 = sqlx::query_scalar(
             "SELECT COUNT(*) FROM news WHERE visibility = $1::text::news_visibility",
@@ -189,6 +203,7 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
         "reservation_rounds",
         "news",
         "bug_reports",
+        "survey_responses",
     ] {
         let n: i64 =
             sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))

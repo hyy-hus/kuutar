@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"count!\"\n        FROM survey_responses s\n        LEFT JOIN users u ON u.id = s.user_id\n        WHERE s.outcome = 'answered'\n          AND ($1::bool IS NULL OR (s.handled_at IS NOT NULL) = $1)\n          AND (NOT $2 OR s.feedback IS NOT NULL OR s.suggestions IS NOT NULL)\n          AND ($3::smallint IS NULL OR s.rating >= $3)\n          AND ($4::smallint IS NULL OR s.rating <= $4)\n          AND ($5::text IS NULL OR s.feedback ILIKE $5 OR s.suggestions ILIKE $5\n               OR u.name ILIKE $5 OR u.email ILIKE $5)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Bool",
+        "Bool",
+        "Int2",
+        "Int2",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "09d4723f3fd0715244efcf9b6f166d5bd97175654351160bced83825577cb3e3"
+}

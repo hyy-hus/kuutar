@@ -168,6 +168,7 @@ const SHOTS: Shot[] = [
 		name: "admin-feedback-bug-detail",
 		path: (i) => `/admin/feedback/bugs/${i.bugReport}`,
 	},
+	{ name: "admin-feedback-surveys", path: "/admin/feedback/surveys" },
 	{ name: "admin-rounds", path: "/admin/rounds" },
 	{ name: "admin-round-new", path: "/admin/rounds/create" },
 	{ name: "admin-round-detail", path: (i) => `/admin/rounds/${i.round}` },

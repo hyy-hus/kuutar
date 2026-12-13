@@ -24,6 +24,7 @@ import { PageContainer } from "#/components/PageContainer";
 import { PageHeader } from "#/components/PageHeader";
 import { RoundNotice } from "#/components/RoundNotice";
 import { StatusChip } from "#/components/StatusChip";
+import { SurveyPromptCard } from "#/components/SurveyCard";
 import { useAuth, useModeration } from "#/hooks/useAuth";
 import { useCollections } from "#/hooks/useCollections";
 import { useMarkNewsRead, useNewsHighlights } from "#/hooks/useNews";
@@ -273,6 +274,8 @@ function HomePage() {
 						/>
 
 						<HowToReserve dismissible />
+
+						<SurveyPromptCard />
 
 						<div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
 							<div className="lg:col-span-2">{upcomingSection}</div>

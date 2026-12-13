@@ -136,7 +136,9 @@ export function SideBar({
 					label: t("palaute", "Palaute"),
 					icon: MessageSquare,
 					access: "admin",
-					badge: feedbackCounts?.bug_reports_open,
+					badge: feedbackCounts
+						? feedbackCounts.bug_reports_open + feedbackCounts.surveys_unread
+						: undefined,
 					badgeText: (count) =>
 						t("avoimiaCount", "{{count}} avointa", { count }),
 				},

@@ -63,6 +63,7 @@ import { Route as AppResourcesEditIdRouteImport } from './routes/_app/resources/
 import { Route as AppRestrictionsEditIdRouteImport } from './routes/_app/restrictions/edit.$id'
 import { Route as AppAdminFeedbackBugsIndexRouteImport } from './routes/_app/admin/feedback/bugs/index'
 import { Route as AppAdminFeedbackBugsIdRouteImport } from './routes/_app/admin/feedback/bugs/$id'
+import { Route as AppAdminFeedbackSurveysIndexRouteImport } from './routes/_app/admin/feedback/surveys/index'
 import { Route as AppAdminGroupsEditIdRouteImport } from './routes/_app/admin/groups/edit.$id'
 import { Route as AppAdminRoundsEditIdRouteImport } from './routes/_app/admin/rounds/edit.$id'
 import { Route as AppAdminUsersEditIdRouteImport } from './routes/_app/admin/users/edit.$id'
@@ -341,6 +342,12 @@ const AppAdminFeedbackBugsIdRoute = AppAdminFeedbackBugsIdRouteImport.update({
   path: '/feedback/bugs/$id',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminFeedbackSurveysIndexRoute =
+  AppAdminFeedbackSurveysIndexRouteImport.update({
+    id: '/feedback/surveys/',
+    path: '/feedback/surveys/',
+    getParentRoute: () => AppAdminRoute,
+  } as any)
 const AppAdminGroupsEditIdRoute = AppAdminGroupsEditIdRouteImport.update({
   id: '/groups/edit/$id',
   path: '/groups/edit/$id',
@@ -414,6 +421,7 @@ export interface FileRoutesByFullPath {
   '/admin/rounds/edit/$id': typeof AppAdminRoundsEditIdRoute
   '/admin/users/edit/$id': typeof AppAdminUsersEditIdRoute
   '/admin/feedback/bugs/': typeof AppAdminFeedbackBugsIndexRoute
+  '/admin/feedback/surveys/': typeof AppAdminFeedbackSurveysIndexRoute
 }
 export interface FileRoutesByTo {
   '/me': typeof AppMeRoute
@@ -471,6 +479,7 @@ export interface FileRoutesByTo {
   '/admin/rounds/edit/$id': typeof AppAdminRoundsEditIdRoute
   '/admin/users/edit/$id': typeof AppAdminUsersEditIdRoute
   '/admin/feedback/bugs': typeof AppAdminFeedbackBugsIndexRoute
+  '/admin/feedback/surveys': typeof AppAdminFeedbackSurveysIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -531,6 +540,7 @@ export interface FileRoutesById {
   '/_app/admin/rounds/edit/$id': typeof AppAdminRoundsEditIdRoute
   '/_app/admin/users/edit/$id': typeof AppAdminUsersEditIdRoute
   '/_app/admin/feedback/bugs/': typeof AppAdminFeedbackBugsIndexRoute
+  '/_app/admin/feedback/surveys/': typeof AppAdminFeedbackSurveysIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -591,6 +601,7 @@ export interface FileRouteTypes {
     | '/admin/rounds/edit/$id'
     | '/admin/users/edit/$id'
     | '/admin/feedback/bugs/'
+    | '/admin/feedback/surveys/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/me'
@@ -648,6 +659,7 @@ export interface FileRouteTypes {
     | '/admin/rounds/edit/$id'
     | '/admin/users/edit/$id'
     | '/admin/feedback/bugs'
+    | '/admin/feedback/surveys'
   id:
     | '__root__'
     | '/_app'
@@ -707,6 +719,7 @@ export interface FileRouteTypes {
     | '/_app/admin/rounds/edit/$id'
     | '/_app/admin/users/edit/$id'
     | '/_app/admin/feedback/bugs/'
+    | '/_app/admin/feedback/surveys/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -1094,6 +1107,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminFeedbackBugsIdRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/feedback/surveys/': {
+      id: '/_app/admin/feedback/surveys/'
+      path: '/feedback/surveys'
+      fullPath: '/admin/feedback/surveys/'
+      preLoaderRoute: typeof AppAdminFeedbackSurveysIndexRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/groups/edit/$id': {
       id: '/_app/admin/groups/edit/$id'
       path: '/groups/edit/$id'
@@ -1142,6 +1162,7 @@ interface AppAdminRouteChildren {
   AppAdminRoundsEditIdRoute: typeof AppAdminRoundsEditIdRoute
   AppAdminUsersEditIdRoute: typeof AppAdminUsersEditIdRoute
   AppAdminFeedbackBugsIndexRoute: typeof AppAdminFeedbackBugsIndexRoute
+  AppAdminFeedbackSurveysIndexRoute: typeof AppAdminFeedbackSurveysIndexRoute
 }
 
 const AppAdminRouteChildren: AppAdminRouteChildren = {
@@ -1168,6 +1189,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminRoundsEditIdRoute: AppAdminRoundsEditIdRoute,
   AppAdminUsersEditIdRoute: AppAdminUsersEditIdRoute,
   AppAdminFeedbackBugsIndexRoute: AppAdminFeedbackBugsIndexRoute,
+  AppAdminFeedbackSurveysIndexRoute: AppAdminFeedbackSurveysIndexRoute,
 }
 
 const AppAdminRouteWithChildren = AppAdminRoute._addFileChildren(
