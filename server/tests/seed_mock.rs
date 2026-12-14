@@ -41,6 +41,17 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
             .await
             .unwrap();
     assert!(recurring > 0);
+    // Single dates split off a series (#38): the series excludes them, and they are kept as
+    // reservations of their own with the series' creation time
+    let split_off: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM reservations d JOIN reservations s \
+            ON s.user_id = d.user_id AND s.created_at = d.created_at AND s.id <> d.id \
+         WHERE d.rrule IS NULL AND s.rrule LIKE '%EXDATE%'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(split_off >= 1, "no split-off dates");
 
     // Confirmed reservations never overlap on the same resource.
     let clashes: i64 = sqlx::query_scalar(
