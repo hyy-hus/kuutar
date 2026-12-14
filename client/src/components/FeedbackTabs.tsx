@@ -2,7 +2,6 @@ import { Link } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { useIsAdmin } from "#/hooks/useAuth";
 import { useFeedbackCounts } from "#/hooks/useFeedback";
-import { cn } from "#/utils/cn";
 
 const tabClass =
 	"focus-ring inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors";
@@ -42,14 +41,17 @@ export function FeedbackTabs() {
 				<Link
 					key={tab.to}
 					to={tab.to}
-					className={cn(
-						tabClass,
-						"text-stone-800 hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-stone-800",
-					)}
+					className={tabClass}
+					// Colours only in the state props: both in className would leave the winner to
+					// the CSS order, which hid the active tab's label
 					activeProps={{
 						className:
-							"bg-stone-800 text-stone-100 hover:bg-stone-800 dark:bg-stone-200 dark:text-stone-900 dark:hover:bg-stone-200",
+							"bg-stone-800 text-stone-100 dark:bg-stone-200 dark:text-stone-900",
 						"aria-current": "page",
+					}}
+					inactiveProps={{
+						className:
+							"text-stone-800 hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-stone-800",
 					}}
 				>
 					{tab.label}
