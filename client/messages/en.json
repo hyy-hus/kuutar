@@ -1248,5 +1248,14 @@
 	"vahinkoaCount_other": "{{count}} damage reports",
 	"virheilmoituksetAjanMittaan": "Bug reports over time",
 	"virheilmoituksetYhteenveto": "from guests {{guests}} · asked for a reply {{reply}} · handled {{handled}}",
-	"eiVirheilmoituksiaJaksolla": "No bug reports in this period."
+	"eiVirheilmoituksiaJaksolla": "No bug reports in this period.",
+	"muistutusviestit": "Reminder emails",
+	"muistutuksetOletusPaalla": "Default (on)",
+	"muistutuksetOletusPois": "Default (off)",
+	"muistutusviestitResurssiOhje": "The booker gets an email reminder about 24 hours before the booking starts. Default follows the booking settings.",
+	"muistutusviestitKuvaus": "The booker gets an email reminder about 24 hours before each confirmed booking. A resource can override this.",
+	"lahetaMuistutukset": "Send reminders",
+	"lahetaMuistutuksetOhje": "The reminder goes to the booker only and links to the booking. Bookings made less than 24 hours before they start get no reminder. You can edit the message in the email templates.",
+	"varausmuistutus": "Booking reminder",
+	"varausmuistutusKuvaus": "Sent to the booker about 24 hours before a confirmed booking starts, when reminders are on."
 }

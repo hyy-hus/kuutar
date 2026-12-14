@@ -1,6 +1,7 @@
 import { useForm, useSelector } from "@tanstack/react-form";
 import { Loader2, Save } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import type { components } from "#/api/schema";
 import { AccessSummary } from "#/components/AccessSummary";
 import { ChipSelect } from "#/components/ChipSelect";
 import { FormDetails } from "#/components/FormDetails";
@@ -31,6 +32,8 @@ import { Button } from "./Button";
 import { Input } from "./Input";
 import { Select } from "./Select";
 import { StickyFormActions } from "./StickyFormActions";
+
+type ReminderSetting = components["schemas"]["ReminderSetting"];
 
 export interface ResourceFormValues extends CreateResource {
 	is_public?: boolean;
@@ -92,6 +95,7 @@ export function ResourceForm({
 			color: defaultValues?.color ?? "",
 			outlook_email: defaultValues?.outlook_email ?? "",
 			booking_window: defaultValues?.booking_window ?? { type: "default" },
+			reminders: defaultValues?.reminders ?? "default",
 			moderator_user_ids: defaultValues?.moderator_user_ids ?? [],
 			moderator_group_ids: defaultValues?.moderator_group_ids ?? [],
 			contract_ids: defaultValues?.contract_ids ?? [],
@@ -893,6 +897,41 @@ export function ResourceForm({
 										)}
 									</div>
 								)}
+							</div>
+						)}
+					</form.Field>
+
+					{/* Reminder emails: follow the system-wide switch or override it */}
+					<form.Field name="reminders">
+						{(field) => (
+							<div className="space-y-1.5">
+								<label
+									htmlFor={field.name}
+									className="block text-sm font-medium text-stone-900 dark:text-stone-100"
+								>
+									{t("muistutusviestit", "Muistutusviestit")}
+								</label>
+								<Select
+									id={field.name}
+									value={field.state.value ?? "default"}
+									onChange={(e) =>
+										field.handleChange(e.target.value as ReminderSetting)
+									}
+								>
+									<option value="default">
+										{bookingSettings?.reminders_enabled
+											? t("muistutuksetOletusPaalla", "Oletus (käytössä)")
+											: t("muistutuksetOletusPois", "Oletus (pois päältä)")}
+									</option>
+									<option value="on">{t("kaytossa", "Käytössä")}</option>
+									<option value="off">{t("poisPaalta", "Pois päältä")}</option>
+								</Select>
+								<p className="text-xs text-stone-600 dark:text-stone-400">
+									{t(
+										"muistutusviestitResurssiOhje",
+										"Varaaja saa sähköpostimuistutuksen noin vuorokautta ennen varauksen alkua. Oletus seuraa varausasetuksia.",
+									)}
+								</p>
 							</div>
 						)}
 					</form.Field>

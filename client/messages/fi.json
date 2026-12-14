@@ -1248,5 +1248,14 @@
 	"vahinkoaCount_other": "{{count}} vahinkoa",
 	"virheilmoituksetAjanMittaan": "Virheilmoitukset ajan mittaan",
 	"virheilmoituksetYhteenveto": "kirjautumattomilta {{guests}} · vastausta pyysi {{reply}} · käsitelty {{handled}}",
-	"eiVirheilmoituksiaJaksolla": "Jaksolla ei tullut virheilmoituksia."
+	"eiVirheilmoituksiaJaksolla": "Jaksolla ei tullut virheilmoituksia.",
+	"muistutusviestit": "Muistutusviestit",
+	"muistutuksetOletusPaalla": "Oletus (käytössä)",
+	"muistutuksetOletusPois": "Oletus (pois päältä)",
+	"muistutusviestitResurssiOhje": "Varaaja saa sähköpostimuistutuksen noin vuorokautta ennen varauksen alkua. Oletus seuraa varausasetuksia.",
+	"muistutusviestitKuvaus": "Varaaja saa sähköpostimuistutuksen noin vuorokautta ennen jokaista vahvistettua varausta. Resurssi voi poiketa tästä.",
+	"lahetaMuistutukset": "Lähetä muistutukset",
+	"lahetaMuistutuksetOhje": "Muistutus lähtee vain varaajalle, ja siinä on linkki varaukseen. Muistutusta ei lähetetä varauksista, jotka on tehty alle vuorokautta ennen alkua. Viestin sisältöä voi muokata sähköpostipohjissa.",
+	"varausmuistutus": "Varausmuistutus",
+	"varausmuistutusKuvaus": "Lähetetään varaajalle noin vuorokautta ennen vahvistetun varauksen alkua, kun muistutukset ovat käytössä."
 }

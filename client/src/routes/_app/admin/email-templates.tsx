@@ -60,6 +60,13 @@ function EmailTemplatesPage() {
 				"Lähetetään varauksen jälkeisenä aamuna klo 9, kun varausten palaute on käytössä. Toistuvasta varauksesta enintään kerran 30 päivässä.",
 			),
 		},
+		reservation_reminder: {
+			title: t("varausmuistutus", "Varausmuistutus"),
+			hint: t(
+				"varausmuistutusKuvaus",
+				"Lähetetään varaajalle noin vuorokautta ennen vahvistetun varauksen alkua, kun muistutukset ovat käytössä.",
+			),
+		},
 	};
 
 	if (isLoading) {

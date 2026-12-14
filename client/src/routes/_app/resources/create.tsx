@@ -42,6 +42,7 @@ function CreateResourcePage() {
 			color: values.color || undefined,
 			outlook_email: values.outlook_email || undefined,
 			booking_window: values.booking_window ?? { type: "default" },
+			reminders: values.reminders ?? "default",
 			moderator_user_ids: values.moderator_user_ids ?? [],
 			moderator_group_ids: values.moderator_group_ids ?? [],
 			contract_ids: values.contract_ids,

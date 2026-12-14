@@ -1248,5 +1248,14 @@
 	"vahinkoaCount_other": "{{count}} skador",
 	"virheilmoituksetAjanMittaan": "Felrapporter över tid",
 	"virheilmoituksetYhteenveto": "från gäster {{guests}} · bad om svar {{reply}} · hanterade {{handled}}",
-	"eiVirheilmoituksiaJaksolla": "Inga felrapporter under perioden."
+	"eiVirheilmoituksiaJaksolla": "Inga felrapporter under perioden.",
+	"muistutusviestit": "Påminnelser",
+	"muistutuksetOletusPaalla": "Standard (aktiv)",
+	"muistutuksetOletusPois": "Standard (av)",
+	"muistutusviestitResurssiOhje": "Den som bokat får en påminnelse per e-post ungefär ett dygn innan bokningen börjar. Standard följer bokningsinställningarna.",
+	"muistutusviestitKuvaus": "Den som bokat får en påminnelse per e-post ungefär ett dygn före varje bekräftad bokning. En resurs kan avvika från detta.",
+	"lahetaMuistutukset": "Skicka påminnelser",
+	"lahetaMuistutuksetOhje": "Påminnelsen skickas bara till den som bokat och innehåller en länk till bokningen. Ingen påminnelse skickas för bokningar som gjorts mindre än ett dygn innan de börjar. Meddelandets innehåll kan redigeras bland e-postmallarna.",
+	"varausmuistutus": "Bokningspåminnelse",
+	"varausmuistutusKuvaus": "Skickas till den som bokat ungefär ett dygn innan en bekräftad bokning börjar, när påminnelser är aktiverade."
 }

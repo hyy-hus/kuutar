@@ -29,6 +29,7 @@ export function makeResource(overrides: Partial<Resource> = {}): Resource {
 		blocks_only: false,
 		booking_window: { type: "default" },
 		booking_window_state: {},
+		reminders: "default",
 		can_reserve: true,
 		is_public: true,
 		reservation_restricted: false,
