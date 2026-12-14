@@ -322,6 +322,12 @@ impl Modify for SecurityAddon {
             stats::models::LeadTimeStats,
             stats::models::GroupStat,
             stats::models::UserStat,
+            stats::models::FeedbackStats,
+            stats::models::BugReportStats,
+            stats::models::SurveyStats,
+            stats::models::BookingFeedbackStats,
+            stats::models::ResourceFeedbackStat,
+            stats::models::FeedbackTrendPoint,
         )
     ),
     tags(

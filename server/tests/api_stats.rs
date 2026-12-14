@@ -341,6 +341,145 @@ async fn admin_sees_everything(pool: PgPool) {
     assert_eq!(users[1]["count"], 2);
 }
 
+/// Adds a booking feedback row for the reservation's booking at `start`
+async fn feedback(
+    pool: &PgPool,
+    reservation_id: Uuid,
+    start: DateTime<Utc>,
+    answer: Option<(i16, i32, bool, bool)>,
+) {
+    let (rating, attendees, issues, damage) = match answer {
+        Some((r, a, i, d)) => (Some(r), Some(a), Some(i), Some(d)),
+        None => (None, None, None, None),
+    };
+    sqlx::query(
+        r#"
+        INSERT INTO reservation_feedback
+            (reservation_id, start_time, end_time, answered_at, dismissed_at,
+             rating, attendee_count, had_issues, had_damage)
+        VALUES ($1, $2, $2 + interval '1 hour',
+                CASE WHEN $3::int2 IS NOT NULL THEN now() END,
+                CASE WHEN $3::int2 IS NULL THEN now() END,
+                $3, $4, $5, $6)
+        "#,
+    )
+    .bind(reservation_id)
+    .bind(start)
+    .bind(rating)
+    .bind(attendees)
+    .bind(issues)
+    .bind(damage)
+    .execute(pool)
+    .await
+    .unwrap();
+}
+
+#[sqlx::test]
+async fn admin_sees_feedback_figures(pool: PgPool) {
+    let env = setup(pool.clone()).await;
+    let base = env.base;
+
+    // Bug reports: a guest's handled after 2 h, a user's still open, and an old open one
+    sqlx::query(
+        r#"
+        INSERT INTO bug_reports (user_id, message, created_at, handled_at) VALUES
+            (NULL, 'Guest', $1, $1 + interval '2 hours'),
+            ($2, 'Mine', $1, NULL),
+            ($2, 'Old', $1 - interval '100 days', NULL)
+        "#,
+    )
+    .bind(base)
+    .bind(env.user_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // Survey: 5 with text, 3 without, a dismissal and an old answer
+    sqlx::query(
+        r#"
+        INSERT INTO survey_responses (user_id, outcome, rating, feedback, created_at) VALUES
+            ($1, 'answered', 5, 'Great', $2),
+            ($3, 'answered', 3, NULL, $2),
+            ($3, 'dismissed', NULL, NULL, $2),
+            ($1, 'answered', 1, NULL, $2 - interval '100 days')
+        "#,
+    )
+    .bind(env.user_id)
+    .bind(base)
+    .bind(env.other_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
+    // Booking feedback: public answered with issues, private answered with damage, public dismissed
+    let public_booking = reserve(&pool, env.user_id, env.public, "confirmed", base, 1, false).await;
+    let private_booking =
+        reserve(&pool, env.user_id, env.private, "confirmed", base, 1, false).await;
+    let dismissed = reserve(&pool, env.other_id, env.public, "confirmed", base, 1, false).await;
+    feedback(&pool, public_booking, base, Some((4, 10, true, false))).await;
+    feedback(&pool, private_booking, base, Some((2, 4, false, true))).await;
+    feedback(&pool, dismissed, base, None).await;
+
+    let (status, body) = get(&env.app, &last_month(&env), Some(&env.admin)).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let fb = &body["admin"]["feedback"];
+
+    let bugs = &fb["bug_reports"];
+    assert_eq!(bugs["received"], 2);
+    assert_eq!(bugs["from_guests"], 1);
+    assert_eq!(bugs["handled"], 1);
+    assert_eq!(bugs["median_handling_hours"].as_f64().unwrap().round(), 2.0);
+    assert_eq!(bugs["open_now"], 2, "open counts ignore the period");
+
+    let survey = &fb["survey"];
+    assert_eq!(survey["answered"], 2);
+    assert_eq!(survey["dismissed"], 1);
+    assert_eq!(survey["average_rating"], 4.0);
+    assert_eq!(survey["distribution"], serde_json::json!([0, 0, 1, 0, 1]));
+    assert_eq!(survey["with_text"], 1);
+    assert_eq!(survey["unread_now"], 1);
+
+    let bookings = &fb["bookings"];
+    assert_eq!(bookings["requested"], 3);
+    assert_eq!(bookings["answered"], 2);
+    assert_eq!(bookings["dismissed"], 1);
+    assert_eq!(bookings["average_rating"], 3.0);
+    assert_eq!(bookings["with_issues"], 1);
+    assert_eq!(bookings["with_damage"], 1);
+    assert_eq!(bookings["attendees_total"], 14);
+    assert_eq!(bookings["unhandled_now"], 2);
+    let resources = bookings["resources"].as_array().unwrap();
+    assert_eq!(resources.len(), 2);
+    let public = resources
+        .iter()
+        .find(|r| r["resource_id"] == env.public.to_string())
+        .unwrap();
+    assert_eq!(
+        public["issues"], 1,
+        "an issue without named resources counts"
+    );
+    assert_eq!(public["damage"], 0);
+
+    let trend = fb["trend"].as_array().unwrap();
+    assert_eq!(sum(&fb["trend"], "bug_reports"), 2.0);
+    assert_eq!(sum(&fb["trend"], "booking_answers"), 2.0);
+    assert!(trend.iter().any(|p| p["survey_average"] == 4.0));
+
+    // The resource filter narrows booking feedback but not bug reports or the survey
+    let uri = stats_uri(
+        base - Duration::days(23),
+        base + Duration::days(7),
+        Some(&[env.public]),
+    );
+    let (_, body) = get(&env.app, &uri, Some(&env.admin)).await;
+    let fb = &body["admin"]["feedback"];
+    assert_eq!(fb["bookings"]["requested"], 2);
+    assert_eq!(fb["bookings"]["answered"], 1);
+    assert_eq!(fb["bookings"]["resources"].as_array().unwrap().len(), 1);
+    assert_eq!(fb["bug_reports"]["received"], 2);
+    assert_eq!(fb["survey"]["answered"], 2);
+}
+
 #[sqlx::test]
 async fn approval_times_come_from_the_status_history(pool: PgPool) {
     let env = setup(pool.clone()).await;

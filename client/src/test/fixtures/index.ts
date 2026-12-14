@@ -9,6 +9,7 @@ type Resource = components["schemas"]["Resource"];
 type Reservation = components["schemas"]["Reservation"];
 type News = components["schemas"]["News"];
 type Round = components["schemas"]["Round"];
+type FeedbackStats = components["schemas"]["FeedbackStats"];
 
 const NOW = "2026-11-11T09:00:00.000Z";
 
@@ -105,6 +106,76 @@ export function makeRound(overrides: Partial<Round> = {}): Round {
 		phase: "open",
 		completed_at: null,
 		created_at: NOW,
+		...overrides,
+	};
+}
+
+/** Feedback figures for the admin stats section; trend covers four weeks */
+export function makeFeedbackStats(
+	overrides: Partial<FeedbackStats> = {},
+): FeedbackStats {
+	return {
+		survey_enabled: true,
+		booking_feedback_enabled: true,
+		bug_reports: {
+			received: 3,
+			from_guests: 1,
+			wants_reply: 1,
+			handled: 2,
+			median_handling_hours: 5,
+			open_now: 2,
+		},
+		survey: {
+			answered: 12,
+			dismissed: 4,
+			average_rating: 4.25,
+			distribution: [0, 1, 1, 4, 6],
+			with_text: 5,
+			unread_now: 3,
+		},
+		bookings: {
+			requested: 40,
+			answered: 18,
+			dismissed: 6,
+			average_rating: 3.9,
+			distribution: [1, 1, 3, 6, 7],
+			with_issues: 3,
+			with_damage: 1,
+			attendees_total: 210,
+			average_attendees: 11.7,
+			unhandled_now: 4,
+			resources: [
+				{
+					resource_id: "res-club",
+					resource_name: "Kerhohuone",
+					answers: 11,
+					average_rating: 4.3,
+					issues: 1,
+					damage: 0,
+				},
+				{
+					resource_id: "res-sauna",
+					resource_name: "Sauna",
+					answers: 7,
+					average_rating: 3.1,
+					issues: 2,
+					damage: 1,
+				},
+			],
+		},
+		trend: [
+			["2026-11-02", 1, 3, 4.3, 5, 4.2],
+			["2026-11-09", 0, 4, 4.0, 4, 3.5],
+			["2026-11-16", 2, 0, null, 6, 3.8],
+			["2026-11-23", 0, 5, 4.4, 3, 4.0],
+		].map(([start, bugs, sa, savg, ba, bavg]) => ({
+			start: start as string,
+			bug_reports: bugs as number,
+			survey_answers: sa as number,
+			survey_average: savg as number | null,
+			booking_answers: ba as number,
+			booking_average: bavg as number | null,
+		})),
 		...overrides,
 	};
 }

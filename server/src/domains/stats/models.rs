@@ -247,6 +247,8 @@ pub struct AdminStats {
     pub top_users: Vec<UserStat>,
     /// Users who signed up in the period
     pub new_users: i64,
+    /// Bug reports, survey answers and booking feedback
+    pub feedback: FeedbackStats,
 }
 
 #[derive(Debug, Serialize, ToSchema)]
@@ -261,4 +263,93 @@ pub struct StatsResponse {
     pub me: Option<MyStats>,
     /// Present for admins
     pub admin: Option<AdminStats>,
+}
+
+/// Bug reports filed in the period. Not tied to resources, so the resource filter is ignored.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct BugReportStats {
+    pub received: i64,
+    /// Filed without signing in
+    pub from_guests: i64,
+    /// Asked for a reply by email
+    pub wants_reply: i64,
+    /// Of the reports received in the period, those marked handled by now
+    pub handled: i64,
+    /// Time from filing to being marked handled, for the handled ones
+    pub median_handling_hours: Option<f64>,
+    /// Unhandled reports now, regardless of period
+    pub open_now: i64,
+}
+
+/// Satisfaction survey responses given in the period. Not tied to resources.
+#[derive(Debug, Serialize, ToSchema)]
+pub struct SurveyStats {
+    pub answered: i64,
+    /// Prompts closed without answering
+    pub dismissed: i64,
+    /// Mean rating; None without answers
+    pub average_rating: Option<f64>,
+    /// Answers per rating, from 1 to 5
+    pub distribution: Vec<i64>,
+    /// Answers with written feedback or suggestions
+    pub with_text: i64,
+    /// Answers with text that no admin has read, regardless of period
+    pub unread_now: i64,
+}
+
+/// Booking feedback per resource
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ResourceFeedbackStat {
+    pub resource_id: Uuid,
+    pub resource_name: String,
+    pub answers: i64,
+    pub average_rating: Option<f64>,
+    /// Answers reporting issues with this resource (or with the booking, when no resource was named)
+    pub issues: i64,
+    /// Answers reporting damage in a booking that included this resource
+    pub damage: i64,
+}
+
+/// Feedback asked about bookings that ended in the period (with the resource filter applied)
+#[derive(Debug, Serialize, ToSchema)]
+pub struct BookingFeedbackStats {
+    /// Bookings that were asked about
+    pub requested: i64,
+    pub answered: i64,
+    pub dismissed: i64,
+    pub average_rating: Option<f64>,
+    /// Answers per rating, from 1 to 5
+    pub distribution: Vec<i64>,
+    pub with_issues: i64,
+    pub with_damage: i64,
+    /// Attendees summed over the answers that gave a count
+    pub attendees_total: i64,
+    pub average_attendees: Option<f64>,
+    /// Answers with issues, damage or comments that no admin has handled, regardless of period
+    pub unhandled_now: i64,
+    /// Resources with at least one answer, most answers first
+    pub resources: Vec<ResourceFeedbackStat>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct FeedbackTrendPoint {
+    /// First day of the bucket, `YYYY-MM-DD` in Europe/Helsinki
+    pub start: String,
+    pub bug_reports: i64,
+    pub survey_answers: i64,
+    pub survey_average: Option<f64>,
+    /// Answers about bookings that ended in the bucket
+    pub booking_answers: i64,
+    pub booking_average: Option<f64>,
+}
+
+/// Feedback from users in the period; admins only
+#[derive(Debug, Serialize, ToSchema)]
+pub struct FeedbackStats {
+    pub survey_enabled: bool,
+    pub booking_feedback_enabled: bool,
+    pub bug_reports: BugReportStats,
+    pub survey: SurveyStats,
+    pub bookings: BookingFeedbackStats,
+    pub trend: Vec<FeedbackTrendPoint>,
 }

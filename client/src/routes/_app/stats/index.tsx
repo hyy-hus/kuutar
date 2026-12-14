@@ -8,6 +8,7 @@ import { FilterBar } from "#/components/FilterBar";
 import { PageContainer } from "#/components/PageContainer";
 import { PageHeader } from "#/components/PageHeader";
 import { PeriodNavigator } from "#/components/PeriodNavigator";
+import { FeedbackSection } from "#/components/stats/FeedbackSection";
 import {
 	AdminSection,
 	MySection,
@@ -133,6 +134,12 @@ function StatsPage() {
 							stats={stats.admin}
 							bucket={stats.bucket}
 							from={stats.from}
+						/>
+					)}
+					{stats.admin && (
+						<FeedbackSection
+							stats={stats.admin.feedback}
+							bucket={stats.bucket}
 						/>
 					)}
 				</>
