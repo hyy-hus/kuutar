@@ -1210,5 +1210,13 @@
 	"tulevat": "Kommande",
 	"menneet": "Tidigare",
 	"odottaaPalautettaCount_one": "({{count}} väntar på respons)",
-	"odottaaPalautettaCount_other": "({{count}} väntar på respons)"
+	"odottaaPalautettaCount_other": "({{count}} väntar på respons)",
+	"naytaKaikkienVaraukset": "Visa allas bokningar",
+	"haeNimella": "Sök med namn",
+	"eiHenkiloita": "Inga personer med synliga bokningar.",
+	"henkiloaEiLoytynytOhje": "Personen hittades inte. Personer syns i sökningen när de har bokningar som du kan se i kalendern.",
+	"henkilonTulevatVaraukset": "Kommande bokningar",
+	"henkilotLength": "Personer ({{length}})",
+	"eiHenkilonVarauksiaJaksolla": "Inga bokningar av den här personen under perioden.",
+	"henkiloaEiLoytynyt": "Personen hittades inte."
 }

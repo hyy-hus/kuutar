@@ -1,12 +1,14 @@
 // src/components/SearchBar.tsx
 
 import { useNavigate } from "@tanstack/react-router";
-import { Box, Calendar, Loader2, Search, X } from "lucide-react";
+import { Box, Calendar, Loader2, Search, UserRound, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "#/components/Button";
 import { Input } from "#/components/Input";
+import { useMe } from "#/hooks/useAuth";
+import { usePeopleSearch } from "#/hooks/usePeople";
 import { useSearch } from "#/hooks/useSearch";
 import { cn } from "#/utils/cn";
 import { getLocalizedPlainText } from "#/utils/richText";
@@ -23,7 +25,18 @@ export function SearchBar({ onSearch }: SearchBarProps) {
 	const previousElementRef = useRef<HTMLElement | null>(null);
 	const navigate = useNavigate();
 
-	const { resources, reservations, isLoading } = useSearch(query);
+	const {
+		resources,
+		reservations,
+		isLoading: loadingReservations,
+	} = useSearch(query);
+	// Finding people is for signed-in users only
+	const { data: me } = useMe();
+	const signedIn = Boolean(me);
+	const { people, isLoading: loadingPeople } = usePeopleSearch(
+		query,
+		signedIn && isOpen,
+	);
 
 	const handleEscape = () => {
 		setQuery("");
@@ -83,7 +96,15 @@ export function SearchBar({ onSearch }: SearchBarProps) {
 		});
 	};
 
-	const hasResults = resources.length > 0 || reservations.length > 0;
+	const handleSelectPerson = (personId: string) => {
+		setIsOpen(false);
+		setQuery("");
+		navigate({ to: "/people/$id", params: { id: personId } });
+	};
+
+	const hasResults =
+		people.length > 0 || resources.length > 0 || reservations.length > 0;
+	const isLoading = loadingReservations || (!hasResults && loadingPeople);
 
 	return (
 		<div className="inline-block w-72">
@@ -192,6 +213,33 @@ export function SearchBar({ onSearch }: SearchBarProps) {
 							</div>
 						) : (
 							<div className="space-y-3">
+								{/* Matched people */}
+								{people.length > 0 && (
+									<div className="space-y-1">
+										<div className="text-xs font-mono font-bold tracking-wider text-stone-400 dark:text-stone-500 uppercase px-1">
+											{t("henkilotLength", "Henkilöt ({{length}})", {
+												length: people.length,
+											})}
+										</div>
+										{people.slice(0, 5).map((person) => (
+											<button
+												key={person.id}
+												type="button"
+												onClick={() => handleSelectPerson(person.id)}
+												className="w-full text-left p-2 rounded hover:bg-stone-200 dark:hover:bg-stone-800 transition-colors flex items-center gap-2.5"
+											>
+												<UserRound
+													size={14}
+													className="text-sky-600 dark:text-sky-400 shrink-0"
+												/>
+												<span className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
+													{person.name}
+												</span>
+											</button>
+										))}
+									</div>
+								)}
+
 								{/* Matched Reservations */}
 								{reservations.length > 0 && (
 									<div className="space-y-1">

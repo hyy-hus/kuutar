@@ -1210,5 +1210,13 @@
 	"tulevat": "Upcoming",
 	"menneet": "Past",
 	"odottaaPalautettaCount_one": "({{count}} awaiting feedback)",
-	"odottaaPalautettaCount_other": "({{count}} awaiting feedback)"
+	"odottaaPalautettaCount_other": "({{count}} awaiting feedback)",
+	"naytaKaikkienVaraukset": "Show everyone's bookings",
+	"haeNimella": "Search by name",
+	"eiHenkiloita": "No people with bookings you can see.",
+	"henkiloaEiLoytynytOhje": "Person not found. People show up in the search when they have bookings you can see in the calendar.",
+	"henkilonTulevatVaraukset": "Upcoming bookings",
+	"henkilotLength": "People ({{length}})",
+	"eiHenkilonVarauksiaJaksolla": "No bookings by this person in this period.",
+	"henkiloaEiLoytynyt": "Person not found."
 }

@@ -13,8 +13,9 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "#/components/Button";
-import { useIsAdmin } from "#/hooks/useAuth";
+import { useIsAdmin, useMe } from "#/hooks/useAuth";
 import { useCollections } from "#/hooks/useCollections";
+import { usePerson } from "#/hooks/usePeople";
 import { useReservableBlocks } from "#/hooks/useReservableBlocks";
 import { useReservations } from "#/hooks/useReservations";
 import { useResources } from "#/hooks/useResorces";
@@ -41,6 +42,7 @@ import { addMinutes, resolveDefaultDuration } from "#/utils/duration";
 import { DateInput } from "../DateInput";
 import { FilterBar } from "../FilterBar";
 import { PageHeader } from "../PageHeader";
+import { PersonFilter } from "../PersonFilter";
 import { SegmentedControl } from "../SegmentedControl";
 import { Select } from "../Select";
 import { AgendaView } from "./AgendaView";
@@ -61,6 +63,8 @@ interface CalendarProps {
 	/** Number of day columns in the days view */
 	days: number;
 	selectedResourceIds?: string[];
+	/** Only this person's bookings */
+	selectedUserId?: string;
 	onSearchChange: (nextSearch: CalendarSearch) => void;
 }
 
@@ -100,6 +104,7 @@ export function Calendar({
 	view,
 	days,
 	selectedResourceIds,
+	selectedUserId,
 	onSearchChange,
 }: CalendarProps) {
 	const { t, i18n } = useTranslation();
@@ -170,11 +175,22 @@ export function Calendar({
 		);
 	}, [start, visibleDays, isMonth]);
 
-	const { data: reservations, isLoading: loadingReservations } =
+	const { data: allReservations, isLoading: loadingReservations } =
 		useReservations({
 			startDate: startDateISO,
 			endDate: endDateISO,
 		});
+	// The person filter needs a signed-in user (it searches people); guests see everyone
+	const { data: me } = useMe();
+	const userFilter = me ? selectedUserId : undefined;
+	const { data: person } = usePerson(userFilter);
+	const reservations = useMemo(
+		() =>
+			userFilter
+				? allReservations?.filter((r) => r.user_id === userFilter)
+				: allReservations,
+		[allReservations, userFilter],
+	);
 
 	const { data: restrictions, isLoading: loadingRestrictions } =
 		useRestrictions({
@@ -443,12 +459,31 @@ export function Calendar({
 
 				<ResourceFilter
 					className="md:ml-auto"
+					extra={
+						me && (
+							<PersonFilter
+								personId={userFilter}
+								personName={person?.name}
+								onChange={(user) => onSearchChange({ user })}
+							/>
+						)
+					}
+					extraSummary={userFilter ? (person?.name ?? "…") : undefined}
 					resources={resources ?? []}
 					collections={collections ?? []}
 					selectedIds={activeResourceIds}
 					onChange={(ids) => onSearchChange({ resources: ids })}
 				/>
 			</FilterBar>
+
+			{userFilter && !loadingReservations && reservations?.length === 0 && (
+				<p className="shrink-0 text-sm text-ink-muted">
+					{t(
+						"eiHenkilonVarauksiaJaksolla",
+						"Ei tämän henkilön varauksia tällä jaksolla.",
+					)}
+				</p>
+			)}
 
 			{activeResourceIds.length === 0 && (
 				<p className="shrink-0 text-sm text-ink-muted">

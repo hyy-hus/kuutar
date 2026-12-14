@@ -1,6 +1,6 @@
 import { Check, ChevronDown, ListFilter } from "lucide-react";
 import { Popover } from "radix-ui";
-import { useId, useMemo, useState } from "react";
+import { type ReactNode, useId, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "#/components/Button";
 import { cn } from "#/utils/cn";
@@ -31,6 +31,10 @@ interface ResourceFilterProps {
 	onChange: (ids: string[]) => void;
 	/** Whether the popover starts open */
 	defaultOpen?: boolean;
+	/** Another filter shown above the resources in the same menu (the calendar's Varaaja) */
+	extra?: ReactNode;
+	/** What `extra` filters by, shown in the button before the resource summary; omit when off */
+	extraSummary?: string;
 	className?: string;
 }
 
@@ -80,6 +84,8 @@ export function ResourceFilter({
 	selectedIds,
 	onChange,
 	defaultOpen = false,
+	extra,
+	extraSummary,
 	className,
 }: ResourceFilterProps) {
 	const { t } = useTranslation();
@@ -132,6 +138,12 @@ export function ResourceFilter({
 				>
 					<ListFilter size={16} aria-hidden="true" />
 					<span>{t("suodata", "Suodata")}</span>
+					{extraSummary && (
+						<span className="min-w-0 max-w-40 truncate font-normal text-ink">
+							{extraSummary}
+							<span aria-hidden="true"> ·</span>
+						</span>
+					)}
 					<span
 						data-testid="resource-summary"
 						className={cn(
@@ -171,6 +183,9 @@ export function ResourceFilter({
 					collisionPadding={16}
 					className="z-50 max-h-(--radix-popover-content-available-height) w-[40rem] max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto rounded-md border border-line-strong bg-surface-raised p-3 text-ink focus:outline-none"
 				>
+					{extra && (
+						<div className="border-b border-line-subtle pb-3">{extra}</div>
+					)}
 					<div className="flex flex-wrap items-center gap-x-3 gap-y-1">
 						<p className="text-xs text-stone-600 dark:text-stone-400">
 							{t(
