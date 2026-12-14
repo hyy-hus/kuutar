@@ -3,16 +3,18 @@ import i18next from "i18next";
 import { api } from "#/api/client";
 import type { components } from "#/api/schema";
 import { resourceKeys } from "#/hooks/useResorces";
-import type { WindowRule } from "#/utils/bookingWindow";
 
 export type BookingSettings = components["schemas"]["BookingSettings"];
+export type UpdateBookingSettings =
+	components["schemas"]["UpdateBookingSettings"];
 
 export const settingsKeys = {
 	all: ["settings"] as const,
 	booking: () => [...settingsKeys.all, "booking"] as const,
 };
 
-/** The system-wide booking settings: the default booking window and where it stands now */
+/** The system-wide booking settings: the default booking window and where it stands now,
+ * and whether reminder emails are on */
 export function useBookingSettings() {
 	return useQuery({
 		queryKey: settingsKeys.booking(),
@@ -34,10 +36,9 @@ export function useBookingSettings() {
 export function useUpdateBookingSettings() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (booking_window: WindowRule) => {
-			const { data, error } = await api.PUT("/settings/booking", {
-				body: { booking_window },
-			});
+		/** What is left out stays as it is */
+		mutationFn: async (body: UpdateBookingSettings) => {
+			const { data, error } = await api.PUT("/settings/booking", { body });
 			if (error || !data)
 				throw new Error(
 					(error as { error?: string } | undefined)?.error ||

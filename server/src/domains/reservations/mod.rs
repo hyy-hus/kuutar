@@ -1,6 +1,7 @@
 pub mod db;
 pub mod models;
 pub mod past;
+pub mod reminders;
 pub mod routes;
 
 use crate::domains::auth::AuthState;

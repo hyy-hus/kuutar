@@ -1576,6 +1576,11 @@ export interface components {
             booking_window: components["schemas"]["WindowRule"];
             /** @description Where the default window stands right now */
             booking_window_state?: components["schemas"]["WindowState"];
+            /**
+             * @description Whether bookers get a reminder email at 09:00 the day before each booking, for every
+             *     resource whose `reminders` is `default`
+             */
+            reminders_enabled?: boolean;
         };
         /**
          * @description Size of one step in the trend charts, chosen from the length of the period
@@ -1844,6 +1849,7 @@ export interface components {
             name: string;
             /** @description Outlook room/equipment mailbox whose invites are shown as reservations of this resource */
             outlook_email?: string | null;
+            reminders?: null | components["schemas"]["ReminderSetting"];
             reservation_restricted?: boolean;
             /** @description Groups that can see the resource when `is_public` is false */
             visibility_group_ids?: string[] | null;
@@ -1917,7 +1923,7 @@ export interface components {
          * @description The events that trigger a notification email.
          * @enum {string}
          */
-        EmailTemplateKey: "reservation_created" | "reservation_confirmed" | "reservation_cancelled" | "user_welcome" | "reservation_feedback_request";
+        EmailTemplateKey: "reservation_created" | "reservation_confirmed" | "reservation_cancelled" | "user_welcome" | "reservation_feedback_request" | "reservation_reminder";
         /** @description Unhandled feedback, for the admin menu badge */
         FeedbackCounts: {
             /**
@@ -2359,6 +2365,11 @@ export interface components {
             name: string;
             password: string;
         };
+        /**
+         * @description A resource's reminder email setting
+         * @enum {string}
+         */
+        ReminderSetting: "default" | "on" | "off";
         RequestOtpPayload: {
             email: string;
         };
@@ -2556,6 +2567,8 @@ export interface components {
             name: string;
             /** @description Outlook room/equipment mailbox of the resource (admins only) */
             outlook_email?: string | null;
+            /** @description Reminder emails for this resource's bookings; `default` follows the system-wide setting */
+            reminders: components["schemas"]["ReminderSetting"];
             /** @description Groups allowed to reserve this resource when `reservation_restricted` is set */
             reservable_group_ids: string[];
             /** @description When true, non-admins can only reserve if their group is in `reservable_group_ids` */
@@ -2920,8 +2933,10 @@ export interface components {
             /** Format: int64 */
             count: number;
         };
+        /** @description Leaves out what should stay as it is */
         UpdateBookingSettings: {
-            booking_window: components["schemas"]["WindowRule"];
+            booking_window?: null | components["schemas"]["WindowRule"];
+            reminders_enabled?: boolean | null;
         };
         UpdateCollection: {
             /** @description Localized Tiptap documents, e.g. {"fi": {"type": "doc", ...}} */
@@ -3051,6 +3066,7 @@ export interface components {
             name?: string | null;
             /** @description Outlook mailbox; an empty string clears it */
             outlook_email?: string | null;
+            reminders?: null | components["schemas"]["ReminderSetting"];
             reservation_restricted?: boolean | null;
             /** @description Replaces the set of groups that can see the resource when it is not public */
             visibility_group_ids?: string[] | null;

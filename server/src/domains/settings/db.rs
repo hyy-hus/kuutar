@@ -77,3 +77,21 @@ pub async fn resolved_windows(
         .map(|row| (row.id, window::resolve(row.rule.0, default)))
         .collect())
 }
+
+/// Whether reminder emails are on system-wide
+pub async fn reminders_enabled(pool: &PgPool) -> Result<bool, AppError> {
+    let enabled = sqlx::query_scalar!("SELECT reminders_enabled FROM booking_settings")
+        .fetch_one(pool)
+        .await?;
+    Ok(enabled)
+}
+
+pub async fn save_reminders_enabled(pool: &PgPool, enabled: bool) -> Result<(), AppError> {
+    sqlx::query!(
+        "UPDATE booking_settings SET reminders_enabled = $1, updated_at = NOW()",
+        enabled
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}

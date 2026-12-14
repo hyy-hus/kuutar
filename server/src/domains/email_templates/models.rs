@@ -17,15 +17,18 @@ pub enum EmailTemplateKey {
     UserWelcome,
     /// The morning after a booking, asking how it went
     ReservationFeedbackRequest,
+    /// At 09:00 the day before a booking
+    ReservationReminder,
 }
 
 impl EmailTemplateKey {
-    pub const ALL: [EmailTemplateKey; 5] = [
+    pub const ALL: [EmailTemplateKey; 6] = [
         EmailTemplateKey::ReservationCreated,
         EmailTemplateKey::ReservationConfirmed,
         EmailTemplateKey::ReservationCancelled,
         EmailTemplateKey::UserWelcome,
         EmailTemplateKey::ReservationFeedbackRequest,
+        EmailTemplateKey::ReservationReminder,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -35,6 +38,7 @@ impl EmailTemplateKey {
             EmailTemplateKey::ReservationCancelled => "reservation_cancelled",
             EmailTemplateKey::UserWelcome => "user_welcome",
             EmailTemplateKey::ReservationFeedbackRequest => "reservation_feedback_request",
+            EmailTemplateKey::ReservationReminder => "reservation_reminder",
         }
     }
 }

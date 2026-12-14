@@ -271,6 +271,7 @@ pub struct Summary {
     pub bug_reports: usize,
     pub survey_responses: usize,
     pub reservation_feedback: usize,
+    pub reminders: usize,
 }
 
 /// SplitMix64. Small, deterministic and independent of the `rand` crate's API.
@@ -505,11 +506,13 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
         .bind(names(GROUPS))
         .execute(&mut *tx)
         .await?;
-    // The seeder set the default booking window; back to no limit
+    // The seeder set the default booking window and switched reminders on; back to no limit
+    // and off
     sqlx::query(
         "UPDATE booking_settings SET booking_window_type = 'none', booking_window_days = NULL, \
          booking_window_months = NULL, booking_window_open_day = NULL, \
-         booking_window_open_time = NULL, booking_window_until = NULL, updated_at = NOW()",
+         booking_window_open_time = NULL, booking_window_until = NULL, \
+         reminders_enabled = FALSE, updated_at = NOW()",
     )
     .execute(&mut *tx)
     .await?;
@@ -1014,6 +1017,18 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
             .execute(&mut *tx)
             .await?;
     }
+
+    // --- Reminder emails -----------------------------------------------------------------
+    // On system-wide, but not for the tent, whose bookings are arranged in person
+    sqlx::query("UPDATE booking_settings SET reminders_enabled = TRUE, updated_at = NOW()")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query(
+        "UPDATE resources SET reminders = 'off' WHERE name = 'Teltta' AND collection_id = ANY($1)",
+    )
+    .bind(&collection_ids)
+    .execute(&mut *tx)
+    .await?;
 
     // --- Restrictions and reservable blocks -----------------------------------------------
     // Global blackout around Christmas, exempting the admin office group.
@@ -1520,9 +1535,49 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
     summary.survey_responses = seed_survey_responses(&mut tx, &mut rng, &users, now, prod).await?;
     summary.reservation_feedback =
         seed_reservation_feedback(&mut tx, &mut rng, &users, now, prod).await?;
+    summary.reminders = seed_reminders(&mut tx, now).await?;
 
     tx.commit().await.context("commit mock data")?;
     Ok(summary)
+}
+
+/// Reminders already sent for the bookings of the last three days, as the scheduler would have
+/// sent them
+async fn seed_reminders(tx: &mut Transaction<'_, Postgres>, now: Dt) -> Result<usize> {
+    // Occurrences were made just now; date them to their reservation, as if booked back then
+    // (the scheduler reminds only bookings made before the morning's reminders)
+    sqlx::query(
+        "UPDATE occurrences o SET created_at = r.created_at \
+         FROM reservations r JOIN users u ON u.id = r.user_id \
+         WHERE r.id = o.reservation_id AND u.email LIKE $1 AND o.created_at > r.created_at",
+    )
+    .bind(format!("%@{MOCK_DOMAIN}"))
+    .execute(&mut **tx)
+    .await?;
+
+    // Sent at 09:00 Helsinki time the day before each booking
+    let result = sqlx::query(
+        "INSERT INTO reservation_reminders (reservation_id, start_time, user_id, sent_at) \
+         SELECT reservation_id, start_time, user_id, sent_at FROM ( \
+             SELECT o.reservation_id, o.start_time, r.user_id, \
+                    ((o.start_time AT TIME ZONE 'Europe/Helsinki')::date - 1 + time '09:00') \
+                        AT TIME ZONE 'Europe/Helsinki' AS sent_at, \
+                    min(o.created_at) AS booked_at \
+             FROM occurrences o \
+             JOIN reservations r ON r.id = o.reservation_id \
+             JOIN resources res ON res.id = o.resource_id \
+             WHERE r.status = 'confirmed' AND r.source = 'kuutar' AND r.deleted_at IS NULL \
+               AND o.start_time < $1 AND o.start_time >= $1 - interval '3 days' \
+               AND res.reminders <> 'off' \
+             GROUP BY o.reservation_id, o.start_time, r.user_id \
+         ) b \
+         WHERE booked_at < sent_at \
+         ON CONFLICT DO NOTHING",
+    )
+    .bind(now)
+    .execute(&mut **tx)
+    .await?;
+    Ok(result.rows_affected() as usize)
 }
 
 /// Bug reports: guests and users, with and without a reply address, open and handled, some

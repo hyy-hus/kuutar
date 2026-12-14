@@ -8,7 +8,7 @@ use crate::{
     domains::moderation::db::{self as moderation_db, Target},
     domains::settings::{
         db as settings_db,
-        models::{WindowColumns, WindowRule, WindowState},
+        models::{ReminderSetting, WindowColumns, WindowRule, WindowState},
         window,
     },
     errors::AppError,
@@ -34,6 +34,7 @@ pub async fn list_all(
                    'date', r.booking_window_until
                )) AS "booking_window!: Json<WindowRule>",
                NULL::jsonb AS "booking_window_state: Json<WindowState>",
+               r.reminders AS "reminders: ReminderSetting",
                r.reservation_restricted, r.auto_confirm, r.default_duration_minutes, r.min_duration_minutes, r.max_duration_minutes, r.color, c.icon AS collection_icon,
                CASE WHEN $1 THEN r.outlook_email END AS outlook_email,
                COALESCE(ARRAY(SELECT vg.group_id FROM resource_visibility_groups vg WHERE vg.resource_id = r.id ORDER BY vg.group_id), '{}') AS "visible_group_ids!",
@@ -87,6 +88,7 @@ pub async fn find_by_id(
                    'date', r.booking_window_until
                )) AS "booking_window!: Json<WindowRule>",
                NULL::jsonb AS "booking_window_state: Json<WindowState>",
+               r.reminders AS "reminders: ReminderSetting",
                r.reservation_restricted, r.auto_confirm, r.default_duration_minutes, r.min_duration_minutes, r.max_duration_minutes, r.color, c.icon AS collection_icon,
                CASE WHEN $1 THEN r.outlook_email END AS outlook_email,
                COALESCE(ARRAY(SELECT vg.group_id FROM resource_visibility_groups vg WHERE vg.resource_id = r.id ORDER BY vg.group_id), '{}') AS "visible_group_ids!",
@@ -223,8 +225,8 @@ pub async fn create(pool: &PgPool, dto: CreateResource) -> Result<Resource, AppE
     let id = sqlx::query_scalar!(
         r#"
         INSERT INTO resources (collection_id, name, description, allow_recurring, is_public, blocks_only, reservation_restricted, auto_confirm, default_duration_minutes, min_duration_minutes, max_duration_minutes, color, outlook_email,
-                               booking_window_type, booking_window_days, booking_window_months, booking_window_open_day, booking_window_open_time, booking_window_until)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF(LOWER(TRIM($13)), ''), $14, $15, $16, $17, $18, $19)
+                               booking_window_type, booking_window_days, booking_window_months, booking_window_open_day, booking_window_open_time, booking_window_until, reminders)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NULLIF(LOWER(TRIM($13)), ''), $14, $15, $16, $17, $18, $19, $20)
         RETURNING id
         "#,
         dto.collection_id,
@@ -245,7 +247,8 @@ pub async fn create(pool: &PgPool, dto: CreateResource) -> Result<Resource, AppE
         window.months,
         window.open_day,
         window.open_time,
-        window.until
+        window.until,
+        dto.reminders.unwrap_or_default().as_str()
     )
     .fetch_one(&mut *tx)
     .await?;
@@ -324,6 +327,7 @@ pub async fn update(pool: &PgPool, id: Uuid, dto: UpdateResource) -> Result<Reso
             booking_window_open_day = CASE WHEN $14::text IS NULL THEN booking_window_open_day ELSE $17 END,
             booking_window_open_time = CASE WHEN $14::text IS NULL THEN booking_window_open_time ELSE $18 END,
             booking_window_until = CASE WHEN $14::text IS NULL THEN booking_window_until ELSE $19 END,
+            reminders = COALESCE($20, reminders),
             updated_at = NOW()
         WHERE id = $13 AND deleted_at IS NULL
         "#,
@@ -345,7 +349,8 @@ pub async fn update(pool: &PgPool, id: Uuid, dto: UpdateResource) -> Result<Reso
         window_field(|w| w.months),
         window.as_ref().and_then(|w| w.open_day),
         window.as_ref().and_then(|w| w.open_time),
-        window.as_ref().and_then(|w| w.until)
+        window.as_ref().and_then(|w| w.until),
+        dto.reminders.map(ReminderSetting::as_str)
     )
     .execute(&mut *tx)
     .await?

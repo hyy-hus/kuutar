@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Loader2, Save } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
 	BookingWindowFields,
@@ -26,28 +26,41 @@ export const Route = createFileRoute("/_app/admin/settings")({
 	component: BookingSettingsPage,
 });
 
-/** System-wide booking settings: the default booking window of every resource */
+/** System-wide booking settings: the default booking window of every resource and whether
+ * reminder emails are on */
 function BookingSettingsPage() {
 	const { t } = useTranslation();
 	const { data: settings, isLoading, isError } = useBookingSettings();
 	const save = useUpdateBookingSettings();
 	const [rule, setRule] = useState<WindowRule | null>(null);
+	const [reminders, setReminders] = useState(false);
 	const [saved, setSaved] = useState(false);
+	const remindersId = useId();
 
-	// Start from the saved rule once it has loaded
+	// Start from the saved settings once they have loaded
 	useEffect(() => {
-		if (settings && rule === null) setRule(settings.booking_window);
+		if (settings && rule === null) {
+			setRule(settings.booking_window);
+			setReminders(settings.reminders_enabled ?? false);
+		}
 	}, [settings, rule]);
 
-	const changed =
+	const windowChanged =
 		rule !== null &&
 		settings !== undefined &&
 		JSON.stringify(rule) !== JSON.stringify(settings.booking_window);
+	const remindersChanged =
+		settings !== undefined &&
+		reminders !== (settings.reminders_enabled ?? false);
+	const changed = windowChanged || remindersChanged;
 
 	const handleSave = async () => {
 		if (!rule) return;
 		setSaved(false);
-		await save.mutateAsync(rule);
+		await save.mutateAsync({
+			booking_window: rule,
+			reminders_enabled: reminders,
+		});
 		setSaved(true);
 	};
 
@@ -94,11 +107,44 @@ function BookingSettingsPage() {
 								setSaved(false);
 							}}
 						/>
-						{!changed && settings?.booking_window_state && (
+						{!windowChanged && settings?.booking_window_state && (
 							<p className="text-sm font-medium text-stone-800 dark:text-stone-200">
 								<WindowSummary state={settings.booking_window_state} />
 							</p>
 						)}
+					</FormSection>
+
+					<FormSection
+						title={t("muistutusviestit", "Muistutusviestit")}
+						description={t(
+							"muistutusviestitKuvaus",
+							"Varaaja saa sähköpostimuistutuksen jokaista vahvistettua varausta edeltävänä päivänä klo 9. Resurssi voi poiketa tästä.",
+						)}
+					>
+						<label
+							htmlFor={remindersId}
+							className="flex items-start gap-2 text-sm font-medium"
+						>
+							<input
+								id={remindersId}
+								type="checkbox"
+								checked={reminders}
+								onChange={(e) => {
+									setReminders(e.target.checked);
+									setSaved(false);
+								}}
+								className="mt-0.5 h-4 w-4 cursor-pointer accent-purple-600"
+							/>
+							<span>
+								{t("lahetaMuistutukset", "Lähetä muistutukset")}
+								<span className="block text-xs font-normal text-stone-600 dark:text-stone-400">
+									{t(
+										"lahetaMuistutuksetOhje",
+										"Muistutus lähtee vain varaajalle, ja siinä on linkki varaukseen. Muistutusta ei lähetetä varauksista, jotka on tehty vasta muistutusten lähdettyä. Viestin sisältöä voi muokata sähköpostipohjissa.",
+									)}
+								</span>
+							</span>
+						</label>
 					</FormSection>
 
 					{save.error && (

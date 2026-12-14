@@ -86,6 +86,7 @@ function EditResourcePage() {
 				// An empty string clears the mailbox
 				outlook_email: values.outlook_email ?? "",
 				booking_window: values.booking_window ?? { type: "default" },
+				reminders: values.reminders ?? "default",
 				moderator_user_ids: values.moderator_user_ids ?? [],
 				moderator_group_ids: values.moderator_group_ids ?? [],
 				contract_ids: values.contract_ids,
@@ -124,6 +125,7 @@ function EditResourcePage() {
 					color: resource.color,
 					outlook_email: resource.outlook_email,
 					booking_window: resource.booking_window,
+					reminders: resource.reminders,
 					moderator_user_ids: moderators?.user_ids ?? [],
 					moderator_group_ids: moderators?.group_ids ?? [],
 					contract_ids: initialContractIds,

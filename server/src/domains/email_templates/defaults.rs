@@ -28,11 +28,20 @@ const FEEDBACK_VARIABLES: [&str; 5] = [
     "feedback_url",
 ];
 
+const REMINDER_VARIABLES: [&str; 5] = [
+    "app_name",
+    "user_name",
+    "title",
+    "occurrences",
+    "reservation_url",
+];
+
 /// Placeholders that can be used in a template's subject and body.
 pub fn variables(key: EmailTemplateKey) -> &'static [&'static str] {
     match key {
         EmailTemplateKey::UserWelcome => &USER_VARIABLES,
         EmailTemplateKey::ReservationFeedbackRequest => &FEEDBACK_VARIABLES,
+        EmailTemplateKey::ReservationReminder => &REMINDER_VARIABLES,
         _ => &RESERVATION_VARIABLES,
     }
 }
@@ -88,6 +97,11 @@ pub fn default_subject(key: EmailTemplateKey) -> HashMap<String, String> {
             ("fi", "Miten varaus meni? {{title}}"),
             ("sv", "Hur gick bokningen? {{title}}"),
             ("en", "How did your booking go? {{title}}"),
+        ],
+        EmailTemplateKey::ReservationReminder => [
+            ("fi", "Muistutus: {{title}} huomenna"),
+            ("sv", "Påminnelse: {{title}} i morgon"),
+            ("en", "Reminder: {{title}} tomorrow"),
         ],
     };
     pairs
@@ -240,6 +254,26 @@ pub fn default_body(key: EmailTemplateKey) -> LocalizedRichText {
                 "Hello,",
                 "Your reservation {{title}} has been confirmed.",
                 "View reservation",
+            ),
+        ],
+        EmailTemplateKey::ReservationReminder => [
+            (
+                "fi",
+                "Hei,",
+                "Muistutus: varauksesi {{title}} on huomenna. Jos et tarvitsekaan varausta, peru se, jotta muut voivat käyttää tilaa.",
+                "Näytä varaus",
+            ),
+            (
+                "sv",
+                "Hej,",
+                "En påminnelse om att din bokning {{title}} är i morgon. Om du inte längre behöver bokningen, avboka den så att andra kan använda lokalen.",
+                "Visa bokning",
+            ),
+            (
+                "en",
+                "Hello,",
+                "A reminder that your booking {{title}} is tomorrow. If you no longer need it, please cancel it so others can use the space.",
+                "View booking",
             ),
         ],
         EmailTemplateKey::ReservationCancelled => [

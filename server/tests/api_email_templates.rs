@@ -61,7 +61,7 @@ async fn test_lists_defaults_until_customized(pool: PgPool) {
     assert_eq!(status, StatusCode::OK);
 
     let templates = body.as_array().unwrap();
-    assert_eq!(templates.len(), 5);
+    assert_eq!(templates.len(), 6);
     for template in templates {
         assert_eq!(template["customized"], json!(false));
         for lang in ["fi", "sv", "en"] {
