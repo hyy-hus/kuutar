@@ -658,13 +658,7 @@ async fn prepare_update(
         )
         .await?;
 
-        db::validate_occurrence_restrictions(
-            pool,
-            auth_user.id,
-            is_admin,
-            new_occurrences,
-        )
-        .await?;
+        db::validate_occurrence_restrictions(pool, auth_user.id, is_admin, new_occurrences).await?;
     }
 
     Ok((payload, acts_as_admin))
@@ -869,9 +863,9 @@ pub async fn split_reservation(
             .collect(),
     };
     let changes = match changes {
-        Some(changes) => Some(
-            prepare_update(&auth_state.pool, &auth_user, &viewer, &split_off, changes).await?,
-        ),
+        Some(changes) => {
+            Some(prepare_update(&auth_state.pool, &auth_user, &viewer, &split_off, changes).await?)
+        }
         None => None,
     };
     if cancel.is_some() && !is_admin {

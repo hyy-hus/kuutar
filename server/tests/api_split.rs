@@ -547,7 +547,9 @@ async fn split_rejects_invalid_combinations(pool: PgPool) {
         "POST",
         "/reservations",
         &user,
-        Some(json!({ "title": "Choir", "rrule": "FREQ=WEEKLY;COUNT=3", "occurrences": occurrences })),
+        Some(
+            json!({ "title": "Choir", "rrule": "FREQ=WEEKLY;COUNT=3", "occurrences": occurrences }),
+        ),
     )
     .await;
     assert_eq!(status, StatusCode::CREATED, "{original}");
@@ -607,7 +609,9 @@ async fn split_moves_reminders_and_feedback_with_the_time(pool: PgPool) {
         "POST",
         "/reservations",
         &user,
-        Some(json!({ "title": "Choir", "rrule": "FREQ=WEEKLY;COUNT=3", "occurrences": occurrences })),
+        Some(
+            json!({ "title": "Choir", "rrule": "FREQ=WEEKLY;COUNT=3", "occurrences": occurrences }),
+        ),
     )
     .await;
     let id: Uuid = original["id"].as_str().unwrap().parse().unwrap();
