@@ -15,31 +15,45 @@ _Kuva on generoitu keksityllä testidatalla, ks. [Testidata ja kuvakaappaukset](
 ## Ominaisuudet
 
 ### Varaukset
-- **Kalenterinäkymä**: yhden tai useamman päivän näkymä, resurssisuodatus ja nykyhetken osoitin. Uuden varauksen voi aloittaa tuplaklikkaamalla vapaata aikaa.
-- **Kertaluonteiset ja toistuvat varaukset**: päivittäin, viikoittain, kuukausittain tai vuosittain toistuvat varaukset loppupäivään asti. Toistuvuuden voi sallia tai estää resurssikohtaisesti.
+- **Kalenterinäkymä**: päivä- ja usean päivän näkymä, kuukausinäkymä sekä Resurssi-näkymä, jossa jokaisella valitulla resurssilla on oma sarakkeensa. Puhelimessa kalenteri näkyy listana. Kalenteria voi suodattaa resurssien ja varaajan mukaan, ja päällekkäiset varaukset voi ryhmitellä resurssin tai varaajan mukaan. Uuden varauksen voi aloittaa tuplaklikkaamalla vapaata aikaa.
+- **Kertaluonteiset ja toistuvat varaukset**: päivittäin, viikoittain valittuina viikonpäivinä, kuukausittain tai vuosittain toistuvat varaukset loppupäivään asti. Yksittäisen esiintymän voi irrottaa sarjasta. Toistuvuuden voi sallia tai estää resurssikohtaisesti.
 - **Useampi resurssi samaan varaukseen**: sama varaus voi koskea esimerkiksi saunaa ja kokoustilaa yhtä aikaa.
-- **Päällekkäisyyksien tarkistus**: lomake tarkistaa päällekkäiset varaukset ja aikarajoitukset jo varausta tehtäessä.
-- **Hyväksyntäprosessi**: käyttäjien varaukset ja niiden muutokset jäävät odottamaan ylläpidon hyväksyntää. Käyttäjä voi perua oman varauksensa tai palauttaa sen odottavaksi.
-- **Omat varaukset**: odottavat, vahvistetut ja perutut varaukset kalenterikuukauden, neljännesvuoden, puolen vuoden tai koko vuoden jaksoissa.
-- **Ylläpidon yhteystiedot ja muistiinpanot**: yhteyshenkilö, sähköposti, puhelinnumero ja sisäiset muistiinpanot näkyvät vain ylläpidolle.
+- **Päällekkäisyyksien tarkistus**: lomake tarkistaa päällekkäiset varaukset, aikarajoitukset ja varausikkunan jo varausta tehtäessä.
+- **Hyväksyntäprosessi**: käyttäjien varaukset ja niiden muutokset jäävät odottamaan ylläpidon tai resurssin moderaattorin hyväksyntää. Resurssin voi asettaa vahvistamaan varaukset automaattisesti kaikille tai valituille ryhmille. Käyttäjä voi perua oman varauksensa.
+- **Varausikkunat**: rajaavat, kuinka pitkälle eteenpäin voi varata, joko liukuvasti (esimerkiksi 14 päivää) tai jaksoittain (esimerkiksi seuraava kuukausi avautuu kuun 1. päivänä). Oletus asetetaan koko järjestelmälle, ja resurssi voi käyttää omaansa.
+- **Varausjaksot ja varauskierrokset**: resurssin voi varata vain ennalta määritettyinä jaksoina. Suosituille jaksoille voi järjestää varauskierroksen, jossa hakijat asettavat toiveensa tärkeysjärjestykseen ja järjestelmä tekee satunnaistetun jakoehdotuksen ylläpidon muokattavaksi.
+- **Omat varaukset**: Tulevat-välilehdellä kaikki tulevat varaukset, Menneet-välilehdellä päättyneet varaukset ja niistä annettu palaute.
+- **Etusivu**: tulevat varaukset, juuri nyt vapaana olevat resurssit (Varaa nyt -painikkeella) ja korostetut tiedotteet.
+- **Henkilöhaku**: kirjautuneet käyttäjät löytävät henkilöitä nimellä ja näkevät heidän tulevat varauksensa. Yhteystietoja haku ei näytä.
+- **Ylläpidon yhteystiedot ja muistiinpanot**: yhteyshenkilö, sähköposti, puhelinnumero ja sisäiset muistiinpanot näkyvät vain ylläpidolle. Varaaja voi jättää ylläpidolle yksityisen viestin.
 
 ### Resurssit ja rajoitukset
-- **Resurssit ja kokoelmat**: resurssit ryhmitellään kokoelmiin, esimerkiksi rakennuksittain. Resurssin voi piilottaa tavallisilta käyttäjiltä ja sille voi asettaa viimeisen varattavissa olevan päivän.
-- **Monikieliset kuvaukset**: kokoelmille, ryhmille ja resursseille voi kirjoittaa muotoillun kuvauksen (otsikot, listat, linkit) suomeksi, ruotsiksi ja englanniksi.
+- **Resurssit ja kokoelmat**: resurssit ryhmitellään kokoelmiin, esimerkiksi rakennuksittain, ja niillä on oma väri ja kuvake. Resurssin voi piilottaa tavallisilta käyttäjiltä tai näyttää vain valituille ryhmille.
+- **Monikieliset kuvaukset**: kokoelmille, ryhmille, resursseille ja varauksille voi kirjoittaa muotoillun kuvauksen (otsikot, listat, linkit) suomeksi, ruotsiksi ja englanniksi.
 - **Aikarajoitukset**: ajanjaksot, joille ei voi varata, esimerkiksi huoltotöiden ajaksi. Rajoitus voi koskea yhtä tai useampaa resurssia tai kaikkia, se voi toistua, ja tietyt käyttäjäryhmät voidaan vapauttaa siitä.
 
 ### Sopimukset
 - **Kieliversioidut sopimusasiakirjat**: PDF-sopimukset tallennetaan S3-yhteensopivaan objektitallennukseen. Sopimus voi olla yleinen tai koskea vain tiettyjä resursseja.
 - **Ehtojen hyväksyminen**: käyttäjä hyväksyy varaukseen liittyvät voimassa olevat sopimukset ennen varauksen lähettämistä.
-- **Sopimusten erätulostus**: ylläpito voi koota valituista varauksista yhden tulostettavan PDF:n. Siinä on jokaiselle varaukselle kansilehti, liittyvät sopimukset ja allekirjoitussivu.
+- **Sopimusten erätulostus**: ylläpito voi koota valituista varauksista yhden tulostettavan PDF:n. Siinä on jokaiselle varaukselle kansilehti, liittyvät sopimukset ja allekirjoitussivu. Aikataulu-sivulla jo tulostetut sopimukset on merkitty.
+
+### Palaute
+- **Ilmoita ongelmasta**: kuka tahansa, myös kirjautumaton, voi ilmoittaa ongelmasta. Ilmoituksen mukana tallentuu sivu, selain, versio ja viimeisimmät virheet, ja ylläpito voi vastata sähköpostilla.
+- **Tyytyväisyyskysely**: etusivulla kysytään arvosanaa 1–5 sekä vapaata palautetta ja toiveita. Kysely näytetään kullekin omana satunnaisena ajankohtanaan, ja samalta käyttäjältä kysytään uudelleen vasta valitun välin jälkeen.
+- **Palaute varauksista**: varauksen päätyttyä varaajalta kysytään etusivulla ja seuraavana aamuna sähköpostilla, miten varaus meni, montako osallistujaa oli ja oliko ongelmia tai vahinkoja. Moderaattorit näkevät valvomiensa resurssien palautteen.
+- Kysely ja varausten palaute ovat oletuksena pois päältä, ja ylläpito ottaa ne käyttöön Palaute-sivuilla.
 
 ### Käyttäjät ja ylläpito
-- **Kirjautuminen**: salasanalla tai sähköpostiin lähetettävällä kertakäyttökoodilla (OTP, SMTP). Toistuvat virheelliset koodiyritykset lukitsevat kirjautumisen väliaikaisesti.
-- **Käyttäjät, ryhmät ja roolit**: ylläpitäjät ja tavalliset käyttäjät. Ryhmiä käytetään esimerkiksi rajoituksista vapauttamiseen.
+- **Kirjautuminen**: salasanalla tai sähköpostiin lähetettävällä kertakäyttökoodilla (OTP, SMTP). Liian monet yritykset lukitsevat kirjautumisen väliaikaisesti.
+- **Käyttäjät, ryhmät ja roolit**: ylläpitäjät ja tavalliset käyttäjät. Käyttäjä voi kuulua useaan ryhmään ja saa kaikkien ryhmiensä oikeudet (näkyvyys, varausoikeus, automaattinen vahvistus, rajoituksista vapautus, varauskierrokset ja tiedotteet).
+- **Moderaattorit**: resurssille tai kokoelmalle voi nimetä käyttäjiä tai ryhmiä, jotka hyväksyvät ja hylkäävät sen varaukset ja näkevät sen palautteen. Muita asetuksia moderaattorit eivät voi muuttaa.
 - **Käyttäjien massarekisteröinti**: CSV- tai TSV-tiedostosta tai leikepöydältä, esikatselun ja rivikohtaisten virheilmoitusten kera.
-- **Ylläpidon hallintapaneeli**: odottavien pyyntöjen saapuneet-näkymä, varausten hyväksyntä ja peruminen sekä tilastot.
+- **Toimi käyttäjänä**: ylläpitäjä voi siirtyä tavallisen käyttäjän istuntoon esimerkiksi ongelmien selvittämistä varten.
+- **Hyväksynnät ja Aikataulu**: odottavat pyynnöt päivittäin ryhmiteltynä joukkotoimintoineen sekä valittujen resurssien vahvistetut varaukset viikolta tai kuukaudelta.
+- **Tiedotteet**: ylläpito kirjoittaa tiedotteita kolmella kielellä, ja ne voi kohdistaa ryhmille, ajastaa ja nostaa etusivulle.
+- **Tilastot**: kaikille julkisten resurssien käyttö, käyttöaste ja ruuhka-ajat valitulta jaksolta. Kirjautuneet näkevät omat tilastonsa, ja ylläpito lisäksi kaikki resurssit, hyväksymisajat, peruutukset, ryhmien käytön sekä palautteen ja virheilmoitukset.
 - **Varausten siirto**: varausten vienti ja tuonti JSON-muodossa ympäristöjen välillä resurssien nimien ja sähköpostiosoitteiden perusteella.
-- **Haku**: resurssien ja varausten pikahaku.
+- **Haku**: resurssien, varausten ja henkilöiden pikahaku.
 
 ### Outlook-integraatio
 - **Outlook-kutsut varauksiksi**: kutsu Outlook-tapahtumaan resurssi ja Kuutarin vastaanottoosoite (jaettu postilaatikko). Kuutar lukee kutsun Microsoft Graphin kautta ja näyttää tapahtuman vahvistettuna varauksena oikealla resurssilla. Päivitykset ja peruutukset seuraavat mukana, myös toistuvat tapahtumat.
@@ -48,6 +62,7 @@ _Kuva on generoitu keksityllä testidatalla, ks. [Testidata ja kuvakaappaukset](
 
 ### Muuta
 - **Kolme kieltä**: käyttöliittymä on käännetty suomeksi, ruotsiksi ja englanniksi.
+- **Vaalea ja tumma teema** sekä puhelimen kotinäytölle asennettava sovellus (PWA).
 - **Avoin rajapinta**: REST-rajapinnan OpenAPI-kuvaus ja Swagger UI osoitteessa `/swagger-ui`.
 
 ## Testiympäristö
