@@ -14,4 +14,7 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Korjattua
 
+- Ruotsinkieliset tekstit tilastoissa ja palautesivuilla on tarkistettu ja yhtenäistetty muun sovelluksen kanssa (esimerkiksi varauspyynnöt ovat nyt kaikkialla "förfrågningar"). (#200)
+- Palautesivujen välilehtirivillä avoimen välilehden nimi ei näkynyt (tumma teksti tummalla taustalla). Nyt se näkyy. (#200)
+
 ## Huomioitavaa päivitettäessä
