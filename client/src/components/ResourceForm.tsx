@@ -929,7 +929,7 @@ export function ResourceForm({
 								<p className="text-xs text-stone-600 dark:text-stone-400">
 									{t(
 										"muistutusviestitResurssiOhje",
-										"Varaaja saa sähköpostimuistutuksen noin vuorokautta ennen varauksen alkua. Oletus seuraa varausasetuksia.",
+										"Varaaja saa sähköpostimuistutuksen varausta edeltävänä päivänä klo 9. Oletus seuraa varausasetuksia.",
 									)}
 								</p>
 							</div>

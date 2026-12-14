@@ -119,7 +119,7 @@ pub struct BookingSettings {
     /// Where the default window stands right now
     #[serde(default)]
     pub booking_window_state: WindowState,
-    /// Whether bookers get a reminder email about 24 hours before each booking, for every
+    /// Whether bookers get a reminder email at 09:00 the day before each booking, for every
     /// resource whose `reminders` is `default`
     #[serde(default)]
     pub reminders_enabled: bool,

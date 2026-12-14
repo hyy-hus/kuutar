@@ -99,9 +99,9 @@ pub fn default_subject(key: EmailTemplateKey) -> HashMap<String, String> {
             ("en", "How did your booking go? {{title}}"),
         ],
         EmailTemplateKey::ReservationReminder => [
-            ("fi", "Muistutus: {{title}}"),
-            ("sv", "Påminnelse: {{title}}"),
-            ("en", "Reminder: {{title}}"),
+            ("fi", "Muistutus: {{title}} huomenna"),
+            ("sv", "Påminnelse: {{title}} i morgon"),
+            ("en", "Reminder: {{title}} tomorrow"),
         ],
     };
     pairs
@@ -260,19 +260,19 @@ pub fn default_body(key: EmailTemplateKey) -> LocalizedRichText {
             (
                 "fi",
                 "Hei,",
-                "Muistutus tulevasta varauksestasi {{title}}. Jos et tarvitsekaan varausta, peru se, jotta muut voivat käyttää tilaa.",
+                "Muistutus: varauksesi {{title}} on huomenna. Jos et tarvitsekaan varausta, peru se, jotta muut voivat käyttää tilaa.",
                 "Näytä varaus",
             ),
             (
                 "sv",
                 "Hej,",
-                "En påminnelse om din kommande bokning {{title}}. Om du inte längre behöver bokningen, avboka den så att andra kan använda lokalen.",
+                "En påminnelse om att din bokning {{title}} är i morgon. Om du inte längre behöver bokningen, avboka den så att andra kan använda lokalen.",
                 "Visa bokning",
             ),
             (
                 "en",
                 "Hello,",
-                "A reminder of your upcoming booking {{title}}. If you no longer need it, please cancel it so others can use the space.",
+                "A reminder that your booking {{title}} is tomorrow. If you no longer need it, please cancel it so others can use the space.",
                 "View booking",
             ),
         ],

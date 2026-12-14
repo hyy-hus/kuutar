@@ -17,7 +17,7 @@ pub enum EmailTemplateKey {
     UserWelcome,
     /// The morning after a booking, asking how it went
     ReservationFeedbackRequest,
-    /// About 24 hours before a booking starts
+    /// At 09:00 the day before a booking
     ReservationReminder,
 }
 

@@ -1542,10 +1542,10 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
 }
 
 /// Reminders already sent for the bookings of the last three days, as the scheduler would have
-/// sent them, so upcoming bookings are reminded as usual but past ones are not reminded late
+/// sent them
 async fn seed_reminders(tx: &mut Transaction<'_, Postgres>, now: Dt) -> Result<usize> {
     // Occurrences were made just now; date them to their reservation, as if booked back then
-    // (the scheduler reminds only bookings made at least a day ahead)
+    // (the scheduler reminds only bookings made before the morning's reminders)
     sqlx::query(
         "UPDATE occurrences o SET created_at = r.created_at \
          FROM reservations r JOIN users u ON u.id = r.user_id \
@@ -1555,17 +1555,23 @@ async fn seed_reminders(tx: &mut Transaction<'_, Postgres>, now: Dt) -> Result<u
     .execute(&mut **tx)
     .await?;
 
+    // Sent at 09:00 Helsinki time the day before each booking
     let result = sqlx::query(
         "INSERT INTO reservation_reminders (reservation_id, start_time, user_id, sent_at) \
-         SELECT o.reservation_id, o.start_time, r.user_id, o.start_time - interval '24 hours' \
-         FROM occurrences o \
-         JOIN reservations r ON r.id = o.reservation_id \
-         JOIN resources res ON res.id = o.resource_id \
-         WHERE r.status = 'confirmed' AND r.source = 'kuutar' AND r.deleted_at IS NULL \
-           AND o.start_time < $1 AND o.start_time >= $1 - interval '3 days' \
-           AND res.reminders <> 'off' \
-         GROUP BY o.reservation_id, o.start_time, r.user_id \
-         HAVING min(o.created_at) <= o.start_time - interval '24 hours' \
+         SELECT reservation_id, start_time, user_id, sent_at FROM ( \
+             SELECT o.reservation_id, o.start_time, r.user_id, \
+                    ((o.start_time AT TIME ZONE 'Europe/Helsinki')::date - 1 + time '09:00') \
+                        AT TIME ZONE 'Europe/Helsinki' AS sent_at, \
+                    min(o.created_at) AS booked_at \
+             FROM occurrences o \
+             JOIN reservations r ON r.id = o.reservation_id \
+             JOIN resources res ON res.id = o.resource_id \
+             WHERE r.status = 'confirmed' AND r.source = 'kuutar' AND r.deleted_at IS NULL \
+               AND o.start_time < $1 AND o.start_time >= $1 - interval '3 days' \
+               AND res.reminders <> 'off' \
+             GROUP BY o.reservation_id, o.start_time, r.user_id \
+         ) b \
+         WHERE booked_at < sent_at \
          ON CONFLICT DO NOTHING",
     )
     .bind(now)

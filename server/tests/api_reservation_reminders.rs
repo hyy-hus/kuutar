@@ -108,23 +108,28 @@ async fn set_global(pool: &PgPool, enabled: bool) {
         .unwrap();
 }
 
+/// 2026-12-14 12:00 Helsinki time (UTC+2), after the day's send time
 fn now() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 12, 14, 10, 0, 0).unwrap()
 }
 
-/// A confirmed Kuutar booking on `resources` starting 20 hours from `now()`, made a week ago
+/// A confirmed Kuutar booking on `resources` tomorrow at 18:00 Helsinki time, made a week ago
 fn usual(resources: &[Uuid]) -> Booking<'_> {
     Booking {
         status: "confirmed",
         source: "kuutar",
         resources,
-        start: now() + Duration::hours(20),
+        start: Utc.with_ymd_and_hms(2026, 12, 15, 16, 0, 0).unwrap(),
         booked_at: now() - Duration::days(7),
     }
 }
 
 async fn reminded(pool: &PgPool) -> Vec<Uuid> {
-    let mut ids: Vec<Uuid> = claim_due(pool, now())
+    reminded_at(pool, now()).await
+}
+
+async fn reminded_at(pool: &PgPool, at: DateTime<Utc>) -> Vec<Uuid> {
+    let mut ids: Vec<Uuid> = claim_due(pool, at)
         .await
         .unwrap()
         .into_iter()
@@ -146,6 +151,30 @@ async fn the_global_switch_decides_for_default_resources(pool: PgPool) {
     set_global(&pool, true).await;
     assert_eq!(reminded(&pool).await, vec![id]);
     // Never twice
+    assert!(reminded(&pool).await.is_empty());
+}
+
+#[sqlx::test]
+async fn reminders_go_out_from_nine_including_bookings_made_before_then(pool: PgPool) {
+    let (_, user_id, _) = setup_user_token(&pool, Role::User).await;
+    let room = resource(&pool, "on").await;
+    // Booked at 08:30 Helsinki time today, before the reminders went out
+    let early = reservation(
+        &pool,
+        user_id,
+        Booking {
+            booked_at: Utc.with_ymd_and_hms(2026, 12, 14, 6, 30, 0).unwrap(),
+            ..usual(&[room])
+        },
+    )
+    .await;
+
+    // 08:59 Helsinki time: not yet
+    let before_nine = Utc.with_ymd_and_hms(2026, 12, 14, 6, 59, 0).unwrap();
+    assert!(reminded_at(&pool, before_nine).await.is_empty());
+    // 09:00: sent; a server that starts later the same day finds nothing left to send
+    let nine = Utc.with_ymd_and_hms(2026, 12, 14, 7, 0, 0).unwrap();
+    assert_eq!(reminded_at(&pool, nine).await, vec![early]);
     assert!(reminded(&pool).await.is_empty());
 }
 
@@ -201,19 +230,19 @@ async fn only_confirmed_kuutar_bookings_in_the_window_are_reminded(pool: PgPool)
             source: "outlook",
             ..usual(&rooms)
         },
-        // More than 24 hours away: next time
+        // The day after tomorrow: tomorrow's turn
         Booking {
-            start: now() + Duration::hours(25),
+            start: Utc.with_ymd_and_hms(2026, 12, 16, 16, 0, 0).unwrap(),
             ..usual(&rooms)
         },
-        // Less than an hour away: too late
+        // Later today: was yesterday's turn
         Booking {
-            start: now() + Duration::minutes(30),
+            start: now() + Duration::hours(3),
             ..usual(&rooms)
         },
-        // Booked less than 24 hours before it starts: the booker knows
+        // Booked after this morning's reminders went out: the booker knows
         Booking {
-            booked_at: now() - Duration::hours(2),
+            booked_at: now() - Duration::hours(1),
             ..usual(&rooms)
         },
     ] {

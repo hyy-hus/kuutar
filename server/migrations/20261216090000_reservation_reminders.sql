@@ -1,4 +1,4 @@
--- Reminder emails (#101): the booker gets an email about 24 hours before each booking.
+-- Reminder emails (#101): at 09:00 the day before a booking, its booker gets an email.
 -- Switched on and off system-wide; a resource can follow that ('default') or override it.
 -- Purely additive, and off until an admin switches it on.
 

@@ -1577,7 +1577,7 @@ export interface components {
             /** @description Where the default window stands right now */
             booking_window_state?: components["schemas"]["WindowState"];
             /**
-             * @description Whether bookers get a reminder email about 24 hours before each booking, for every
+             * @description Whether bookers get a reminder email at 09:00 the day before each booking, for every
              *     resource whose `reminders` is `default`
              */
             reminders_enabled?: boolean;

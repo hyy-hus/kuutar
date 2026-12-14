@@ -64,7 +64,7 @@ function EmailTemplatesPage() {
 			title: t("varausmuistutus", "Varausmuistutus"),
 			hint: t(
 				"varausmuistutusKuvaus",
-				"Lähetetään varaajalle noin vuorokautta ennen vahvistetun varauksen alkua, kun muistutukset ovat käytössä.",
+				"Lähetetään varaajalle vahvistettua varausta edeltävänä päivänä klo 9, kun muistutukset ovat käytössä.",
 			),
 		},
 	};

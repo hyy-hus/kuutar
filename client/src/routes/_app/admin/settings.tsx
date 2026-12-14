@@ -118,7 +118,7 @@ function BookingSettingsPage() {
 						title={t("muistutusviestit", "Muistutusviestit")}
 						description={t(
 							"muistutusviestitKuvaus",
-							"Varaaja saa sähköpostimuistutuksen noin vuorokautta ennen jokaista vahvistettua varausta. Resurssi voi poiketa tästä.",
+							"Varaaja saa sähköpostimuistutuksen jokaista vahvistettua varausta edeltävänä päivänä klo 9. Resurssi voi poiketa tästä.",
 						)}
 					>
 						<label
@@ -140,7 +140,7 @@ function BookingSettingsPage() {
 								<span className="block text-xs font-normal text-stone-600 dark:text-stone-400">
 									{t(
 										"lahetaMuistutuksetOhje",
-										"Muistutus lähtee vain varaajalle, ja siinä on linkki varaukseen. Muistutusta ei lähetetä varauksista, jotka on tehty alle vuorokautta ennen alkua. Viestin sisältöä voi muokata sähköpostipohjissa.",
+										"Muistutus lähtee vain varaajalle, ja siinä on linkki varaukseen. Muistutusta ei lähetetä varauksista, jotka on tehty vasta muistutusten lähdettyä. Viestin sisältöä voi muokata sähköpostipohjissa.",
 									)}
 								</span>
 							</span>
