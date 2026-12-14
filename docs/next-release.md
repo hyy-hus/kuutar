@@ -10,7 +10,7 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 - Omat varaukset jakautuu välilehtiin Tulevat ja Menneet. Tulevat näyttää kaikki tulevat varaukset ilman kuukausittaista selaamista, ja Menneet listaa päättyneet varaukset uusimmasta alkaen. Menneissä näkyy kunkin varauksen palaute: odottavan palautteen voi antaa suoraan listalta (myös ohitetun tai yli kaksi viikkoa vanhan), ja annetun vastauksen voi katsoa. (#197)
 - Henkilöhaku: kirjautuneet käyttäjät löytävät yläpalkin haulla henkilöitä nimellä. Henkilön sivulla näkyvät hänen tulevat varauksensa, ja "Näytä kalenterissa" avaa kalenterin, jossa näkyvät vain hänen varauksensa. Kalenteria voi myös suodattaa varaajan mukaan Suodata-valikon uudella Varaaja-kohdalla. Haku löytää vain henkilöt, joilla on kalenterissa näkyviä varauksia viimeisen vuoden ajalta tai tulevaisuudessa, eikä näytä yhteystietoja. (#198)
-- Tilastoissa on ylläpidolle uusi Palaute-osio: varausten ja tyytyväisyyskyselyn arvosanojen keskiarvot, jakaumat ja kehitys ajan mittaan, vastausprosentti, osallistujamäärät, ilmoitetut ongelmat ja vahingot tiloittain sekä virheilmoitusten määrä ja käsittelyaika. Osiosta näkee myös, montako ilmoitusta ja vastausta odottaa käsittelyä, ja pääsee suoraan niihin. Muut käyttäjät eivät näe osiota.
+- Tilastoissa on ylläpidolle uusi Palaute-osio: varausten ja tyytyväisyyskyselyn arvosanojen keskiarvot, jakaumat ja kehitys ajan mittaan, vastausprosentti, osallistujamäärät, ilmoitetut ongelmat ja vahingot tiloittain sekä virheilmoitusten määrä ja käsittelyaika. Osiosta näkee myös, montako ilmoitusta ja vastausta odottaa käsittelyä, ja pääsee suoraan niihin. Muut käyttäjät eivät näe osiota. (#199)
 
 ## Korjattua
 
