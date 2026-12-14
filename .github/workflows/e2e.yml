@@ -1,13 +1,9 @@
 name: E2E tests
 
 # Runs the Playwright suite in client/e2e against its own API server and database.
-# Not a required check yet; make it required once it has been stable for a while (#113).
+# A required check on main (#113).
 on:
   pull_request:
-    paths:
-      - "client/**"
-      - "server/**"
-      - ".github/workflows/e2e.yml"
   push:
     branches:
       - main
@@ -22,7 +18,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Runs on every PR so the required checks always report. On a PR that doesn't touch
+  # these paths the jobs below are skipped, which a required check counts as passing.
+  e2e-changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ github.event_name != 'pull_request' || steps.filter.outputs.relevant == 'true' }}
+    steps:
+      - name: Check changed paths
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            relevant:
+              - "client/**"
+              - "server/**"
+              - ".github/workflows/e2e.yml"
+
   e2e:
+    needs: e2e-changes
+    if: needs.e2e-changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
