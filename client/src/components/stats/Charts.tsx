@@ -4,6 +4,9 @@ import {
 	Bar,
 	BarChart,
 	CartesianGrid,
+	Legend,
+	Line,
+	LineChart,
 	ResponsiveContainer,
 	Tooltip,
 	XAxis,
@@ -17,6 +20,7 @@ import {
 	formatBucket,
 	formatHours,
 	formatPercent,
+	formatRating,
 	formatWait,
 	heatLevel,
 	type StatsBucket,
@@ -130,6 +134,149 @@ export function ApprovalTrendChart({
 					/>
 					<Bar dataKey="median" fill="var(--bar)" radius={[3, 3, 0, 0]} />
 				</BarChart>
+			</ResponsiveContainer>
+		</div>
+	);
+}
+
+/** A plain count per day, week or month, e.g. bug reports */
+export function CountTrendChart({
+	data,
+	bucket,
+	label,
+	seriesName,
+}: {
+	data: { start: string; count: number }[];
+	bucket: StatsBucket;
+	label: string;
+	/** Name of the count in the tooltip */
+	seriesName: string;
+}) {
+	const { i18n } = useTranslation();
+	const rows = data.map((d) => ({
+		label: formatBucket(d.start, bucket, i18n.language),
+		count: d.count,
+	}));
+
+	return (
+		<div
+			className={`h-48 text-stone-600 dark:text-stone-400 ${BAR_COLOR_CLASS}`}
+			role="img"
+			aria-label={label}
+		>
+			<ResponsiveContainer width="100%" height="100%">
+				<BarChart
+					data={rows}
+					margin={{ top: 4, right: 4, bottom: 0, left: -20 }}
+				>
+					<CartesianGrid
+						stroke="currentColor"
+						strokeOpacity={0.2}
+						vertical={false}
+					/>
+					<XAxis dataKey="label" tick={TICK} tickLine={false} minTickGap={8} />
+					<YAxis tick={TICK} tickLine={false} allowDecimals={false} />
+					<Tooltip
+						contentStyle={TOOLTIP_STYLE}
+						cursor={{ fill: "currentColor", fillOpacity: 0.1 }}
+						formatter={(value) => [String(value), seriesName]}
+					/>
+					<Bar dataKey="count" fill="var(--bar)" radius={[3, 3, 0, 0]} />
+				</BarChart>
+			</ResponsiveContainer>
+		</div>
+	);
+}
+
+export interface RatingTrendPoint {
+	start: string;
+	booking_average?: number | null;
+	booking_answers: number;
+	survey_average?: number | null;
+	survey_answers: number;
+}
+
+/**
+ * Average booking and survey ratings per day, week or month on a 1–5 scale. The survey line is
+ * dashed so the two can be told apart without colour; the lines skip buckets without answers.
+ */
+export function RatingTrendChart({
+	data,
+	bucket,
+}: {
+	data: RatingTrendPoint[];
+	bucket: StatsBucket;
+}) {
+	const { t, i18n } = useTranslation();
+	const bookingName = t("varaustenPalaute", "Varausten palaute");
+	const surveyName = t("tyytyvaisyyskysely", "Tyytyväisyyskysely");
+	const rows = data.map((d) => ({
+		label: formatBucket(d.start, bucket, i18n.language),
+		booking: d.booking_average ?? null,
+		bookingAnswers: d.booking_answers,
+		survey: d.survey_average ?? null,
+		surveyAnswers: d.survey_answers,
+	}));
+
+	return (
+		<div
+			className={`h-56 text-stone-600 dark:text-stone-400 ${BAR_COLOR_CLASS} [--line2:var(--color-stone-500)] dark:[--line2:var(--color-stone-400)]`}
+			role="img"
+			aria-label={t("arviotAjanMittaan", "Arvosanat ajan mittaan")}
+		>
+			<ResponsiveContainer width="100%" height="100%">
+				<LineChart
+					data={rows}
+					margin={{ top: 4, right: 8, bottom: 0, left: -20 }}
+				>
+					<CartesianGrid
+						stroke="currentColor"
+						strokeOpacity={0.2}
+						vertical={false}
+					/>
+					<XAxis dataKey="label" tick={TICK} tickLine={false} minTickGap={8} />
+					<YAxis
+						tick={TICK}
+						tickLine={false}
+						domain={[1, 5]}
+						ticks={[1, 2, 3, 4, 5]}
+					/>
+					<Tooltip
+						contentStyle={TOOLTIP_STYLE}
+						formatter={(value, name, item) => {
+							const answers =
+								name === bookingName
+									? item.payload.bookingAnswers
+									: item.payload.surveyAnswers;
+							return [
+								`${formatRating(Number(value), i18n.language)} (${answers})`,
+								name,
+							];
+						}}
+					/>
+					<Legend wrapperStyle={{ fontSize: 12 }} />
+					<Line
+						type="monotone"
+						dataKey="booking"
+						name={bookingName}
+						stroke="var(--bar)"
+						strokeWidth={2}
+						dot={{ r: 3, fill: "var(--bar)" }}
+						connectNulls
+						isAnimationActive={false}
+					/>
+					<Line
+						type="monotone"
+						dataKey="survey"
+						name={surveyName}
+						stroke="var(--line2)"
+						strokeWidth={2}
+						strokeDasharray="5 4"
+						dot={{ r: 3, fill: "var(--line2)" }}
+						connectNulls
+						isAnimationActive={false}
+					/>
+				</LineChart>
 			</ResponsiveContainer>
 		</div>
 	);

@@ -1440,6 +1440,8 @@ export interface components {
         AdminStats: {
             approvals: components["schemas"]["ApprovalStats"];
             cancellations: components["schemas"]["CancellationStats"];
+            /** @description Bug reports, survey answers and booking feedback */
+            feedback: components["schemas"]["FeedbackStats"];
             groups: components["schemas"]["GroupStat"][];
             lead_time: components["schemas"]["LeadTimeStats"];
             /**
@@ -1535,6 +1537,40 @@ export interface components {
          * @enum {string}
          */
         BookingFeedbackState: "open" | "answered" | "dismissed";
+        /** @description Feedback asked about bookings that ended in the period (with the resource filter applied) */
+        BookingFeedbackStats: {
+            /** Format: int64 */
+            answered: number;
+            /**
+             * Format: int64
+             * @description Attendees summed over the answers that gave a count
+             */
+            attendees_total: number;
+            /** Format: double */
+            average_attendees?: number | null;
+            /** Format: double */
+            average_rating?: number | null;
+            /** Format: int64 */
+            dismissed: number;
+            /** @description Answers per rating, from 1 to 5 */
+            distribution: number[];
+            /**
+             * Format: int64
+             * @description Bookings that were asked about
+             */
+            requested: number;
+            /** @description Resources with at least one answer, most answers first */
+            resources: components["schemas"]["ResourceFeedbackStat"][];
+            /**
+             * Format: int64
+             * @description Answers with issues, damage or comments that no admin has handled, regardless of period
+             */
+            unhandled_now: number;
+            /** Format: int64 */
+            with_damage: number;
+            /** Format: int64 */
+            with_issues: number;
+        };
         BookingSettings: {
             /** @description The default booking window of every resource that has no window of its own */
             booking_window: components["schemas"]["WindowRule"];
@@ -1584,6 +1620,36 @@ export interface components {
              * @description Matching reports across every page
              */
             total: number;
+        };
+        /** @description Bug reports filed in the period. Not tied to resources, so the resource filter is ignored. */
+        BugReportStats: {
+            /**
+             * Format: int64
+             * @description Filed without signing in
+             */
+            from_guests: number;
+            /**
+             * Format: int64
+             * @description Of the reports received in the period, those marked handled by now
+             */
+            handled: number;
+            /**
+             * Format: double
+             * @description Time from filing to being marked handled, for the handled ones
+             */
+            median_handling_hours?: number | null;
+            /**
+             * Format: int64
+             * @description Unhandled reports now, regardless of period
+             */
+            open_now: number;
+            /** Format: int64 */
+            received: number;
+            /**
+             * Format: int64
+             * @description Asked for a reply by email
+             */
+            wants_reply: number;
         };
         /** @description A bug report in the admin list */
         BugReportSummary: {
@@ -1921,6 +1987,32 @@ export interface components {
              * @description When the survey was last switched on
              */
             survey_started_at?: string | null;
+        };
+        /** @description Feedback from users in the period; admins only */
+        FeedbackStats: {
+            booking_feedback_enabled: boolean;
+            bookings: components["schemas"]["BookingFeedbackStats"];
+            bug_reports: components["schemas"]["BugReportStats"];
+            survey: components["schemas"]["SurveyStats"];
+            survey_enabled: boolean;
+            trend: components["schemas"]["FeedbackTrendPoint"][];
+        };
+        FeedbackTrendPoint: {
+            /**
+             * Format: int64
+             * @description Answers about bookings that ended in the bucket
+             */
+            booking_answers: number;
+            /** Format: double */
+            booking_average?: number | null;
+            /** Format: int64 */
+            bug_reports: number;
+            /** @description First day of the bucket, `YYYY-MM-DD` in Europe/Helsinki */
+            start: string;
+            /** Format: int64 */
+            survey_answers: number;
+            /** Format: double */
+            survey_average?: number | null;
         };
         Group: {
             /** Format: date-time */
@@ -2473,6 +2565,26 @@ export interface components {
             /** @description Groups that can see the resource when it is not public */
             visible_group_ids: string[];
         };
+        /** @description Booking feedback per resource */
+        ResourceFeedbackStat: {
+            /** Format: int64 */
+            answers: number;
+            /** Format: double */
+            average_rating?: number | null;
+            /**
+             * Format: int64
+             * @description Answers reporting damage in a booking that included this resource
+             */
+            damage: number;
+            /**
+             * Format: int64
+             * @description Answers reporting issues with this resource (or with the booking, when no resource was named)
+             */
+            issues: number;
+            /** Format: uuid */
+            resource_id: string;
+            resource_name: string;
+        };
         /** @description Answers per resource over a period */
         ResourceFeedbackSummary: {
             /** Format: int64 */
@@ -2714,6 +2826,33 @@ export interface components {
              */
             user_id?: string | null;
             user_name?: string | null;
+        };
+        /** @description Satisfaction survey responses given in the period. Not tied to resources. */
+        SurveyStats: {
+            /** Format: int64 */
+            answered: number;
+            /**
+             * Format: double
+             * @description Mean rating; None without answers
+             */
+            average_rating?: number | null;
+            /**
+             * Format: int64
+             * @description Prompts closed without answering
+             */
+            dismissed: number;
+            /** @description Answers per rating, from 1 to 5 */
+            distribution: number[];
+            /**
+             * Format: int64
+             * @description Answers with text that no admin has read, regardless of period
+             */
+            unread_now: number;
+            /**
+             * Format: int64
+             * @description Answers with written feedback or suggestions
+             */
+            with_text: number;
         };
         /** @description Ratings over a period */
         SurveySummary: {

@@ -11,6 +11,7 @@ export type AdminStats = components["schemas"]["AdminStats"];
 export type TrendPoint = components["schemas"]["TrendPoint"];
 export type HeatCell = components["schemas"]["HeatCell"];
 export type ResourceUsage = components["schemas"]["ResourceUsage"];
+export type FeedbackStats = components["schemas"]["FeedbackStats"];
 
 export interface StatsParams {
 	/** Start of the period, ISO (inclusive) */

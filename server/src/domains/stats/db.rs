@@ -683,5 +683,6 @@ pub async fn admin_stats(pool: &PgPool, period: &Period) -> Result<AdminStats, A
         groups,
         top_users,
         new_users,
+        feedback: super::feedback::feedback_stats(pool, period).await?,
     })
 }

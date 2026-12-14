@@ -123,3 +123,25 @@ export function formatWait(hours: number, locale: string): string {
 	if (hours < 48) return unit(hours, "hour");
 	return unit(hours / 24, "day");
 }
+
+/** A 1–5 average with one decimal, or a dash without answers */
+export function formatRating(
+	average: number | null | undefined,
+	locale: string,
+): string {
+	if (average == null) return "–";
+	return average.toLocaleString(locale, {
+		minimumFractionDigits: 1,
+		maximumFractionDigits: 1,
+	});
+}
+
+/** Answers per rating (index 0 = rating 1) as rows from 5 down to 1 */
+export function ratingRows(
+	distribution: number[],
+): { rating: number; count: number }[] {
+	return [5, 4, 3, 2, 1].map((rating) => ({
+		rating,
+		count: distribution[rating - 1] ?? 0,
+	}));
+}

@@ -1,0 +1,61 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH buckets AS (\n            SELECT generate_series(\n                date_trunc($4, $1::timestamptz AT TIME ZONE 'Europe/Helsinki'),\n                ($2::timestamptz - interval '1 microsecond') AT TIME ZONE 'Europe/Helsinki',\n                ('1 ' || $4)::interval\n            ) AS b\n        ),\n        bugs AS (\n            SELECT date_trunc($4, created_at AT TIME ZONE 'Europe/Helsinki') AS b, COUNT(*) AS c\n            FROM bug_reports\n            WHERE created_at >= $1 AND created_at < $2\n            GROUP BY 1\n        ),\n        survey AS (\n            SELECT date_trunc($4, created_at AT TIME ZONE 'Europe/Helsinki') AS b,\n                   COUNT(*) AS c, AVG(rating) AS avg\n            FROM survey_responses\n            WHERE outcome = 'answered' AND created_at >= $1 AND created_at < $2\n            GROUP BY 1\n        ),\n        booking AS (\n            SELECT date_trunc($4, f.end_time AT TIME ZONE 'Europe/Helsinki') AS b,\n                   COUNT(*) AS c, AVG(f.rating) AS avg\n            FROM reservation_feedback f\n            WHERE f.answered_at IS NOT NULL AND f.end_time >= $1 AND f.end_time < $2\n              AND ($3::uuid[] IS NULL OR EXISTS (\n                  SELECT 1 FROM occurrences o\n                  WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time\n                    AND o.resource_id = ANY($3)))\n            GROUP BY 1\n        )\n        SELECT\n            to_char(buckets.b, 'YYYY-MM-DD') AS \"start!\",\n            COALESCE(bugs.c, 0) AS \"bug_reports!\",\n            COALESCE(survey.c, 0) AS \"survey_answers!\",\n            survey.avg::float8 AS survey_average,\n            COALESCE(booking.c, 0) AS \"booking_answers!\",\n            booking.avg::float8 AS booking_average\n        FROM buckets\n        LEFT JOIN bugs ON bugs.b = buckets.b\n        LEFT JOIN survey ON survey.b = buckets.b\n        LEFT JOIN booking ON booking.b = buckets.b\n        ORDER BY buckets.b\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "start!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "bug_reports!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "survey_answers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "survey_average",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "booking_answers!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "booking_average",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "UuidArray",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8e236bad455816ffa4671f2517aac445af133d48d550c3ad3013c37cd8ef59d6"
+}

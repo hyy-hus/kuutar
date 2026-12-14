@@ -1,0 +1,88 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH fb AS (\n            SELECT f.*\n            FROM reservation_feedback f\n            WHERE f.end_time >= $1 AND f.end_time < $2\n              AND ($3::uuid[] IS NULL OR EXISTS (\n                  SELECT 1 FROM occurrences o\n                  WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time\n                    AND o.resource_id = ANY($3)))\n        )\n        SELECT\n            COUNT(*) AS \"requested!\",\n            COUNT(*) FILTER (WHERE answered_at IS NOT NULL) AS \"answered!\",\n            COUNT(*) FILTER (WHERE dismissed_at IS NOT NULL) AS \"dismissed!\",\n            AVG(rating)::float8 AS average_rating,\n            ARRAY[\n                COUNT(*) FILTER (WHERE rating = 1),\n                COUNT(*) FILTER (WHERE rating = 2),\n                COUNT(*) FILTER (WHERE rating = 3),\n                COUNT(*) FILTER (WHERE rating = 4),\n                COUNT(*) FILTER (WHERE rating = 5)\n            ] AS \"distribution!\",\n            COUNT(*) FILTER (WHERE had_issues IS TRUE) AS \"with_issues!\",\n            COUNT(*) FILTER (WHERE had_damage IS TRUE) AS \"with_damage!\",\n            COALESCE(SUM(attendee_count), 0)::int8 AS \"attendees_total!\",\n            AVG(attendee_count)::float8 AS average_attendees,\n            -- Same rule as the sidebar badge, regardless of period\n            (SELECT COUNT(*) FROM reservation_feedback f\n              WHERE f.answered_at IS NOT NULL AND f.handled_at IS NULL\n                AND (f.had_issues IS TRUE OR f.had_damage IS TRUE OR f.comments IS NOT NULL)\n                AND ($3::uuid[] IS NULL OR EXISTS (\n                    SELECT 1 FROM occurrences o\n                    WHERE o.reservation_id = f.reservation_id AND o.start_time = f.start_time\n                      AND o.resource_id = ANY($3)))) AS \"unhandled_now!\"\n        FROM fb\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "requested!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "answered!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "dismissed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "average_rating",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "distribution!",
+        "type_info": "Int8Array",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "with_issues!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "with_damage!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "attendees_total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "average_attendees",
+        "type_info": "Float8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "unhandled_now!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ba36c6cee0a43f1073c675e1e375b864d319bbddf56c35696c939dc6648d1626"
+}
