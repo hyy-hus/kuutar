@@ -488,39 +488,20 @@ pub async fn check_reservation_conflicts(
     Ok(Json(conflicts))
 }
 
-#[utoipa::path(
-    patch,
-    path = "/reservations/{id}",
-    tag = "Reservations",
-    security(("bearer_auth" = [])),
-    params(
-        ("id" = Uuid, Path, description = "Reservation UUID")
-    ),
-    request_body = UpdateReservationPayload,
-    responses(
-        (status = 200, description = "Reservation updated successfully", body = ReservationWithOccurrences),
-        (status = 400, description = "Outside the booking window"),
-        (status = 401, description = "Unauthorized"),
-        (status = 403, description = "Forbidden - Admin access required"),
-        (status = 404, description = "Reservation not found"),
-        (status = 422, description = "Validation error")
-    )
-)]
-#[tracing::instrument(skip(auth_state, auth_user))]
-pub async fn update_reservation(
-    State(auth_state): State<AuthState>,
-    Path(id): Path<Uuid>,
-    auth_user: AuthUser,
-    Json(mut payload): Json<UpdateReservationPayload>,
-) -> Result<Json<ReservationWithOccurrences>, AppError> {
-    payload.validate()?;
-
+/// Checks that `auth_user` may make the edit in `payload` to `existing` and validates its new
+/// occurrences. Returns the payload as it should be applied (e.g. with the status an edit needing
+/// re-approval falls back to) and whether the edit is made with an admin's rights.
+async fn prepare_update(
+    pool: &PgPool,
+    auth_user: &AuthUser,
+    viewer: &Viewer,
+    existing: &ReservationWithOccurrences,
+    mut payload: UpdateReservationPayload,
+) -> Result<(UpdateReservationPayload, bool), AppError> {
     let is_admin = auth_user.role == Role::Admin;
-    let existing = db::find_by_id(&auth_state.pool, id, true).await?;
 
     // A moderator of every resource may decide (approve, return to pending), annotate and mark
     // the contract printed, like an admin, but not change what was asked for
-    let viewer = Viewer::load(&auth_state.pool, Some(&auth_user)).await?;
     let decision_only = payload.title.is_none()
         && payload.description.is_none()
         && payload.message_to_admins.is_none()
@@ -568,7 +549,7 @@ pub async fn update_reservation(
             .is_some_and(|s| s != existing.reservation.status)
         && payload.status != Some(ReservationStatus::Cancelled)
     {
-        let round = crate::domains::rounds::db::find(&auth_state.pool, round_id).await?;
+        let round = crate::domains::rounds::db::find(pool, round_id).await?;
         if round.status == crate::domains::rounds::models::RoundStatus::Active {
             return Err(AppError::Conflict(
                 "Varauskierroksen hakemukset ratkaistaan kierroksen jaossa. Päätä kierros hyväksyäksesi varaukset.".to_string(),
@@ -602,7 +583,7 @@ pub async fn update_reservation(
         // while applications are open. Withdrawing is done by cancelling.
         let round_locked = match existing.reservation.round_id {
             Some(round_id) => {
-                let round = crate::domains::rounds::db::find(&auth_state.pool, round_id).await?;
+                let round = crate::domains::rounds::db::find(pool, round_id).await?;
                 round.status == crate::domains::rounds::models::RoundStatus::Active
             }
             None => false,
@@ -615,7 +596,7 @@ pub async fn update_reservation(
                 ));
             }
             crate::domains::rounds::db::ensure_window_open(
-                &auth_state.pool,
+                pool,
                 existing.reservation.round_id.unwrap_or_default(),
             )
             .await?;
@@ -627,7 +608,7 @@ pub async fn update_reservation(
                 None => existing.occurrences.iter().map(|o| o.resource_id).collect(),
             };
             payload.status = Some(
-                if db::should_auto_confirm(&auth_state.pool, auth_user.id, &resource_ids).await? {
+                if db::should_auto_confirm(pool, auth_user.id, &resource_ids).await? {
                     ReservationStatus::Confirmed
                 } else {
                     ReservationStatus::Pending
@@ -643,14 +624,14 @@ pub async fn update_reservation(
     // Validate new occurrences against the booking window and time restrictions
     if let Some(ref new_occurrences) = payload.occurrences {
         validate_recurring_permission(
-            &auth_state.pool,
+            pool,
             payload.rrule.as_deref(),
             new_occurrences,
             auth_user.role,
         )
         .await?;
         db::validate_resource_limits(
-            &auth_state.pool,
+            pool,
             is_admin,
             existing.reservation.round_id.is_none(),
             new_occurrences,
@@ -661,7 +642,7 @@ pub async fn update_reservation(
         let existing_resource_ids: Vec<Uuid> =
             existing.occurrences.iter().map(|o| o.resource_id).collect();
         db::validate_resource_visibility(
-            &auth_state.pool,
+            pool,
             auth_user.id,
             is_admin,
             &existing_resource_ids,
@@ -669,7 +650,7 @@ pub async fn update_reservation(
         )
         .await?;
         db::validate_resource_group_access(
-            &auth_state.pool,
+            pool,
             auth_user.id,
             is_admin,
             &existing_resource_ids,
@@ -677,14 +658,44 @@ pub async fn update_reservation(
         )
         .await?;
 
-        db::validate_occurrence_restrictions(
-            &auth_state.pool,
-            auth_user.id,
-            is_admin,
-            new_occurrences,
-        )
-        .await?;
+        db::validate_occurrence_restrictions(pool, auth_user.id, is_admin, new_occurrences).await?;
     }
+
+    Ok((payload, acts_as_admin))
+}
+
+#[utoipa::path(
+    patch,
+    path = "/reservations/{id}",
+    tag = "Reservations",
+    security(("bearer_auth" = [])),
+    params(
+        ("id" = Uuid, Path, description = "Reservation UUID")
+    ),
+    request_body = UpdateReservationPayload,
+    responses(
+        (status = 200, description = "Reservation updated successfully", body = ReservationWithOccurrences),
+        (status = 400, description = "Outside the booking window"),
+        (status = 401, description = "Unauthorized"),
+        (status = 403, description = "Forbidden - Admin access required"),
+        (status = 404, description = "Reservation not found"),
+        (status = 422, description = "Validation error")
+    )
+)]
+#[tracing::instrument(skip(auth_state, auth_user))]
+pub async fn update_reservation(
+    State(auth_state): State<AuthState>,
+    Path(id): Path<Uuid>,
+    auth_user: AuthUser,
+    Json(payload): Json<UpdateReservationPayload>,
+) -> Result<Json<ReservationWithOccurrences>, AppError> {
+    payload.validate()?;
+
+    let existing = db::find_by_id(&auth_state.pool, id, true).await?;
+
+    let viewer = Viewer::load(&auth_state.pool, Some(&auth_user)).await?;
+    let (payload, acts_as_admin) =
+        prepare_update(&auth_state.pool, &auth_user, &viewer, &existing, payload).await?;
 
     let reservation = db::update(&auth_state.pool, id, payload, !acts_as_admin).await?;
 
@@ -704,6 +715,20 @@ pub async fn update_reservation(
     let sanitized = sanitize_reservation_for_role(reservation, &viewer);
 
     Ok(Json(sanitized))
+}
+
+/// Owners withdraw round applications only while the application window is open
+async fn ensure_withdrawable(
+    pool: &PgPool,
+    existing: &ReservationWithOccurrences,
+) -> Result<(), AppError> {
+    if let Some(round_id) = existing.reservation.round_id {
+        let round = crate::domains::rounds::db::find(pool, round_id).await?;
+        if round.status == crate::domains::rounds::models::RoundStatus::Active {
+            crate::domains::rounds::db::ensure_window_open(pool, round_id).await?;
+        }
+    }
+    Ok(())
 }
 
 #[utoipa::path(
@@ -754,12 +779,8 @@ pub async fn cancel_reservation(
         ));
     }
 
-    // Owners withdraw round applications only while the application window is open
-    if !is_admin && let Some(round_id) = existing.reservation.round_id {
-        let round = crate::domains::rounds::db::find(&auth_state.pool, round_id).await?;
-        if round.status == crate::domains::rounds::models::RoundStatus::Active {
-            crate::domains::rounds::db::ensure_window_open(&auth_state.pool, round_id).await?;
-        }
+    if !is_admin {
+        ensure_withdrawable(&auth_state.pool, &existing).await?;
     }
 
     let reservation = db::cancel(&auth_state.pool, id, auth_user.id, payload.reason).await?;
@@ -784,13 +805,13 @@ pub async fn cancel_reservation(
     ),
     request_body = SplitReservationPayload,
     responses(
-        (status = 201, description = "The new reservation holding the split-off occurrences", body = ReservationWithOccurrences),
-        (status = 400, description = "Occurrences don't belong to the reservation, or would leave it empty"),
+        (status = 201, description = "The new reservation holding the split-off occurrences, with `changes` applied or cancelled", body = ReservationWithOccurrences),
+        (status = 400, description = "Occurrences don't belong to the reservation, would leave it empty or split a time only partly; or `changes` failed validation"),
         (status = 401, description = "Unauthorized"),
         (status = 403, description = "Forbidden - Only the owner or an admin can split"),
         (status = 404, description = "Reservation not found"),
         (status = 409, description = "Imported from Outlook"),
-        (status = 422, description = "Validation error")
+        (status = 422, description = "Validation error, e.g. both `changes` and `cancel`")
     )
 )]
 #[tracing::instrument(skip(auth_state, auth_user, payload))]
@@ -823,10 +844,59 @@ pub async fn split_reservation(
         }
     }
 
-    let new_reservation =
-        db::split(&auth_state.pool, id, payload.occurrence_ids, payload.rrule).await?;
-
     let viewer = Viewer::load(&auth_state.pool, Some(&auth_user)).await?;
+    let SplitReservationPayload {
+        occurrence_ids,
+        rrule,
+        changes,
+        cancel,
+    } = payload;
+
+    // The split-off time as its own reservation, for checking the changes against
+    let split_off = ReservationWithOccurrences {
+        reservation: existing.reservation.clone(),
+        occurrences: existing
+            .occurrences
+            .iter()
+            .filter(|o| occurrence_ids.contains(&o.id))
+            .cloned()
+            .collect(),
+    };
+    let changes = match changes {
+        Some(changes) => {
+            Some(prepare_update(&auth_state.pool, &auth_user, &viewer, &split_off, changes).await?)
+        }
+        None => None,
+    };
+    if cancel.is_some() && !is_admin {
+        ensure_withdrawable(&auth_state.pool, &existing).await?;
+    }
+
+    let mut tx = auth_state.pool.begin().await?;
+    let new_id = db::split_in_tx(&mut tx, id, occurrence_ids, rrule).await?;
+    if let Some((changes, acts_as_admin)) = changes {
+        db::update_in_tx(&mut tx, new_id, changes, !acts_as_admin).await?;
+    }
+    if let Some(cancel) = &cancel {
+        db::cancel_in_tx(&mut tx, new_id, auth_user.id, cancel.reason.clone()).await?;
+    }
+    tx.commit().await?;
+
+    let new_reservation = db::find_by_id(&auth_state.pool, new_id, true).await?;
+
+    // Notify as an edit or a cancellation of the split-off time would. Falling back to pending
+    // after an edit that needs re-approval is deliberately silent.
+    if new_reservation.reservation.status != existing.reservation.status {
+        let template = match new_reservation.reservation.status {
+            ReservationStatus::Confirmed => Some(EmailTemplateKey::ReservationConfirmed),
+            ReservationStatus::Cancelled => Some(EmailTemplateKey::ReservationCancelled),
+            ReservationStatus::Pending => None,
+        };
+        if let Some(key) = template {
+            notify::spawn_reservation_email(&auth_state.pool, &auth_state.config, key, new_id);
+        }
+    }
+
     let sanitized = sanitize_reservation_for_role(new_reservation, &viewer);
 
     Ok((StatusCode::CREATED, Json(sanitized)))

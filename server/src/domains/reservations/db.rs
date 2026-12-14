@@ -346,10 +346,22 @@ pub async fn update(
     enforce_blocks: bool,
 ) -> Result<ReservationWithOccurrences, AppError> {
     let mut tx = pool.begin().await?;
+    update_in_tx(&mut tx, id, dto, enforce_blocks).await?;
+    tx.commit().await?;
 
+    find_by_id(pool, id, true).await
+}
+
+/// [`update`] inside the caller's transaction
+pub async fn update_in_tx(
+    conn: &mut sqlx::PgConnection,
+    id: Uuid,
+    dto: UpdateReservationPayload,
+    enforce_blocks: bool,
+) -> Result<(), AppError> {
     if enforce_blocks && let Some(new_occurrences) = &dto.occurrences {
         validate_block_only_occurrences(
-            &mut tx,
+            &mut *conn,
             Some(id),
             dto.rrule.as_deref(),
             new_occurrences,
@@ -407,7 +419,7 @@ pub async fn update(
         dto.occurrences.is_some(),
         dto.message_to_admins
     )
-    .execute(&mut *tx)
+    .execute(&mut *conn)
     .await?;
 
     if result.rows_affected() == 0 {
@@ -416,16 +428,14 @@ pub async fn update(
 
     if let Some(new_occurrences) = dto.occurrences {
         sqlx::query!(r#"DELETE FROM occurrences WHERE reservation_id = $1"#, id)
-            .execute(&mut *tx)
+            .execute(&mut *conn)
             .await?;
 
         let (resource_ids, starts, ends) = occurrence_columns(&new_occurrences);
-        insert_occurrences(&mut tx, id, &resource_ids, &starts, &ends).await?;
+        insert_occurrences(conn, id, &resource_ids, &starts, &ends).await?;
     }
 
-    tx.commit().await?;
-
-    find_by_id(pool, id, true).await
+    Ok(())
 }
 
 /// Moves the given occurrences of a reservation into a new reservation that has no rule, and
@@ -437,79 +447,137 @@ pub async fn split(
     occurrence_ids: Vec<Uuid>,
     rrule: Option<String>,
 ) -> Result<ReservationWithOccurrences, AppError> {
+    let mut tx = pool.begin().await?;
+    let new_id = split_in_tx(&mut tx, id, occurrence_ids, rrule).await?;
+    tx.commit().await?;
+
+    find_by_id(pool, new_id, true).await
+}
+
+/// [`split`] inside the caller's transaction. Returns the new reservation's id.
+///
+/// Every row at a moved time must move: a booking on several resources has one row per resource
+/// at each time, and reminders and feedback are kept per (reservation, start time), so they
+/// follow the moved time to the new reservation.
+pub async fn split_in_tx(
+    conn: &mut sqlx::PgConnection,
+    id: Uuid,
+    occurrence_ids: Vec<Uuid>,
+    rrule: Option<String>,
+) -> Result<Uuid, AppError> {
     let mut occurrence_ids = occurrence_ids;
     occurrence_ids.sort();
     occurrence_ids.dedup();
 
-    let mut tx = pool.begin().await?;
-
+    // The copy keeps its creation time (lead-time statistics), its place in a round and the
+    // printed state of its contract
     let new_id = sqlx::query_scalar!(
         r#"
         INSERT INTO reservations (
             user_id, title, description, description_rich, message_to_admins, admin_notes,
             contact_person, contact_email, contact_phone,
-            rrule, status, contract_id,
-            cancelled_at, cancelled_by, cancel_reason
+            rrule, status, contract_id, contract_printed_at,
+            cancelled_at, cancelled_by, cancel_reason,
+            round_id, round_priority, created_at
         )
         SELECT
             user_id, title, description, description_rich, message_to_admins, admin_notes,
             contact_person, contact_email, contact_phone,
-            NULL, status, contract_id,
-            cancelled_at, cancelled_by, cancel_reason
+            NULL, status, contract_id, contract_printed_at,
+            cancelled_at, cancelled_by, cancel_reason,
+            round_id, round_priority, created_at
         FROM reservations
         WHERE id = $1 AND deleted_at IS NULL
         RETURNING id
         "#,
         id
     )
-    .fetch_optional(&mut *tx)
+    .fetch_optional(&mut *conn)
     .await?
     .ok_or(AppError::NotFound)?;
 
-    let moved = sqlx::query!(
+    let moved_starts = sqlx::query_scalar!(
         r#"
         UPDATE occurrences
         SET reservation_id = $1
         WHERE reservation_id = $2 AND id = ANY($3)
+        RETURNING start_time
         "#,
         new_id,
         id,
         &occurrence_ids
     )
-    .execute(&mut *tx)
-    .await?
-    .rows_affected();
+    .fetch_all(&mut *conn)
+    .await?;
 
-    if moved != occurrence_ids.len() as u64 {
+    if moved_starts.len() != occurrence_ids.len() {
         return Err(AppError::BadRequest(
             "Occurrence does not belong to this reservation".to_string(),
         ));
     }
 
-    let remaining = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "count!" FROM occurrences WHERE reservation_id = $1"#,
-        id
+    let remaining = sqlx::query!(
+        r#"
+        SELECT
+            COUNT(*) AS "count!",
+            COUNT(*) FILTER (WHERE start_time = ANY($2)) AS "at_moved_times!"
+        FROM occurrences
+        WHERE reservation_id = $1
+        "#,
+        id,
+        &moved_starts
     )
-    .fetch_one(&mut *tx)
+    .fetch_one(&mut *conn)
     .await?;
 
-    if remaining == 0 {
+    if remaining.count == 0 {
         return Err(AppError::BadRequest(
             "Cannot split off every occurrence of a reservation".to_string(),
         ));
     }
+    if remaining.at_moved_times > 0 {
+        return Err(AppError::BadRequest(
+            "Split off every resource of a time, not only some of them".to_string(),
+        ));
+    }
+
+    sqlx::query!(
+        r#"UPDATE reservation_reminders SET reservation_id = $1 WHERE reservation_id = $2 AND start_time = ANY($3)"#,
+        new_id,
+        id,
+        &moved_starts
+    )
+    .execute(&mut *conn)
+    .await?;
+    sqlx::query!(
+        r#"UPDATE reservation_feedback SET reservation_id = $1 WHERE reservation_id = $2 AND start_time = ANY($3)"#,
+        new_id,
+        id,
+        &moved_starts
+    )
+    .execute(&mut *conn)
+    .await?;
+    // A saved allocation draft that grants the series grants the split-off time too
+    sqlx::query!(
+        r#"
+        INSERT INTO reservation_round_allocations (round_id, reservation_id)
+        SELECT round_id, $1 FROM reservation_round_allocations WHERE reservation_id = $2
+        "#,
+        new_id,
+        id
+    )
+    .execute(&mut *conn)
+    .await?;
 
     sqlx::query!(
         r#"UPDATE reservations SET rrule = $2, updated_at = NOW() WHERE id = $1"#,
         id,
         rrule
     )
-    .execute(&mut *tx)
+    .execute(&mut *conn)
     .await?;
 
-    tx.commit().await?;
-
-    find_by_id(pool, new_id, true).await
+    Ok(new_id)
 }
 
 /// Marks a reservation as cancelled and records who did it and why.
@@ -520,6 +588,20 @@ pub async fn cancel(
     cancelled_by: Uuid,
     reason: Option<String>,
 ) -> Result<ReservationWithOccurrences, AppError> {
+    let mut conn = pool.acquire().await?;
+    cancel_in_tx(&mut conn, id, cancelled_by, reason).await?;
+    drop(conn);
+
+    find_by_id(pool, id, true).await
+}
+
+/// [`cancel`] inside the caller's transaction
+pub async fn cancel_in_tx(
+    conn: &mut sqlx::PgConnection,
+    id: Uuid,
+    cancelled_by: Uuid,
+    reason: Option<String>,
+) -> Result<(), AppError> {
     let reason = reason
         .map(|r| r.trim().to_string())
         .filter(|r| !r.is_empty());
@@ -538,14 +620,14 @@ pub async fn cancel(
         cancelled_by,
         reason
     )
-    .execute(pool)
+    .execute(&mut *conn)
     .await?;
 
     if result.rows_affected() == 0 {
         return Err(AppError::Conflict("Varaus on jo peruttu.".to_string()));
     }
 
-    find_by_id(pool, id, true).await
+    Ok(())
 }
 
 pub async fn soft_delete(pool: &PgPool, id: Uuid) -> Result<(), AppError> {

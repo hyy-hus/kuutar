@@ -314,29 +314,41 @@ export function useUpdateReservation() {
 	});
 }
 
-/** Moves occurrences out of a series into a new reservation; resolves to the new reservation */
+/**
+ * Moves occurrences out of a series into a new reservation; resolves to the new reservation.
+ * With `changes` the new reservation is edited, and with `cancel` cancelled, in the same step, so
+ * a failure leaves the series as it was.
+ */
 export function useSplitReservation() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
 		mutationFn: async ({
 			id,
-			occurrence_ids,
-			rrule,
-		}: {
-			id: string;
-			occurrence_ids: string[];
-			rrule: string | null;
-		}) => {
+			...body
+		}: { id: string } & components["schemas"]["SplitReservationPayload"]) => {
 			const { data, error } = await api.POST("/reservations/{id}/split", {
 				params: { path: { id } },
-				body: { occurrence_ids, rrule },
+				body,
 			});
 			if (error || !data)
 				throw new Error(
-					i18next.t(
-						"varauksenIrrottaminenSarjastaEpaonnistui",
-						"Ajan irrottaminen sarjasta epäonnistui.",
+					apiErrorMessage(
+						error,
+						body.cancel
+							? i18next.t(
+									"varauksenPeruutusEpaonnistui",
+									"Varauksen peruminen epäonnistui.",
+								)
+							: body.changes
+								? i18next.t(
+										"varauksenPaivitysEpaonnistui",
+										"Varauksen päivitys epäonnistui.",
+									)
+								: i18next.t(
+										"varauksenIrrottaminenSarjastaEpaonnistui",
+										"Ajan irrottaminen sarjasta epäonnistui.",
+									),
 					),
 				);
 			return data;
@@ -344,6 +356,8 @@ export function useSplitReservation() {
 		onSuccess: (created) => {
 			queryClient.setQueryData(reservationKeys.detail(created.id), created);
 			queryClient.invalidateQueries({ queryKey: reservationKeys.all });
+			// An edited time can take up (or free) a reservable block
+			queryClient.invalidateQueries({ queryKey: reservableBlockKeys.all });
 		},
 	});
 }

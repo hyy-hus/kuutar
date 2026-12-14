@@ -1448,6 +1448,49 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         made += 1;
     }
 
+    // Single dates edited or cancelled on their own (#38): the date leaves its series as a
+    // reservation of its own and the series' rule excludes it
+    let series: Vec<usize> = all
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| r.rrule.is_some() && r.status != "cancelled" && r.occurrences.len() >= 3)
+        .map(|(i, _)| i)
+        .take(2)
+        .collect();
+    for (n, &i) in series.iter().enumerate() {
+        let mut date = detach_date(&mut all[i], 1);
+        if n == 0 {
+            // Moved an hour later, where that is free
+            let moved: Vec<(Uuid, Dt, Dt)> = date
+                .occurrences
+                .iter()
+                .map(|&(r, s, e)| (r, s + Duration::hours(1), e + Duration::hours(1)))
+                .collect();
+            let index_of = |r: Uuid| {
+                resources
+                    .iter()
+                    .position(|x| x.id == r)
+                    .expect("known resource")
+            };
+            let free = moved
+                .iter()
+                .all(|&(r, s, e)| !overlaps(&busy[index_of(r)], s, e));
+            if free {
+                for &(r, s, e) in &moved {
+                    busy[index_of(r)].push((s, e));
+                }
+                date.occurrences = moved;
+            }
+            date.title = format!("{} (siirretty)", date.title);
+        } else {
+            let at = (date.occurrences[0].1 - Duration::days(2)).min(now);
+            date.status = "cancelled";
+            date.cancelled = Some((at, date.user_id, rng.pick(CANCEL_REASONS).to_string()));
+            date.decided_at = Some(at);
+        }
+        all.push(date);
+    }
+
     // A few days with many small reservations on one resource, to exercise month-view overflow.
     let busy_day = month_start + Duration::days(11);
     let ri = idx("Kabinetti");
@@ -2100,6 +2143,46 @@ async fn seed_news(
     }
 
     Ok(ids.len())
+}
+
+/// Takes the `index`th time of a series (every resource booked at it) into a reservation of its
+/// own, as splitting it off in the app would, and excludes that time from the series' rule.
+fn detach_date(series: &mut NewResv, index: usize) -> NewResv {
+    let mut starts: Vec<Dt> = series.occurrences.iter().map(|o| o.1).collect();
+    starts.sort();
+    starts.dedup();
+    let start = starts[index];
+    let (taken, kept): (Vec<_>, Vec<_>) = series
+        .occurrences
+        .iter()
+        .copied()
+        .partition(|o| o.1 == start);
+    series.occurrences = kept;
+    if let Some(rule) = &mut series.rrule {
+        rule.push_str(&format!(
+            "\nEXDATE;TZID=Europe/Helsinki:{}",
+            start.with_timezone(&Helsinki).format("%Y%m%dT%H%M%S")
+        ));
+    }
+    NewResv {
+        user_id: series.user_id,
+        title: series.title.clone(),
+        description: series.description.clone(),
+        description_rich: series.description_rich.clone(),
+        rrule: None,
+        status: series.status,
+        admin_notes: series.admin_notes.clone(),
+        message_to_admins: series.message_to_admins.clone(),
+        contact: series.contact.clone(),
+        contract_id: series.contract_id,
+        cancelled: series.cancelled.clone(),
+        source: series.source,
+        ical_uid: None,
+        round: series.round,
+        created_at: series.created_at,
+        decided_at: series.decided_at,
+        occurrences: taken,
+    }
 }
 
 fn base_clone<'a, T: Clone>(t: &'a T) -> T {

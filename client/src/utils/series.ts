@@ -76,3 +76,30 @@ export function seriesFirstTimes(
 		end: new Date(dtstart.getTime() + (end.getTime() - start.getTime())),
 	};
 }
+
+/**
+ * What an edit form for one time of a series starts from: that time and every resource booked
+ * at it. `undefined` when the id is not one of the occurrences.
+ */
+export function occurrenceEditDefaults<
+	T extends SeriesOccurrence & { resource_id: string },
+>(
+	occurrences: T[],
+	occurrenceId: string,
+):
+	| { occurrence: T; start: Date; end: Date; resource_ids: string[] }
+	| undefined {
+	const occurrence = occurrences.find((o) => o.id === occurrenceId);
+	if (!occurrence) return undefined;
+	const resource_ids = Array.from(
+		new Set(
+			occurrencesAtSameTime(occurrences, occurrence).map((o) => o.resource_id),
+		),
+	);
+	return {
+		occurrence,
+		start: new Date(occurrence.start_time),
+		end: new Date(occurrence.end_time),
+		resource_ids,
+	};
+}

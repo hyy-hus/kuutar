@@ -6,36 +6,69 @@ import { Button } from "./Button";
 
 const MAX_REASON_LENGTH = 500;
 
-/** Confirmation dialog for cancelling a reservation, with an optional reason for the email. */
+/**
+ * Confirmation dialog for cancelling a reservation, with an optional reason for the email.
+ * `onConfirm` replaces the default cancellation, e.g. to cancel only one time of a series; the
+ * dialog then also takes its `title` and `description`.
+ */
 export function CancelReservationDialog({
 	reservationId,
 	reservationTitle,
 	trigger,
 	onCancelled,
+	onConfirm,
+	title,
+	description,
 }: {
 	reservationId: string;
 	reservationTitle: string;
 	trigger: ReactNode;
 	onCancelled?: () => void;
+	onConfirm?: (reason: string) => Promise<unknown>;
+	title?: string;
+	description?: string;
 }) {
 	const { t } = useTranslation();
 	const [open, setOpen] = useState(false);
 	const [reason, setReason] = useState("");
 	const cancelReservation = useCancelReservation();
+	const [customPending, setCustomPending] = useState(false);
+	const [customError, setCustomError] = useState<string | null>(null);
+
+	const isPending = cancelReservation.isPending || customPending;
+	const errorMessage = cancelReservation.isError
+		? cancelReservation.error.message
+		: customError;
 
 	const handleOpenChange = (next: boolean) => {
 		setOpen(next);
 		if (!next) {
 			setReason("");
 			cancelReservation.reset();
+			setCustomError(null);
 		}
 	};
 
 	const handleConfirm = async () => {
-		await cancelReservation.mutateAsync({ id: reservationId, reason });
+		if (onConfirm) {
+			setCustomPending(true);
+			setCustomError(null);
+			try {
+				await onConfirm(reason.trim());
+			} catch (e) {
+				setCustomError(e instanceof Error ? e.message : String(e));
+				return;
+			} finally {
+				setCustomPending(false);
+			}
+		} else {
+			await cancelReservation.mutateAsync({ id: reservationId, reason });
+		}
 		handleOpenChange(false);
 		onCancelled?.();
 	};
+
+	const heading = title ?? t("peruVaraus", "Peru varaus");
 
 	return (
 		<Dialog.Root open={open} onOpenChange={handleOpenChange}>
@@ -46,14 +79,15 @@ export function CancelReservationDialog({
 				<Dialog.Content className="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-[calc(100vw-2rem)] max-w-md p-5 bg-stone-50 dark:bg-stone-900 border border-stone-200 dark:border-stone-800 rounded-lg shadow-xl z-50 focus:outline-none space-y-4">
 					<div className="space-y-1">
 						<Dialog.Title className="text-base font-semibold text-stone-900 dark:text-stone-100">
-							{t("peruVaraus", "Peru varaus")}
+							{heading}
 						</Dialog.Title>
 						<Dialog.Description className="text-xs text-stone-600 dark:text-stone-400">
-							{t(
-								"vahvistaVarauksenPeruutus",
-								"Haluatko varmasti perua varauksen {{title}}? Varaus vapautuu ja varaajalle lähetetään ilmoitus.",
-								{ title: reservationTitle },
-							)}
+							{description ??
+								t(
+									"vahvistaVarauksenPeruutus",
+									"Haluatko varmasti perua varauksen {{title}}? Varaus vapautuu ja varaajalle lähetetään ilmoitus.",
+									{ title: reservationTitle },
+								)}
 						</Dialog.Description>
 					</div>
 
@@ -70,9 +104,9 @@ export function CancelReservationDialog({
 						/>
 					</label>
 
-					{cancelReservation.isError && (
+					{errorMessage && (
 						<p role="alert" className="text-xs text-rose-600">
-							{cancelReservation.error.message}
+							{errorMessage}
 						</p>
 					)}
 
@@ -86,9 +120,9 @@ export function CancelReservationDialog({
 							variant="danger"
 							size="sm"
 							onClick={handleConfirm}
-							disabled={cancelReservation.isPending}
+							disabled={isPending}
 						>
-							{t("peruVaraus", "Peru varaus")}
+							{heading}
 						</Button>
 					</div>
 				</Dialog.Content>

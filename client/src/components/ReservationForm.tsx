@@ -125,6 +125,8 @@ interface ReservationFormProps {
 	reservationId?: string;
 	/** Rounds the user can apply in; a slot inside an open one is sent as an application */
 	rounds?: readonly Round[];
+	/** Edits one time of a series on its own, so it cannot recur */
+	singleTime?: boolean;
 }
 
 export function ReservationForm({
@@ -136,6 +138,7 @@ export function ReservationForm({
 	onCancel,
 	reservationId,
 	rounds = [],
+	singleTime = false,
 }: ReservationFormProps) {
 	const { t } = useTranslation();
 	const { formatRange, formatDateTime, formatDateOnly } = useDateFormatter();
@@ -938,6 +941,7 @@ export function ReservationForm({
 					<form.Subscribe selector={(state) => state.values.resource_ids}>
 						{(selectedResourceIds) => {
 							const canRecur =
+								!singleTime &&
 								!blocksOnlyMode &&
 								(isAdmin ||
 									(selectedResourceIds.length > 0 &&

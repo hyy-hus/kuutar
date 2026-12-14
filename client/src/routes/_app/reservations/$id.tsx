@@ -9,8 +9,8 @@ import { BookingFeedbackCard } from "#/components/BookingFeedbackCard";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
 import { CancelReservationDialog } from "#/components/CancelReservationDialog";
-import { DetachOccurrenceButton } from "#/components/DetachOccurrenceButton";
 import { DetailLayout } from "#/components/DetailLayout";
+import { OccurrenceActions } from "#/components/OccurrenceActions";
 import { OccurrenceList } from "#/components/OccurrenceList";
 import { OutlookBadge } from "#/components/OutlookBadge";
 import { PageContainer } from "#/components/PageContainer";
@@ -212,13 +212,18 @@ function ViewReservationPage() {
 		isAdmin || occurrences.some((o) => moderatedIds.has(o.resource_id));
 
 	const rrule = reservation.rrule;
-	const handleDetach = async (occurrence: (typeof occurrences)[number]) => {
+	// One time of a series is edited or cancelled on its own, the rest stays as it is
+	const canChangeOneTime = canEdit && !isCancelled;
+	const handleCancelOccurrence = async (
+		occurrence: (typeof occurrences)[number],
+		reason: string,
+	) => {
 		if (!rrule) return;
-		const created = await splitReservation.mutateAsync({
+		await splitReservation.mutateAsync({
 			id: reservation.id,
 			...planSplit(rrule, occurrences, occurrence),
+			cancel: { reason: reason || null },
 		});
-		navigate({ to: "/reservations/edit/$id", params: { id: created.id } });
 	};
 
 	const handleDelete = async () => {
@@ -375,10 +380,12 @@ function ViewReservationPage() {
 					occurrences={occurrences}
 					resourceNames={resourceNames}
 					renderAction={(occ) =>
-						canEdit && canSplitOccurrence(rrule, occurrences, occ) ? (
-							<DetachOccurrenceButton
-								onDetach={() => handleDetach(occ)}
-								disabled={splitReservation.isPending}
+						canChangeOneTime && canSplitOccurrence(rrule, occurrences, occ) ? (
+							<OccurrenceActions
+								reservationId={reservation.id}
+								reservationTitle={reservation.title}
+								occurrence={occ}
+								onCancel={(reason) => handleCancelOccurrence(occ, reason)}
 							/>
 						) : null
 					}

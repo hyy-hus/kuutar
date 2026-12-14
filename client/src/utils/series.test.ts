@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { generateOccurrences, NO_RECURRENCE, parseRRule } from "./rruleUtils";
-import { canSplitOccurrence, planSplit, seriesFirstTimes } from "./series";
+import {
+	canSplitOccurrence,
+	occurrenceEditDefaults,
+	planSplit,
+	seriesFirstTimes,
+} from "./series";
 
 const series = generateOccurrences(
 	"2026-10-13T18:00",
@@ -71,5 +76,24 @@ describe("seriesFirstTimes", () => {
 			end_time: "2026-10-13T17:00:00Z",
 		});
 		expect(start.toISOString()).toBe("2026-10-13T15:00:00.000Z");
+	});
+});
+
+describe("occurrenceEditDefaults", () => {
+	it("starts from that time with every resource booked at it", () => {
+		const second = rows.map((o) => ({
+			...o,
+			id: `b${o.id}`,
+			resource_id: "res-b",
+		}));
+		const defaults = occurrenceEditDefaults([...rows, ...second], "ba1");
+		expect(defaults?.occurrence.id).toBe("ba1");
+		expect(defaults?.start).toEqual(new Date(2026, 9, 20, 18));
+		expect(defaults?.end).toEqual(new Date(2026, 9, 20, 20));
+		expect(defaults?.resource_ids.sort()).toEqual(["res-a", "res-b"]);
+	});
+
+	it("is undefined for an id outside the series", () => {
+		expect(occurrenceEditDefaults(rows, "missing")).toBeUndefined();
 	});
 });
