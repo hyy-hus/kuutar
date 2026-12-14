@@ -5,7 +5,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 use validator::Validate;
 
-use crate::domains::settings::models::{WindowRule, WindowState};
+use crate::domains::settings::models::{ReminderSetting, WindowRule, WindowState};
 use crate::utils::rich_text::{LocalizedRichText, validate_localized_rich_text};
 use crate::utils::trim::{deserialize_trimmed_option_string, deserialize_trimmed_string};
 
@@ -26,6 +26,8 @@ pub struct Resource {
     /// Where the window this resource follows stands right now (always set in responses)
     #[schema(value_type = WindowState)]
     pub booking_window_state: Option<Json<WindowState>>,
+    /// Reminder emails for this resource's bookings; `default` follows the system-wide setting
+    pub reminders: ReminderSetting,
     /// When false, the resource is visible only to admins, `visible_group_ids` and groups
     /// that may reserve it
     pub is_public: bool,
@@ -87,6 +89,9 @@ pub struct CreateResource {
     /// How far ahead non-admins can reserve; omitted means `default`
     pub booking_window: Option<WindowRule>,
 
+    /// Reminder emails; omitted means `default`
+    pub reminders: Option<ReminderSetting>,
+
     #[serde(default = "default_true")]
     pub is_public: bool,
 
@@ -145,9 +150,7 @@ fn validate_color(color: &str) -> Result<(), validator::ValidationError> {
 
 /// `#rrggbb`, either case (stored lowercase)
 fn is_hex_color(color: &str) -> bool {
-    color.len() == 7
-        && color.starts_with('#')
-        && color[1..].chars().all(|c| c.is_ascii_hexdigit())
+    color.len() == 7 && color.starts_with('#') && color[1..].chars().all(|c| c.is_ascii_hexdigit())
 }
 
 fn validate_outlook_email(email: &str) -> Result<(), validator::ValidationError> {
@@ -185,6 +188,9 @@ pub struct UpdateResource {
 
     /// Replaces the booking window setting
     pub booking_window: Option<WindowRule>,
+
+    /// Replaces the reminder email setting
+    pub reminders: Option<ReminderSetting>,
 
     pub is_public: Option<bool>,
 

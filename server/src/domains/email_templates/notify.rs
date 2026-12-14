@@ -144,34 +144,8 @@ pub async fn send_feedback_request(
     .ok_or(AppError::NotFound)?;
 
     let lang = normalize_language(&request.language);
-    let occurrences = sqlx::query!(
-        r#"
-        SELECT o.id, o.reservation_id, o.resource_id, o.start_time, o.end_time, o.created_at,
-               res.name AS resource_name
-        FROM occurrences o
-        JOIN resources res ON res.id = o.resource_id
-        WHERE o.reservation_id = $1 AND o.start_time = $2
-        ORDER BY res.name
-        "#,
-        request.reservation_id,
-        request.start_time,
-    )
-    .fetch_all(pool)
-    .await?
-    .into_iter()
-    .map(|row| {
-        let occurrence = Occurrence {
-            id: row.id,
-            reservation_id: row.reservation_id,
-            resource_id: row.resource_id,
-            start_time: row.start_time,
-            end_time: row.end_time,
-            created_at: row.created_at,
-        };
-        format_occurrence(&occurrence, &row.resource_name, lang)
-    })
-    .collect::<Vec<_>>()
-    .join("\n");
+    let occurrences =
+        booking_occurrences(pool, request.reservation_id, request.start_time, lang).await?;
 
     let base = config.app_base_url.trim_end_matches('/');
     let vars = Variables::from([
@@ -198,6 +172,93 @@ pub async fn send_feedback_request(
         &vars,
     )
     .await
+}
+
+/// Sends the reminder for one booking (the reservation's occurrences starting at
+/// `start_time`) to the reservation's owner only, with a link to the reservation. Awaited by
+/// the reminder scheduler, which has already recorded the booking as reminded.
+pub async fn send_reminder(
+    pool: &PgPool,
+    config: &Config,
+    reservation_id: Uuid,
+    start_time: DateTime<Utc>,
+) -> Result<(), AppError> {
+    let booking = sqlx::query!(
+        r#"
+        SELECT r.title, u.name, u.email, u.language
+        FROM reservations r
+        JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
+        WHERE r.id = $1
+        "#,
+        reservation_id
+    )
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::NotFound)?;
+
+    let lang = normalize_language(&booking.language);
+    let occurrences = booking_occurrences(pool, reservation_id, start_time, lang).await?;
+    let base = config.app_base_url.trim_end_matches('/');
+    let vars = Variables::from([
+        ("app_name", config.app_name.clone()),
+        ("user_name", booking.name),
+        ("title", booking.title),
+        ("occurrences", occurrences),
+        (
+            "reservation_url",
+            format!("{base}/reservations/{reservation_id}"),
+        ),
+    ]);
+
+    deliver(
+        pool,
+        config,
+        EmailTemplateKey::ReservationReminder,
+        lang,
+        &booking.email,
+        None,
+        &vars,
+    )
+    .await
+}
+
+/// One booking's lines for `{{occurrences}}`: the reservation's occurrences that start at
+/// `start_time`, one per resource
+async fn booking_occurrences(
+    pool: &PgPool,
+    reservation_id: Uuid,
+    start_time: DateTime<Utc>,
+    lang: &str,
+) -> Result<String, AppError> {
+    let lines = sqlx::query!(
+        r#"
+        SELECT o.id, o.reservation_id, o.resource_id, o.start_time, o.end_time, o.created_at,
+               res.name AS resource_name
+        FROM occurrences o
+        JOIN resources res ON res.id = o.resource_id
+        WHERE o.reservation_id = $1 AND o.start_time = $2
+        ORDER BY res.name
+        "#,
+        reservation_id,
+        start_time,
+    )
+    .fetch_all(pool)
+    .await?
+    .into_iter()
+    .map(|row| {
+        let occurrence = Occurrence {
+            id: row.id,
+            reservation_id: row.reservation_id,
+            resource_id: row.resource_id,
+            start_time: row.start_time,
+            end_time: row.end_time,
+            created_at: row.created_at,
+        };
+        format_occurrence(&occurrence, &row.resource_name, lang)
+    })
+    .collect::<Vec<_>>()
+    .join("\n");
+    Ok(lines)
 }
 
 /// Renders the stored (or default) template for `lang` and sends it.

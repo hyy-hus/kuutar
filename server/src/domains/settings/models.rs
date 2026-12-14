@@ -119,9 +119,39 @@ pub struct BookingSettings {
     /// Where the default window stands right now
     #[serde(default)]
     pub booking_window_state: WindowState,
+    /// Whether bookers get a reminder email about 24 hours before each booking, for every
+    /// resource whose `reminders` is `default`
+    #[serde(default)]
+    pub reminders_enabled: bool,
 }
 
+/// Leaves out what should stay as it is
 #[derive(Debug, Deserialize, ToSchema)]
 pub struct UpdateBookingSettings {
-    pub booking_window: WindowRule,
+    pub booking_window: Option<WindowRule>,
+    pub reminders_enabled: Option<bool>,
+}
+
+/// A resource's reminder email setting
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, ToSchema, sqlx::Type,
+)]
+#[serde(rename_all = "snake_case")]
+#[sqlx(type_name = "text", rename_all = "snake_case")]
+pub enum ReminderSetting {
+    /// Follow the system-wide setting
+    #[default]
+    Default,
+    On,
+    Off,
+}
+
+impl ReminderSetting {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Default => "default",
+            Self::On => "on",
+            Self::Off => "off",
+        }
+    }
 }

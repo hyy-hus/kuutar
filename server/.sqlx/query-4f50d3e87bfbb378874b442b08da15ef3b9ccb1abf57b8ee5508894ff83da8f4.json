@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE booking_settings SET reminders_enabled = $1, updated_at = NOW()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4f50d3e87bfbb378874b442b08da15ef3b9ccb1abf57b8ee5508894ff83da8f4"
+}

@@ -15,6 +15,7 @@ async fn current(state: &AuthState) -> Result<BookingSettings, AppError> {
     Ok(BookingSettings {
         booking_window,
         booking_window_state: window::state(booking_window, chrono::Utc::now()),
+        reminders_enabled: db::reminders_enabled(&state.pool).await?,
     })
 }
 
@@ -47,6 +48,11 @@ pub async fn update_booking_settings(
     RequireAdmin(_admin): RequireAdmin,
     Json(payload): Json<UpdateBookingSettings>,
 ) -> Result<Json<BookingSettings>, AppError> {
-    db::save_default_window(&state.pool, payload.booking_window).await?;
+    if let Some(rule) = payload.booking_window {
+        db::save_default_window(&state.pool, rule).await?;
+    }
+    if let Some(enabled) = payload.reminders_enabled {
+        db::save_reminders_enabled(&state.pool, enabled).await?;
+    }
     Ok(Json(current(&state).await?))
 }

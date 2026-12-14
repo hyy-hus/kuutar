@@ -103,6 +103,10 @@ pub struct Config {
     #[arg(long, env = "FEEDBACK_SCHEDULER_SECONDS", default_value_t = 600)]
     pub feedback_scheduler_seconds: u64,
 
+    /// How often the booking reminder scheduler looks for bookings to remind about
+    #[arg(long, env = "REMINDER_SCHEDULER_SECONDS", default_value_t = 300)]
+    pub reminder_scheduler_seconds: u64,
+
     #[arg(
         long,
         env = "GRAPH_BASE_URL",

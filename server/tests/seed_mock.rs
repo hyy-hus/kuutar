@@ -159,6 +159,19 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     // Booking feedback: answers with problems, handled ones, dismissals, and open requests for
     // the dev user; every row is about a booking that exists
     assert!(s.reservation_feedback > 2);
+    assert!(
+        s.reminders > 0,
+        "some recent bookings should have been reminded"
+    );
+    // Bookings are dated to their reservation, so upcoming ones can be reminded
+    let late: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM occurrences o JOIN reservations r ON r.id = o.reservation_id \
+         WHERE o.created_at > r.created_at",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(late, 0);
     let (problems, handled, dismissed, dev_open, orphans): (i64, i64, i64, i64, i64) =
         sqlx::query_as(
             "SELECT COUNT(*) FILTER (WHERE had_issues OR had_damage), \
@@ -246,6 +259,7 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
         "bug_reports",
         "survey_responses",
         "reservation_feedback",
+        "reservation_reminders",
     ] {
         let n: i64 =
             sqlx::query_scalar(sqlx::AssertSqlSafe(format!("SELECT COUNT(*) FROM {table}")))
@@ -259,6 +273,11 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(default, "none", "default window not reset");
+    let reminders: bool = sqlx::query_scalar("SELECT reminders_enabled FROM booking_settings")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert!(!reminders, "reminders not switched back off");
     // And it can be seeded again deterministically.
     let again = mock::seed(&pool, &opts(Size::Small)).await.unwrap();
     assert_eq!(again.reservations, s.reservations);

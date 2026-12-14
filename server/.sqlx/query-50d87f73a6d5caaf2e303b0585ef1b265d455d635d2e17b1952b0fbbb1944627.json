@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT reminders_enabled FROM booking_settings",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "reminders_enabled",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "booking_settings",
+            "name": "reminders_enabled"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "50d87f73a6d5caaf2e303b0585ef1b265d455d635d2e17b1952b0fbbb1944627"
+}

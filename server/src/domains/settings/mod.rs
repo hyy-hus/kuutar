@@ -1,5 +1,5 @@
-//! System-wide settings. For now the default booking window (#36), which resources follow
-//! unless they set their own.
+//! System-wide settings: the default booking window (#36) and whether reminder emails are on
+//! (#101). Resources follow both unless they set their own.
 
 pub mod db;
 pub mod models;
