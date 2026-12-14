@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
-use validator::Validate;
+use validator::{Validate, ValidationError};
 
 use crate::utils::rich_text::{LocalizedRichText, validate_localized_rich_text};
 
@@ -172,6 +172,7 @@ pub struct UpdateReservationPayload {
 }
 
 #[derive(Debug, Deserialize, Validate, ToSchema)]
+#[validate(schema(function = "validate_split"))]
 pub struct SplitReservationPayload {
     /// Occurrences to move into a new, non-recurring reservation. A reservation on several
     /// resources has one occurrence per resource at each time, so pass all of that time's rows.
@@ -180,6 +181,32 @@ pub struct SplitReservationPayload {
 
     /// The rule the original reservation keeps, e.g. with an EXDATE for the occurrence that left
     pub rrule: Option<String>,
+
+    /// Edits to apply to the new reservation in the same step, as in `PUT /reservations/{id}`.
+    /// It holds a single time, so it cannot have a rule. Not together with `cancel`.
+    #[validate(nested)]
+    pub changes: Option<UpdateReservationPayload>,
+
+    /// Cancels the new reservation in the same step, as in `POST /reservations/{id}/cancel`.
+    /// Not together with `changes`.
+    #[validate(nested)]
+    pub cancel: Option<CancelReservationPayload>,
+}
+
+fn validate_split(payload: &SplitReservationPayload) -> Result<(), ValidationError> {
+    if payload.changes.is_some() && payload.cancel.is_some() {
+        return Err(ValidationError::new("split")
+            .with_message("Give either changes or cancel, not both.".into()));
+    }
+    if payload
+        .changes
+        .as_ref()
+        .is_some_and(|changes| changes.rrule.is_some())
+    {
+        return Err(ValidationError::new("changes")
+            .with_message("A split-off reservation cannot have a rule.".into()));
+    }
+    Ok(())
 }
 
 #[derive(Debug, Default, Deserialize, Validate, ToSchema)]

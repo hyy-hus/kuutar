@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE reservation_reminders SET reservation_id = $1 WHERE reservation_id = $2 AND start_time = ANY($3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TimestamptzArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "13d274331cff7b5456eb769a7577496f7656fea98869e75ec1fe8e53ab96482b"
+}

@@ -1,23 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT COUNT(*) AS \"count!\" FROM occurrences WHERE reservation_id = $1",
+  "query": "SELECT COUNT(*) AS \"n!\" FROM reservations",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "count!",
+        "name": "n!",
         "type_info": "Int8",
         "origin": "Expression"
       }
     ],
     "parameters": {
-      "Left": [
-        "Uuid"
-      ]
+      "Left": []
     },
     "nullable": [
       null
     ]
   },
-  "hash": "defc792815fad7937bcf35aa288ba008685406fa92b1472c3d7b4bafdf0229e0"
+  "hash": "a292c5f5e0dcb958cfa8c534a52a92fe17749846a7d103437a344951a4e02497"
 }

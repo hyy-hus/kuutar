@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO reservation_round_allocations (round_id, reservation_id)\n        SELECT round_id, $1 FROM reservation_round_allocations WHERE reservation_id = $2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9f4a7e505cba89a6856382f857f5c092cf0b15313c6ea937353efc9098a33efb"
+}
