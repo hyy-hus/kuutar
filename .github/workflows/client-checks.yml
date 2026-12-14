@@ -2,9 +2,6 @@ name: Client checks
 
 on:
   pull_request:
-    paths:
-      - "client/**"
-      - ".github/workflows/client-checks.yml"
   push:
     branches:
       - main
@@ -13,7 +10,29 @@ on:
       - ".github/workflows/client-checks.yml"
 
 jobs:
+  # Runs on every PR so the required checks always report. On a PR that doesn't touch
+  # these paths the jobs below are skipped, which a required check counts as passing.
+  client-changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ github.event_name != 'pull_request' || steps.filter.outputs.relevant == 'true' }}
+    steps:
+      - name: Check changed paths
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            relevant:
+              - "client/**"
+              - ".github/workflows/client-checks.yml"
+
   lint-and-typecheck:
+    needs: client-changes
+    if: needs.client-changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -45,3 +64,53 @@ jobs:
 
       - name: Unit tests (vitest)
         run: pnpm test
+
+  # Component stories run as tests in a real browser (vitest browser mode + Playwright)
+  storybook:
+    needs: client-changes
+    if: needs.client-changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: ./client
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: client/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Get Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - name: Storybook tests
+        run: pnpm exec vitest run --project storybook

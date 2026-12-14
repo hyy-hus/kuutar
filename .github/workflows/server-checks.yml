@@ -2,9 +2,6 @@ name: Server checks
 
 on:
   pull_request:
-    paths:
-      - "server/**"
-      - ".github/workflows/server-checks.yml"
   push:
     branches:
       - main
@@ -13,7 +10,29 @@ on:
       - ".github/workflows/server-checks.yml"
 
 jobs:
+  # Runs on every PR so the required checks always report. On a PR that doesn't touch
+  # these paths the jobs below are skipped, which a required check counts as passing.
+  server-changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      run: ${{ github.event_name != 'pull_request' || steps.filter.outputs.relevant == 'true' }}
+    steps:
+      - name: Check changed paths
+        id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            relevant:
+              - "server/**"
+              - ".github/workflows/server-checks.yml"
+
   test:
+    needs: server-changes
+    if: needs.server-changes.outputs.run == 'true'
     runs-on: ubuntu-latest
     services:
       postgres:

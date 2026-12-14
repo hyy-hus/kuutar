@@ -18,7 +18,7 @@ export const Default: Story = {
 	play: async ({ args, canvasElement }) => {
 		const canvas = within(canvasElement);
 		await userEvent.click(
-			canvas.getByRole("button", { name: /omaan istuntoon/i }),
+			canvas.getByRole("button", { name: /palaa omaan tiliisi/i }),
 		);
 		await expect(args.onStop).toHaveBeenCalled();
 	},
