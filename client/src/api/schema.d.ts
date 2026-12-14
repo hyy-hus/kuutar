@@ -2765,6 +2765,8 @@ export interface components {
             rrule?: string | null;
         };
         SplitReservationPayload: {
+            cancel?: null | components["schemas"]["CancelReservationPayload"];
+            changes?: null | components["schemas"]["UpdateReservationPayload"];
             /**
              * @description Occurrences to move into a new, non-recurring reservation. A reservation on several
              *     resources has one occurrence per resource at each time, so pass all of that time's rows.
@@ -6423,7 +6425,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The new reservation holding the split-off occurrences */
+            /** @description The new reservation holding the split-off occurrences, with `changes` applied or cancelled */
             201: {
                 headers: {
                     [name: string]: unknown;
@@ -6432,7 +6434,7 @@ export interface operations {
                     "application/json": components["schemas"]["ReservationWithOccurrences"];
                 };
             };
-            /** @description Occurrences don't belong to the reservation, or would leave it empty */
+            /** @description Occurrences don't belong to the reservation, would leave it empty or split a time only partly; or `changes` failed validation */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6467,7 +6469,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description Validation error */
+            /** @description Validation error, e.g. both `changes` and `cancel` */
             422: {
                 headers: {
                     [name: string]: unknown;

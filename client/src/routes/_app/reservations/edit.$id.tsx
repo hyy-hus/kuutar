@@ -10,16 +10,34 @@ import {
 	type ReservationFormValues,
 } from "#/components/ReservationForm";
 import { getDefaultContact, useAuth } from "#/hooks/useAuth";
-import { useReservation, useUpdateReservation } from "#/hooks/useReservations";
+import {
+	useReservation,
+	useSplitReservation,
+	useUpdateReservation,
+} from "#/hooks/useReservations";
 import { requireAuthGuard } from "#/utils/authGuard";
 import { formatDateTimeLocal } from "#/utils/date";
 import {
 	compactLocalizedRichText,
 	toLocalizedRichText,
 } from "#/utils/richText";
-import { seriesFirstTimes } from "#/utils/series";
+import {
+	canSplitOccurrence,
+	occurrenceEditDefaults,
+	planSplit,
+	seriesFirstTimes,
+} from "#/utils/series";
+
+interface EditReservationSearch {
+	/** One time of a series to edit on its own, leaving the rest of the series as it is */
+	occurrence?: string;
+}
 
 export const Route = createFileRoute("/_app/reservations/edit/$id")({
+	validateSearch: (search: Record<string, unknown>): EditReservationSearch => ({
+		occurrence:
+			typeof search.occurrence === "string" ? search.occurrence : undefined,
+	}),
 	beforeLoad: async ({ context }) => {
 		await requireAuthGuard(context);
 	},
@@ -29,9 +47,11 @@ export const Route = createFileRoute("/_app/reservations/edit/$id")({
 function EditReservationPage() {
 	const { t } = useTranslation();
 	const { id } = Route.useParams();
+	const { occurrence: occurrenceId } = Route.useSearch();
 	const navigate = useNavigate();
 	const { data: reservation, isLoading } = useReservation(id);
 	const updateReservation = useUpdateReservation();
+	const splitReservation = useSplitReservation();
 	const { user } = useAuth();
 
 	if (isLoading)
@@ -51,15 +71,30 @@ function EditReservationPage() {
 			</PageContainer>
 		);
 
-	const firstOccurrence = reservation.occurrences?.[0];
-	const firstTimes = firstOccurrence
-		? seriesFirstTimes(reservation.rrule, firstOccurrence)
-		: null;
+	const occurrences = reservation.occurrences ?? [];
+	// Editing one time of a series: only a time that can be split off; otherwise the whole
+	// reservation, as without the parameter
+	const single =
+		occurrenceId && reservation.rrule
+			? occurrenceEditDefaults(occurrences, occurrenceId)
+			: undefined;
+	const singleTime =
+		single &&
+		canSplitOccurrence(reservation.rrule, occurrences, single.occurrence)
+			? single
+			: undefined;
+
+	const firstOccurrence = occurrences[0];
+	const firstTimes = singleTime
+		? { start: singleTime.start, end: singleTime.end }
+		: firstOccurrence
+			? seriesFirstTimes(reservation.rrule, firstOccurrence)
+			: null;
 
 	// Extract all unique resource IDs across occurrences
-	const resourceIds = Array.from(
-		new Set(reservation.occurrences?.map((occ) => occ.resource_id) || []),
-	);
+	const resourceIds =
+		singleTime?.resource_ids ??
+		Array.from(new Set(occurrences.map((occ) => occ.resource_id)));
 
 	// Fall back to the owner's saved defaults when the reservation has no contact info
 	const fallbackContact =
@@ -67,25 +102,40 @@ function EditReservationPage() {
 			? getDefaultContact(user)
 			: getDefaultContact(null);
 
+	const backToReservation = () =>
+		navigate({ to: "/reservations/$id", params: { id: reservation.id } });
+
 	const handleSubmit = async (values: ReservationFormValues) => {
+		const changes = {
+			title: values.title,
+			// An empty document clears the description; omitting it would keep the old one
+			description: compactLocalizedRichText(values.description ?? {}) ?? {},
+			message_to_admins: values.message_to_admins ?? "",
+			status: values.status,
+			// An empty string clears the field; null would keep the old value
+			admin_notes: values.admin_notes ?? "",
+			contact_person: values.contact_person ?? "",
+			contact_email: values.contact_email ?? "",
+			contact_phone: values.contact_phone ?? "",
+			occurrences: values.occurrences ?? [],
+		};
+
+		if (singleTime && reservation.rrule) {
+			// The time leaves the series and is edited in one step; the series keeps the rest
+			const created = await splitReservation.mutateAsync({
+				id: reservation.id,
+				...planSplit(reservation.rrule, occurrences, singleTime.occurrence),
+				changes: { ...changes, rrule: null },
+			});
+			navigate({ to: "/reservations/$id", params: { id: created.id } });
+			return;
+		}
+
 		await updateReservation.mutateAsync({
 			id: reservation.id,
-			payload: {
-				title: values.title,
-				// An empty document clears the description; omitting it would keep the old one
-				description: compactLocalizedRichText(values.description ?? {}) ?? {},
-				message_to_admins: values.message_to_admins ?? "",
-				status: values.status,
-				// An empty string clears the field; null would keep the old value
-				admin_notes: values.admin_notes ?? "",
-				contact_person: values.contact_person ?? "",
-				contact_email: values.contact_email ?? "",
-				contact_phone: values.contact_phone ?? "",
-				rrule: values.rrule || null,
-				occurrences: values.occurrences ?? [],
-			},
+			payload: { ...changes, rrule: values.rrule || null },
 		});
-		navigate({ to: "/reservations/$id", params: { id: reservation.id } });
+		backToReservation();
 	};
 
 	return (
@@ -96,10 +146,23 @@ function EditReservationPage() {
 						{t("takaisinVaraukseen", "Takaisin varaukseen")}
 					</BackLink>
 				}
-				title={t("muokkaaVarausta", "Muokkaa varausta")}
+				title={
+					singleTime
+						? t("muokkaaYhtaAikaa", "Muokkaa yhtä aikaa")
+						: t("muokkaaVarausta", "Muokkaa varausta")
+				}
 			/>
+			{singleTime && (
+				<Callout variant="info">
+					{t(
+						"yhdenAjanMuokkausOhje",
+						"Muutokset koskevat vain tätä aikaa. Se irrotetaan sarjasta omaksi varauksekseen, ja sarjan muut ajat pysyvät ennallaan.",
+					)}
+				</Callout>
+			)}
 			<ReservationForm
 				reservationId={reservation.id}
+				singleTime={!!singleTime}
 				defaultValues={{
 					title: reservation.title,
 					description: toLocalizedRichText(reservation.description),
@@ -112,17 +175,15 @@ function EditReservationPage() {
 						reservation.contact_email || fallbackContact.contact_email,
 					contact_phone:
 						reservation.contact_phone || fallbackContact.contact_phone,
-					rrule: reservation.rrule,
+					rrule: singleTime ? null : reservation.rrule,
 					resource_ids: resourceIds,
 					start_time: firstTimes ? formatDateTimeLocal(firstTimes.start) : "",
 					end_time: firstTimes ? formatDateTimeLocal(firstTimes.end) : "",
-					occurrences: reservation.occurrences,
+					occurrences,
 				}}
 				onSubmit={handleSubmit}
-				onCancel={() =>
-					navigate({ to: "/reservations/$id", params: { id: reservation.id } })
-				}
-				isSubmitting={updateReservation.isPending}
+				onCancel={backToReservation}
+				isSubmitting={updateReservation.isPending || splitReservation.isPending}
 				submitLabel={t("tallennaMuutokset", "Tallenna muutokset")}
 				isCreate={false}
 			/>

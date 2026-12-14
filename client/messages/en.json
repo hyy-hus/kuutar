@@ -1257,5 +1257,12 @@
 	"lahetaMuistutukset": "Send reminders",
 	"lahetaMuistutuksetOhje": "The reminder goes to the booker only and links to the booking. Bookings made after that morning's reminders have gone out get none. You can edit the message in the email templates.",
 	"varausmuistutus": "Booking reminder",
-	"varausmuistutusKuvaus": "Sent to the booker at 9:00 the day before a confirmed booking, when reminders are on."
+	"varausmuistutusKuvaus": "Sent to the booker at 9:00 the day before a confirmed booking, when reminders are on.",
+	"muokkaaTataAikaa": "Edit this date",
+	"muokkaaAikaaX": "Edit the time {{when}}",
+	"peruTamaAika": "Cancel this date",
+	"peruAikaX": "Cancel the time {{when}}",
+	"vahvistaAjanPeruutus": "Cancel {{when}} of the booking {{title}}? The other dates in the series stay as they are, and the booker is notified.",
+	"muokkaaYhtaAikaa": "Edit one date",
+	"yhdenAjanMuokkausOhje": "Your changes apply to this date only. It is detached from the series into a booking of its own, and the other dates stay as they are."
 }

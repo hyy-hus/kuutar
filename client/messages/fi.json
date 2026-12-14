@@ -1257,5 +1257,12 @@
 	"lahetaMuistutukset": "Lähetä muistutukset",
 	"lahetaMuistutuksetOhje": "Muistutus lähtee vain varaajalle, ja siinä on linkki varaukseen. Muistutusta ei lähetetä varauksista, jotka on tehty vasta muistutusten lähdettyä. Viestin sisältöä voi muokata sähköpostipohjissa.",
 	"varausmuistutus": "Varausmuistutus",
-	"varausmuistutusKuvaus": "Lähetetään varaajalle vahvistettua varausta edeltävänä päivänä klo 9, kun muistutukset ovat käytössä."
+	"varausmuistutusKuvaus": "Lähetetään varaajalle vahvistettua varausta edeltävänä päivänä klo 9, kun muistutukset ovat käytössä.",
+	"muokkaaTataAikaa": "Muokkaa tätä aikaa",
+	"muokkaaAikaaX": "Muokkaa aikaa {{when}}",
+	"peruTamaAika": "Peru tämä aika",
+	"peruAikaX": "Peru aika {{when}}",
+	"vahvistaAjanPeruutus": "Perutaanko varauksen {{title}} aika {{when}}? Muut sarjan ajat pysyvät ennallaan, ja varaajalle lähetetään ilmoitus.",
+	"muokkaaYhtaAikaa": "Muokkaa yhtä aikaa",
+	"yhdenAjanMuokkausOhje": "Muutokset koskevat vain tätä aikaa. Se irrotetaan sarjasta omaksi varauksekseen, ja sarjan muut ajat pysyvät ennallaan."
 }

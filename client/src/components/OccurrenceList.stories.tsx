@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { DetachOccurrenceButton } from "./DetachOccurrenceButton";
+import { OccurrenceActions } from "./OccurrenceActions";
 import { OccurrenceList } from "./OccurrenceList";
 
 const weekly = (resourceId: string, count: number) =>
@@ -34,5 +35,20 @@ export const WithDetachAction: Story = {
 	args: {
 		occurrences: weekly("r1", 7),
 		renderAction: () => <DetachOccurrenceButton onDetach={async () => {}} />,
+	},
+};
+
+/** A booking's series: each date can be edited or cancelled on its own */
+export const WithDateActions: Story = {
+	args: {
+		occurrences: weekly("r1", 4),
+		renderAction: (occurrence) => (
+			<OccurrenceActions
+				reservationId="res-1"
+				reservationTitle="Kuorotreenit"
+				occurrence={occurrence}
+				onCancel={async () => {}}
+			/>
+		),
 	},
 };

@@ -1257,5 +1257,12 @@
 	"lahetaMuistutukset": "Skicka påminnelser",
 	"lahetaMuistutuksetOhje": "Påminnelsen skickas bara till den som bokat och innehåller en länk till bokningen. Ingen påminnelse skickas för bokningar som gjorts efter att påminnelserna har gått ut. Meddelandets innehåll kan redigeras bland e-postmallarna.",
 	"varausmuistutus": "Bokningspåminnelse",
-	"varausmuistutusKuvaus": "Skickas till den som bokat kl. 9 dagen före en bekräftad bokning, när påminnelser är aktiverade."
+	"varausmuistutusKuvaus": "Skickas till den som bokat kl. 9 dagen före en bekräftad bokning, när påminnelser är aktiverade.",
+	"muokkaaTataAikaa": "Redigera den här tiden",
+	"muokkaaAikaaX": "Redigera tiden {{when}}",
+	"peruTamaAika": "Avboka den här tiden",
+	"peruAikaX": "Avboka tiden {{when}}",
+	"vahvistaAjanPeruutus": "Vill du avboka tiden {{when}} i {{title}}? Seriens övriga tider förblir oförändrade, och den som bokat får ett meddelande.",
+	"muokkaaYhtaAikaa": "Redigera en tid",
+	"yhdenAjanMuokkausOhje": "Ändringarna gäller bara den här tiden. Den lösgörs från serien till en egen bokning, och seriens övriga tider förblir oförändrade."
 }
