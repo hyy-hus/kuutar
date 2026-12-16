@@ -961,6 +961,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/privacy/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["search"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/privacy/users/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["report"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reservable-blocks": {
         parameters: {
             query?: never;
@@ -2293,6 +2325,11 @@ export interface components {
              */
             profile_review_due: boolean;
         };
+        /**
+         * @description Where a mention was found
+         * @enum {string}
+         */
+        MentionSource: "reservation" | "reservation_feedback" | "survey_response" | "bug_report" | "outlook_sync_log";
         /** @description Who moderates a resource or a collection directly */
         Moderators: {
             group_ids: string[];
@@ -2520,6 +2557,76 @@ export interface components {
                 [key: string]: string;
             } | null;
         };
+        /** @description An account whose own details match the search; soft-deleted accounts included */
+        PrivacyAccount: {
+            /** Format: date-time */
+            deleted_at?: string | null;
+            email: string;
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * Format: int64
+             * @description Bookings made with the account, deleted ones included
+             */
+            reservation_count: number;
+            role: string;
+        };
+        /** @description A field that contains the searched text, outside the accounts' own details */
+        PrivacyMention: {
+            /** Format: date-time */
+            created_at: string;
+            /** @description The column, e.g. `contact_email` or `comments` */
+            field: string;
+            /**
+             * Format: uuid
+             * @description The row's id in its table
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The booking the row belongs to, for linking
+             */
+            reservation_id?: string | null;
+            source: components["schemas"]["MentionSource"];
+            /** @description The field's text (rich text and JSON as plain text), at most 2000 characters */
+            text: string;
+            /**
+             * Format: uuid
+             * @description The account the row belongs to (the booker, the one who answered or reported)
+             */
+            user_id?: string | null;
+        };
+        /** @description Everything stored about one account; also the export for an access request */
+        PrivacyReport: {
+            audit: components["schemas"]["ReportAudit"];
+            bug_reports: components["schemas"]["ReportBugReport"][];
+            calendar_feed?: null | components["schemas"]["ReportCalendarFeed"];
+            contact_on_other_bookings: components["schemas"]["ReportContactBooking"][];
+            failed_sign_in_codes: string[];
+            feedback: components["schemas"]["ReportFeedback"][];
+            /** Format: date-time */
+            generated_at: string;
+            /** @description Resources and collections the account moderates */
+            moderates: string[];
+            /** Format: int64 */
+            news_read_count: number;
+            profile: components["schemas"]["ReportProfile"];
+            rate_limit_attempts: components["schemas"]["ReportAttempt"][];
+            reminders: components["schemas"]["ReportReminder"][];
+            reservations: components["schemas"]["ReportReservation"][];
+            sessions: components["schemas"]["ReportSession"][];
+            sign_in_codes: components["schemas"]["ReportSignInCode"][];
+            surveys: components["schemas"]["ReportSurvey"][];
+            /** @description Tags (user groups) the account has */
+            tags: string[];
+        };
+        PrivacySearchResult: {
+            accounts: components["schemas"]["PrivacyAccount"][];
+            mentions: components["schemas"]["PrivacyMention"][];
+            /** @description More mentions matched than were returned */
+            more_mentions: boolean;
+        };
         /** @description System-wide profile settings (#35) */
         ProfileSettings: {
             /**
@@ -2544,6 +2651,170 @@ export interface components {
          * @enum {string}
          */
         ReminderSetting: "default" | "on" | "off";
+        /** @description A rate-limit counter row kept under the email or account id */
+        ReportAttempt: {
+            action: string;
+            /** Format: date-time */
+            attempted_at: string;
+        };
+        ReportAudit: {
+            /** @description The latest of them, newest first */
+            events: components["schemas"]["AuditEvent"][];
+            /**
+             * Format: int64
+             * @description Events by the person, by an admin acting as them, or about their account
+             */
+            total: number;
+        };
+        ReportBugReport: {
+            admin_notes?: string | null;
+            /** @description Page and app details sent with the report */
+            context: Record<string, never>;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: uuid */
+            id: string;
+            message: string;
+            reply_email?: string | null;
+            user_agent?: string | null;
+        };
+        ReportCalendarFeed: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_fetched_at?: string | null;
+        };
+        /** @description Someone else's booking that names this account's email as its contact */
+        ReportContactBooking: {
+            /** Format: uuid */
+            booker_id: string;
+            contact_email?: string | null;
+            contact_person?: string | null;
+            contact_phone?: string | null;
+            /** Format: date-time */
+            first_start?: string | null;
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
+        ReportFeedback: {
+            admin_notes?: string | null;
+            /** Format: date-time */
+            answered_at?: string | null;
+            /** Format: int32 */
+            attendee_count?: number | null;
+            comments?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            damage_description?: string | null;
+            /** Format: uuid */
+            id: string;
+            issue_description?: string | null;
+            /** Format: int32 */
+            rating?: number | null;
+            /** Format: uuid */
+            reservation_id: string;
+            /** Format: date-time */
+            start_time: string;
+        };
+        /** @description The account itself */
+        ReportProfile: {
+            /** Format: date-time */
+            created_at: string;
+            default_contact_email?: string | null;
+            default_contact_person?: string | null;
+            default_contact_phone?: string | null;
+            /** Format: date-time */
+            deleted_at?: string | null;
+            email: string;
+            /** @description The user's group (the main group, not a tag) */
+            group_name?: string | null;
+            /** Format: uuid */
+            id: string;
+            language: string;
+            name: string;
+            /** Format: date-time */
+            profile_reviewed_at?: string | null;
+            role: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ReportReminder: {
+            /** Format: uuid */
+            reservation_id: string;
+            /** Format: date-time */
+            sent_at: string;
+            /** Format: date-time */
+            start_time: string;
+        };
+        /** @description A booking made with the account, with every field that may hold personal data */
+        ReportReservation: {
+            admin_notes?: string | null;
+            cancel_reason?: string | null;
+            /** Format: date-time */
+            cancelled_at?: string | null;
+            contact_email?: string | null;
+            contact_person?: string | null;
+            contact_phone?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            deleted_at?: string | null;
+            description?: string | null;
+            /** @description The rich description as plain text */
+            description_text?: string | null;
+            /** Format: date-time */
+            first_start?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            last_end?: string | null;
+            message_to_admins?: string | null;
+            /** Format: int64 */
+            occurrence_count: number;
+            resources: string[];
+            rrule?: string | null;
+            /** @description `kuutar`, or `outlook` when imported from an Outlook calendar (copies exist there) */
+            source: string;
+            status: string;
+            title: string;
+        };
+        ReportSession: {
+            /** Format: date-time */
+            expires_at: string;
+            /** @description An admin acted as this user in the session */
+            impersonated: boolean;
+            ip?: string | null;
+            /** Format: date-time */
+            revoked_at?: string | null;
+            revoked_reason?: string | null;
+            /** Format: uuid */
+            session_id: string;
+            /** Format: date-time */
+            session_started_at: string;
+            user_agent?: string | null;
+        };
+        /** @description Sign-in codes sent to the email; the codes themselves are stored only as hashes */
+        ReportSignInCode: {
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** Format: date-time */
+            used_at?: string | null;
+        };
+        ReportSurvey: {
+            admin_notes?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            feedback?: string | null;
+            /** Format: uuid */
+            id: string;
+            outcome: string;
+            /** Format: int32 */
+            rating?: number | null;
+            suggestions?: string | null;
+        };
         RequestOtpPayload: {
             email: string;
         };
@@ -6046,6 +6317,80 @@ export interface operations {
                 content?: never;
             };
             /** @description No such person, or none the caller can look up */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    search: {
+        parameters: {
+            query: {
+                /** @description Part of a name, email or phone number, at least three characters */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accounts and other stored fields that contain the text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacySearchResult"];
+                };
+            };
+            /** @description The search is shorter than three characters */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Everything stored about the account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyReport"];
+                };
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such account */
             404: {
                 headers: {
                     [name: string]: unknown;

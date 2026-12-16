@@ -130,6 +130,14 @@ const BY_ROUTE: Record<string, AuditLabel> = {
 		key: "auditKatsoiHenkilonVarauksia",
 		fallback: "Katsoi henkilön varauksia",
 	},
+	"GET /privacy/search": {
+		key: "auditHakiHenkilotietoja",
+		fallback: "Haki henkilötietoja",
+	},
+	"GET /privacy/users/{id}": {
+		key: "auditKatsoiHenkilonKaikkiTiedot",
+		fallback: "Katsoi henkilön kaikki tallennetut tiedot",
+	},
 	"GET /audit": { key: "auditKatsoiLokia", fallback: "Katsoi tapahtumalokia" },
 	"GET /feedback/bug-reports": {
 		key: "auditKatsoiPalautteita",

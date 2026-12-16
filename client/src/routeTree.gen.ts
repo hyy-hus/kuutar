@@ -49,6 +49,8 @@ import { Route as AppAdminFeedbackIndexRouteImport } from './routes/_app/admin/f
 import { Route as AppAdminGroupsIndexRouteImport } from './routes/_app/admin/groups/index'
 import { Route as AppAdminGroupsIdRouteImport } from './routes/_app/admin/groups/$id'
 import { Route as AppAdminGroupsCreateRouteImport } from './routes/_app/admin/groups/create'
+import { Route as AppAdminPrivacyIndexRouteImport } from './routes/_app/admin/privacy/index'
+import { Route as AppAdminPrivacyIdRouteImport } from './routes/_app/admin/privacy/$id'
 import { Route as AppAdminRoundsIndexRouteImport } from './routes/_app/admin/rounds/index'
 import { Route as AppAdminRoundsIdRouteImport } from './routes/_app/admin/rounds/$id'
 import { Route as AppAdminRoundsCreateRouteImport } from './routes/_app/admin/rounds/create'
@@ -272,6 +274,16 @@ const AppAdminGroupsCreateRoute = AppAdminGroupsCreateRouteImport.update({
   path: '/groups/create',
   getParentRoute: () => AppAdminRoute,
 } as any)
+const AppAdminPrivacyIndexRoute = AppAdminPrivacyIndexRouteImport.update({
+  id: '/privacy/',
+  path: '/privacy/',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminPrivacyIdRoute = AppAdminPrivacyIdRouteImport.update({
+  id: '/privacy/$id',
+  path: '/privacy/$id',
+  getParentRoute: () => AppAdminRoute,
+} as any)
 const AppAdminRoundsIndexRoute = AppAdminRoundsIndexRouteImport.update({
   id: '/rounds/',
   path: '/rounds/',
@@ -420,6 +432,7 @@ export interface FileRoutesByFullPath {
   '/stats/': typeof AppStatsIndexRoute
   '/admin/groups/$id': typeof AppAdminGroupsIdRoute
   '/admin/groups/create': typeof AppAdminGroupsCreateRoute
+  '/admin/privacy/$id': typeof AppAdminPrivacyIdRoute
   '/admin/rounds/$id': typeof AppAdminRoundsIdRoute
   '/admin/rounds/create': typeof AppAdminRoundsCreateRoute
   '/admin/users/$id': typeof AppAdminUsersIdRoute
@@ -435,6 +448,7 @@ export interface FileRoutesByFullPath {
   '/admin/dashboard/': typeof AppAdminDashboardIndexRoute
   '/admin/feedback/': typeof AppAdminFeedbackIndexRoute
   '/admin/groups/': typeof AppAdminGroupsIndexRoute
+  '/admin/privacy/': typeof AppAdminPrivacyIndexRoute
   '/admin/rounds/': typeof AppAdminRoundsIndexRoute
   '/admin/users/': typeof AppAdminUsersIndexRoute
   '/admin/feedback/bugs/$id': typeof AppAdminFeedbackBugsIdRoute
@@ -481,6 +495,7 @@ export interface FileRoutesByTo {
   '/stats': typeof AppStatsIndexRoute
   '/admin/groups/$id': typeof AppAdminGroupsIdRoute
   '/admin/groups/create': typeof AppAdminGroupsCreateRoute
+  '/admin/privacy/$id': typeof AppAdminPrivacyIdRoute
   '/admin/rounds/$id': typeof AppAdminRoundsIdRoute
   '/admin/rounds/create': typeof AppAdminRoundsCreateRoute
   '/admin/users/$id': typeof AppAdminUsersIdRoute
@@ -496,6 +511,7 @@ export interface FileRoutesByTo {
   '/admin/dashboard': typeof AppAdminDashboardIndexRoute
   '/admin/feedback': typeof AppAdminFeedbackIndexRoute
   '/admin/groups': typeof AppAdminGroupsIndexRoute
+  '/admin/privacy': typeof AppAdminPrivacyIndexRoute
   '/admin/rounds': typeof AppAdminRoundsIndexRoute
   '/admin/users': typeof AppAdminUsersIndexRoute
   '/admin/feedback/bugs/$id': typeof AppAdminFeedbackBugsIdRoute
@@ -545,6 +561,7 @@ export interface FileRoutesById {
   '/_app/stats/': typeof AppStatsIndexRoute
   '/_app/admin/groups/$id': typeof AppAdminGroupsIdRoute
   '/_app/admin/groups/create': typeof AppAdminGroupsCreateRoute
+  '/_app/admin/privacy/$id': typeof AppAdminPrivacyIdRoute
   '/_app/admin/rounds/$id': typeof AppAdminRoundsIdRoute
   '/_app/admin/rounds/create': typeof AppAdminRoundsCreateRoute
   '/_app/admin/users/$id': typeof AppAdminUsersIdRoute
@@ -560,6 +577,7 @@ export interface FileRoutesById {
   '/_app/admin/dashboard/': typeof AppAdminDashboardIndexRoute
   '/_app/admin/feedback/': typeof AppAdminFeedbackIndexRoute
   '/_app/admin/groups/': typeof AppAdminGroupsIndexRoute
+  '/_app/admin/privacy/': typeof AppAdminPrivacyIndexRoute
   '/_app/admin/rounds/': typeof AppAdminRoundsIndexRoute
   '/_app/admin/users/': typeof AppAdminUsersIndexRoute
   '/_app/admin/feedback/bugs/$id': typeof AppAdminFeedbackBugsIdRoute
@@ -609,6 +627,7 @@ export interface FileRouteTypes {
     | '/stats/'
     | '/admin/groups/$id'
     | '/admin/groups/create'
+    | '/admin/privacy/$id'
     | '/admin/rounds/$id'
     | '/admin/rounds/create'
     | '/admin/users/$id'
@@ -624,6 +643,7 @@ export interface FileRouteTypes {
     | '/admin/dashboard/'
     | '/admin/feedback/'
     | '/admin/groups/'
+    | '/admin/privacy/'
     | '/admin/rounds/'
     | '/admin/users/'
     | '/admin/feedback/bugs/$id'
@@ -670,6 +690,7 @@ export interface FileRouteTypes {
     | '/stats'
     | '/admin/groups/$id'
     | '/admin/groups/create'
+    | '/admin/privacy/$id'
     | '/admin/rounds/$id'
     | '/admin/rounds/create'
     | '/admin/users/$id'
@@ -685,6 +706,7 @@ export interface FileRouteTypes {
     | '/admin/dashboard'
     | '/admin/feedback'
     | '/admin/groups'
+    | '/admin/privacy'
     | '/admin/rounds'
     | '/admin/users'
     | '/admin/feedback/bugs/$id'
@@ -733,6 +755,7 @@ export interface FileRouteTypes {
     | '/_app/stats/'
     | '/_app/admin/groups/$id'
     | '/_app/admin/groups/create'
+    | '/_app/admin/privacy/$id'
     | '/_app/admin/rounds/$id'
     | '/_app/admin/rounds/create'
     | '/_app/admin/users/$id'
@@ -748,6 +771,7 @@ export interface FileRouteTypes {
     | '/_app/admin/dashboard/'
     | '/_app/admin/feedback/'
     | '/_app/admin/groups/'
+    | '/_app/admin/privacy/'
     | '/_app/admin/rounds/'
     | '/_app/admin/users/'
     | '/_app/admin/feedback/bugs/$id'
@@ -1046,6 +1070,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminGroupsCreateRouteImport
       parentRoute: typeof AppAdminRoute
     }
+    '/_app/admin/privacy/': {
+      id: '/_app/admin/privacy/'
+      path: '/privacy'
+      fullPath: '/admin/privacy/'
+      preLoaderRoute: typeof AppAdminPrivacyIndexRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/privacy/$id': {
+      id: '/_app/admin/privacy/$id'
+      path: '/privacy/$id'
+      fullPath: '/admin/privacy/$id'
+      preLoaderRoute: typeof AppAdminPrivacyIdRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
     '/_app/admin/rounds/': {
       id: '/_app/admin/rounds/'
       path: '/rounds'
@@ -1206,6 +1244,7 @@ interface AppAdminRouteChildren {
   AppAdminIndexRoute: typeof AppAdminIndexRoute
   AppAdminGroupsIdRoute: typeof AppAdminGroupsIdRoute
   AppAdminGroupsCreateRoute: typeof AppAdminGroupsCreateRoute
+  AppAdminPrivacyIdRoute: typeof AppAdminPrivacyIdRoute
   AppAdminRoundsIdRoute: typeof AppAdminRoundsIdRoute
   AppAdminRoundsCreateRoute: typeof AppAdminRoundsCreateRoute
   AppAdminUsersIdRoute: typeof AppAdminUsersIdRoute
@@ -1214,6 +1253,7 @@ interface AppAdminRouteChildren {
   AppAdminDashboardIndexRoute: typeof AppAdminDashboardIndexRoute
   AppAdminFeedbackIndexRoute: typeof AppAdminFeedbackIndexRoute
   AppAdminGroupsIndexRoute: typeof AppAdminGroupsIndexRoute
+  AppAdminPrivacyIndexRoute: typeof AppAdminPrivacyIndexRoute
   AppAdminRoundsIndexRoute: typeof AppAdminRoundsIndexRoute
   AppAdminUsersIndexRoute: typeof AppAdminUsersIndexRoute
   AppAdminFeedbackBugsIdRoute: typeof AppAdminFeedbackBugsIdRoute
@@ -1235,6 +1275,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminIndexRoute: AppAdminIndexRoute,
   AppAdminGroupsIdRoute: AppAdminGroupsIdRoute,
   AppAdminGroupsCreateRoute: AppAdminGroupsCreateRoute,
+  AppAdminPrivacyIdRoute: AppAdminPrivacyIdRoute,
   AppAdminRoundsIdRoute: AppAdminRoundsIdRoute,
   AppAdminRoundsCreateRoute: AppAdminRoundsCreateRoute,
   AppAdminUsersIdRoute: AppAdminUsersIdRoute,
@@ -1243,6 +1284,7 @@ const AppAdminRouteChildren: AppAdminRouteChildren = {
   AppAdminDashboardIndexRoute: AppAdminDashboardIndexRoute,
   AppAdminFeedbackIndexRoute: AppAdminFeedbackIndexRoute,
   AppAdminGroupsIndexRoute: AppAdminGroupsIndexRoute,
+  AppAdminPrivacyIndexRoute: AppAdminPrivacyIndexRoute,
   AppAdminRoundsIndexRoute: AppAdminRoundsIndexRoute,
   AppAdminUsersIndexRoute: AppAdminUsersIndexRoute,
   AppAdminFeedbackBugsIdRoute: AppAdminFeedbackBugsIdRoute,

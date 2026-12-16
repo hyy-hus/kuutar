@@ -96,6 +96,7 @@ function AuditLogPage() {
 		["feedback", t("palaute", "Palaute")],
 		["settings", t("asetukset", "Asetukset")],
 		["audit", t("tapahtumaloki", "Tapahtumaloki")],
+		["privacy", t("henkilotiedot", "Henkilötiedot")],
 	];
 	const pages = data ? Math.max(1, Math.ceil(data.total / AUDIT_PAGE_SIZE)) : 1;
 	const filtered = Boolean(
