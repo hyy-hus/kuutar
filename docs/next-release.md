@@ -15,6 +15,8 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Korjattua
 
+- Kirjautumiskoodin pyytäminen ei enää jää jumiin "Lähetetään"-tilaan, vaikka koodi on jo tullut sähköpostiin. Koodin syöttökenttä avautuu heti. (#210)
+
 ## Huomioitavaa päivitettäessä
 
 - Varausmuistutukset ovat päivityksen jälkeen pois päältä, kunnes ylläpitäjä ottaa ne käyttöön yleisistä asetuksista. (#203)

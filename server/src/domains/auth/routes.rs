@@ -389,7 +389,14 @@ pub async fn request_otp(
         let raw_code = db::create_otp_code(&state.pool, &user.email).await?;
 
         if state.config.smtp_host.is_some() {
-            mail::send_otp_email(&state.config, &user.email, &raw_code).await?;
+            // Sent in the background: the reply does not wait for the mail server, which can be
+            // slow, and takes as long whether or not the account exists
+            let config = state.config.clone();
+            tokio::spawn(async move {
+                if let Err(err) = mail::send_otp_email(&config, &user.email, &raw_code).await {
+                    tracing::error!("Sign-in code email failed: {err}");
+                }
+            });
         } else {
             tracing::warn!(
                 "SMTP_HOST missing in config! Could not send OTP email to {}",
