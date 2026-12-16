@@ -1628,6 +1628,35 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         .await?;
 
     tx.commit().await.context("commit mock data")?;
+
+    // One account was anonymized (GDPR erasure) the real way: someone with answered booking
+    // feedback, so their past bookings and answers show under the placeholder name. Its
+    // address is then put back under the mock domain, which `reset` and the synthetic-data
+    // check go by; production gives `anonymized-<id>@anonymized.invalid`.
+    let erased: Uuid = sqlx::query_scalar(
+        "SELECT f.user_id FROM reservation_feedback f JOIN users u ON u.id = f.user_id \
+         WHERE f.answered_at IS NOT NULL AND u.role = 'user' AND u.deleted_at IS NULL \
+           AND u.email NOT IN ($1, $2) \
+         ORDER BY f.start_time, u.email LIMIT 1",
+    )
+    .bind(ADMIN_EMAIL)
+    .bind(USER_EMAIL)
+    .fetch_one(pool)
+    .await
+    .context("pick the account to anonymize")?;
+    let email: String = sqlx::query_scalar("SELECT email FROM users WHERE id = $1")
+        .bind(erased)
+        .fetch_one(pool)
+        .await?;
+    crate::domains::privacy::anonymize::anonymize(pool, erased, users[0].id, &email, now)
+        .await
+        .map_err(|e| anyhow::anyhow!("anonymize mock account: {e:?}"))?;
+    sqlx::query("UPDATE users SET email = $2 WHERE id = $1")
+        .bind(erased)
+        .bind(format!("anonymized-{erased}@{MOCK_DOMAIN}"))
+        .execute(pool)
+        .await?;
+
     Ok(summary)
 }
 

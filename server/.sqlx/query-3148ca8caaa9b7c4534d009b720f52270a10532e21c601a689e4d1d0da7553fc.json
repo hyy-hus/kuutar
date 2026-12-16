@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM otp_fails WHERE LOWER(email) = LOWER($1)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3148ca8caaa9b7c4534d009b720f52270a10532e21c601a689e4d1d0da7553fc"
+}

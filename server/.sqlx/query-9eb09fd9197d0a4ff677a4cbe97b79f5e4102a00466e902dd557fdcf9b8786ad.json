@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM auth_attempts WHERE LOWER(key) = LOWER($1) OR key = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9eb09fd9197d0a4ff677a4cbe97b79f5e4102a00466e902dd557fdcf9b8786ad"
+}

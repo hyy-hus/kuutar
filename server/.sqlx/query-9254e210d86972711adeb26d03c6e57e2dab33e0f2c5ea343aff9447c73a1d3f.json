@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT u.id, u.name, u.email, u.role::text AS \"role!\", u.language,\n            (SELECT g.name FROM groups g WHERE g.id = u.group_id) AS group_name,\n            u.default_contact_person, u.default_contact_email, u.default_contact_phone,\n            u.created_at, u.updated_at, u.deleted_at, u.profile_reviewed_at\n        FROM users u\n        WHERE u.id = $1\n        ",
+  "query": "\n        SELECT u.id, u.name, u.email, u.role::text AS \"role!\", u.language,\n            (SELECT g.name FROM groups g WHERE g.id = u.group_id) AS group_name,\n            u.default_contact_person, u.default_contact_email, u.default_contact_phone,\n            u.created_at, u.updated_at, u.deleted_at, u.anonymized_at, u.profile_reviewed_at\n        FROM users u\n        WHERE u.id = $1\n        ",
   "describe": {
     "columns": [
       {
@@ -127,6 +127,17 @@
       },
       {
         "ordinal": 12,
+        "name": "anonymized_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "anonymized_at"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
         "name": "profile_reviewed_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -155,8 +166,9 @@
       false,
       false,
       true,
+      true,
       true
     ]
   },
-  "hash": "eed137543db6d1daa44c3656ba7e09d83832d88965c7d3da7576d150b33b933b"
+  "hash": "9254e210d86972711adeb26d03c6e57e2dab33e0f2c5ea343aff9447c73a1d3f"
 }

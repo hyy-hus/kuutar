@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT r.id, r.title, r.source,\n            COALESCE(array_agg(o.id) FILTER (WHERE o.start_time > $2), '{}') AS \"ahead!\",\n            COUNT(*) FILTER (WHERE o.start_time <= $2) AS \"started!\"\n        FROM reservations r\n        JOIN occurrences o ON o.reservation_id = r.id\n        WHERE r.user_id = $1 AND r.deleted_at IS NULL AND r.status <> 'cancelled'\n        GROUP BY r.id\n        HAVING COUNT(*) FILTER (WHERE o.start_time > $2) > 0\n        ORDER BY MIN(o.start_time)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "source",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "ahead!",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "started!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "f39f005fd21e4a5d7c25c7015ac3f14f29e0f3c6269ba3105ec8df275aea75b7"
+}

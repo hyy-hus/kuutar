@@ -18,7 +18,7 @@ pub async fn search_accounts(
     Ok(sqlx::query_as!(
         PrivacyAccount,
         r#"
-        SELECT u.id, u.name, u.email, u.role::text AS "role!", u.deleted_at,
+        SELECT u.id, u.name, u.email, u.role::text AS "role!", u.deleted_at, u.anonymized_at,
             (SELECT COUNT(*) FROM reservations r WHERE r.user_id = u.id) AS "reservation_count!"
         FROM users u
         WHERE u.name ILIKE $1
@@ -133,7 +133,7 @@ pub async fn profile(pool: &PgPool, id: Uuid) -> Result<Option<ReportProfile>, A
         SELECT u.id, u.name, u.email, u.role::text AS "role!", u.language,
             (SELECT g.name FROM groups g WHERE g.id = u.group_id) AS group_name,
             u.default_contact_person, u.default_contact_email, u.default_contact_phone,
-            u.created_at, u.updated_at, u.deleted_at, u.profile_reviewed_at
+            u.created_at, u.updated_at, u.deleted_at, u.anonymized_at, u.profile_reviewed_at
         FROM users u
         WHERE u.id = $1
         "#,
