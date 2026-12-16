@@ -64,8 +64,12 @@ pub async fn list_highlights(
     State(auth_state): State<AuthState>,
     OptionalAuthUser(user): OptionalAuthUser,
 ) -> Result<Json<Vec<NewsSummary>>, AppError> {
-    let items =
-        db::list_highlights(&auth_state.pool, viewer(&auth_state, user.as_ref()).await?, HIGHLIGHT_LIMIT).await?;
+    let items = db::list_highlights(
+        &auth_state.pool,
+        viewer(&auth_state, user.as_ref()).await?,
+        HIGHLIGHT_LIMIT,
+    )
+    .await?;
     Ok(Json(items))
 }
 
@@ -85,7 +89,12 @@ pub async fn unread_count(
     State(auth_state): State<AuthState>,
     user: AuthUser,
 ) -> Result<Json<UnreadNewsCount>, AppError> {
-    let count = db::unread_count(&auth_state.pool, viewer(&auth_state, Some(&user)).await?, user.id).await?;
+    let count = db::unread_count(
+        &auth_state.pool,
+        viewer(&auth_state, Some(&user)).await?,
+        user.id,
+    )
+    .await?;
     Ok(Json(UnreadNewsCount { count }))
 }
 
@@ -105,7 +114,12 @@ pub async fn mark_all_read(
     State(auth_state): State<AuthState>,
     user: AuthUser,
 ) -> Result<StatusCode, AppError> {
-    db::mark_all_read(&auth_state.pool, viewer(&auth_state, Some(&user)).await?, user.id).await?;
+    db::mark_all_read(
+        &auth_state.pool,
+        viewer(&auth_state, Some(&user)).await?,
+        user.id,
+    )
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -126,7 +140,12 @@ pub async fn get_news(
     OptionalAuthUser(user): OptionalAuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<Json<News>, AppError> {
-    let item = db::find_by_id(&auth_state.pool, id, viewer(&auth_state, user.as_ref()).await?).await?;
+    let item = db::find_by_id(
+        &auth_state.pool,
+        id,
+        viewer(&auth_state, user.as_ref()).await?,
+    )
+    .await?;
     Ok(Json(item))
 }
 
@@ -149,7 +168,12 @@ pub async fn mark_read(
     user: AuthUser,
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, AppError> {
-    let item = db::find_by_id(&auth_state.pool, id, viewer(&auth_state, Some(&user)).await?).await?;
+    let item = db::find_by_id(
+        &auth_state.pool,
+        id,
+        viewer(&auth_state, Some(&user)).await?,
+    )
+    .await?;
     db::mark_read(&auth_state.pool, user.id, item.id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -178,7 +202,12 @@ pub async fn create_news(
     payload.normalize();
     payload.validate()?;
     let id = db::create(&auth_state.pool, payload, admin.id).await?;
-    let item = db::find_by_id(&auth_state.pool, id, viewer(&auth_state, Some(&admin)).await?).await?;
+    let item = db::find_by_id(
+        &auth_state.pool,
+        id,
+        viewer(&auth_state, Some(&admin)).await?,
+    )
+    .await?;
     Ok((StatusCode::CREATED, Json(item)))
 }
 
@@ -209,7 +238,12 @@ pub async fn update_news(
     payload.normalize();
     payload.validate()?;
     db::update(&auth_state.pool, id, payload).await?;
-    let item = db::find_by_id(&auth_state.pool, id, viewer(&auth_state, Some(&admin)).await?).await?;
+    let item = db::find_by_id(
+        &auth_state.pool,
+        id,
+        viewer(&auth_state, Some(&admin)).await?,
+    )
+    .await?;
     Ok(Json(item))
 }
 

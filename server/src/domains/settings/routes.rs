@@ -2,11 +2,14 @@ use axum::{Json, extract::State};
 
 use super::{
     db,
-    models::{BookingSettings, UpdateBookingSettings},
+    models::{BookingSettings, ProfileSettings, UpdateBookingSettings},
     window,
 };
 use crate::{
-    domains::auth::{AuthState, extractor::RequireAdmin},
+    domains::auth::{
+        AuthState,
+        extractor::{AuthUser, RequireAdmin},
+    },
     errors::AppError,
 };
 
@@ -55,4 +58,39 @@ pub async fn update_booking_settings(
         db::save_reminders_enabled(&state.pool, enabled).await?;
     }
     Ok(Json(current(&state).await?))
+}
+
+#[utoipa::path(
+    get,
+    path = "/settings/profile",
+    tag = "Settings",
+    security(("bearer_auth" = [])),
+    responses((status = 200, description = "System-wide profile settings", body = ProfileSettings))
+)]
+pub async fn get_profile_settings(
+    State(state): State<AuthState>,
+    _user: AuthUser,
+) -> Result<Json<ProfileSettings>, AppError> {
+    Ok(Json(db::profile_settings(&state.pool).await?))
+}
+
+#[utoipa::path(
+    put,
+    path = "/settings/profile",
+    tag = "Settings",
+    security(("bearer_auth" = [])),
+    request_body = ProfileSettings,
+    responses(
+        (status = 200, description = "Settings saved", body = ProfileSettings),
+        (status = 400, description = "Invalid interval"),
+        (status = 403, description = "Admin required")
+    )
+)]
+pub async fn update_profile_settings(
+    State(state): State<AuthState>,
+    RequireAdmin(_admin): RequireAdmin,
+    Json(payload): Json<ProfileSettings>,
+) -> Result<Json<ProfileSettings>, AppError> {
+    db::save_profile_settings(&state.pool, payload).await?;
+    Ok(Json(db::profile_settings(&state.pool).await?))
 }

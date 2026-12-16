@@ -8,7 +8,7 @@ pub async fn list_users(pool: &PgPool) -> Result<Vec<User>, AppError> {
     let users = sqlx::query_as!(
         User,
         r#"
-        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.created_at, u.updated_at
+        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.profile_reviewed_at, u.created_at, u.updated_at
         FROM users u
         WHERE u.deleted_at IS NULL
         ORDER BY u.name ASC, u.email ASC
@@ -31,7 +31,7 @@ where
     sqlx::query_as!(
         User,
         r#"
-        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.created_at, u.updated_at
+        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.profile_reviewed_at, u.created_at, u.updated_at
         FROM users u
         WHERE u.id = $1 AND u.deleted_at IS NULL
         "#,
@@ -127,6 +127,7 @@ pub async fn update_user(
     id: Uuid,
     payload: &UpdateUser,
     new_password_hash: Option<&str>,
+    mark_reviewed: bool,
 ) -> Result<User, AppError> {
     let mut tx = pool.begin().await?;
     let updated = sqlx::query!(
@@ -140,6 +141,7 @@ pub async fn update_user(
             default_contact_email = CASE WHEN $5::text IS NULL THEN default_contact_email ELSE NULLIF($5, '') END,
             default_contact_phone = CASE WHEN $6::text IS NULL THEN default_contact_phone ELSE NULLIF($6, '') END,
             language = COALESCE($7, language),
+            profile_reviewed_at = CASE WHEN $9 THEN NOW() ELSE profile_reviewed_at END,
             updated_at = NOW()
         WHERE id = $8 AND deleted_at IS NULL
         "#,
@@ -150,7 +152,8 @@ pub async fn update_user(
         payload.default_contact_email.as_ref().map(|e| e.to_lowercase()),
         payload.default_contact_phone,
         payload.language,
-        id
+        id,
+        mark_reviewed
     )
     .execute(&mut *tx)
     .await?
@@ -165,6 +168,21 @@ pub async fn update_user(
     tx.commit().await?;
 
     Ok(user)
+}
+
+/// Clears the user's last profile check, so they are asked to check it again
+pub async fn clear_profile_review(pool: &PgPool, id: Uuid) -> Result<(), AppError> {
+    let updated = sqlx::query!(
+        "UPDATE users SET profile_reviewed_at = NULL WHERE id = $1 AND deleted_at IS NULL",
+        id
+    )
+    .execute(pool)
+    .await?
+    .rows_affected();
+    if updated == 0 {
+        return Err(AppError::NotFound);
+    }
+    Ok(())
 }
 
 pub async fn delete_user(pool: &PgPool, id: Uuid) -> Result<(), AppError> {
@@ -328,6 +346,7 @@ mod tests {
                 language: None,
             },
             None,
+            false,
         )
         .await
         .expect("Failed to update user");
@@ -360,6 +379,7 @@ mod tests {
                 language: None,
             },
             None,
+            true,
         )
         .await
         .expect("Failed to update user");
@@ -372,6 +392,25 @@ mod tests {
         assert_eq!(updated.name, "New Name");
         assert_eq!(updated.email, "new@example.com");
         assert_eq!(updated.role, Role::User);
+
+        // New accounts start checked; an admin's edit leaves the check alone, the user's own
+        // save renews it
+        let created_check = created.profile_reviewed_at.expect("new account is checked");
+        assert_eq!(updated.profile_reviewed_at, Some(created_check));
+        assert!(cleared.profile_reviewed_at.unwrap() >= created_check);
+
+        clear_profile_review(&pool, created.id).await.unwrap();
+        assert_eq!(
+            get_user(&pool, created.id)
+                .await
+                .unwrap()
+                .profile_reviewed_at,
+            None
+        );
+        assert!(matches!(
+            clear_profile_review(&pool, Uuid::new_v4()).await,
+            Err(AppError::NotFound)
+        ));
     }
 
     #[sqlx::test]

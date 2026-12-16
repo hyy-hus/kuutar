@@ -1,5 +1,11 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Shield, ShieldAlert, Trash2, VenetianMask } from "lucide-react";
+import {
+	ClipboardCheck,
+	Shield,
+	ShieldAlert,
+	Trash2,
+	VenetianMask,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BackLink } from "#/components/BackLink";
@@ -17,8 +23,13 @@ import {
 	useRevokeUserSession,
 	useUserSessions,
 } from "#/hooks/useSessions";
-import { useDeleteUser, useUser } from "#/hooks/useUsers";
+import {
+	useDeleteUser,
+	useRequestProfileReview,
+	useUser,
+} from "#/hooks/useUsers";
 import { requireAdminGuard } from "#/utils/authGuard";
+import { useDateFormatter } from "#/utils/date";
 
 export const Route = createFileRoute("/_app/admin/users/$id")({
 	beforeLoad: async ({ context }) => {
@@ -37,6 +48,8 @@ function ViewUserPage() {
 		user?.group_ids.includes(g.id),
 	);
 	const deleteUser = useDeleteUser();
+	const requestReview = useRequestProfileReview();
+	const { formatDateOnly } = useDateFormatter();
 	const { data: sessions } = useUserSessions(id);
 	const revokeSession = useRevokeUserSession(id);
 	const revokeAllSessions = useRevokeAllUserSessions(id);
@@ -196,7 +209,31 @@ function ViewUserPage() {
 							? t("admin", "Ylläpitäjä")
 							: t("kyttj", "Käyttäjä")}
 					</dd>
+					<dt className="text-stone-600 dark:text-stone-400">
+						{t("tiedotTarkistettu", "Tiedot tarkistettu")}
+					</dt>
+					<dd>
+						{user.profile_reviewed_at
+							? formatDateOnly(user.profile_reviewed_at)
+							: t("eiTarkistettu", "Ei tarkistettu")}
+					</dd>
 				</dl>
+				{user.profile_reviewed_at && (
+					<Button
+						variant="outline"
+						size="sm"
+						onClick={() => requestReview.mutate(user.id)}
+						disabled={requestReview.isPending}
+					>
+						<ClipboardCheck size={16} aria-hidden="true" />
+						<span>
+							{t("pyydaTarkistamaanUudelleen", "Pyydä tarkistamaan tiedot")}
+						</span>
+					</Button>
+				)}
+				{requestReview.error && (
+					<Callout variant="danger">{requestReview.error.message}</Callout>
+				)}
 			</section>
 
 			<section className="space-y-3 rounded-md border border-stone-300 bg-stone-50 p-4 dark:border-stone-700 dark:bg-stone-900">

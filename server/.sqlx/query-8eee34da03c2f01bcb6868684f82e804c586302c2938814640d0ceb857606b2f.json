@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS \"group_ids!\", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS \"role: Role\", u.created_at, u.updated_at\n        FROM users u\n        WHERE u.id = $1 AND u.deleted_at IS NULL\n        ",
+  "query": "\n        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS \"group_ids!\", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS \"role: Role\", u.profile_reviewed_at, u.created_at, u.updated_at\n        FROM users u\n        WHERE u.deleted_at IS NULL\n        ORDER BY u.name ASC, u.email ASC\n        ",
   "describe": {
     "columns": [
       {
@@ -109,6 +109,17 @@
       },
       {
         "ordinal": 9,
+        "name": "profile_reviewed_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "profile_reviewed_at"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -119,7 +130,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 11,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -131,9 +142,7 @@
       }
     ],
     "parameters": {
-      "Left": [
-        "Uuid"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
@@ -145,9 +154,10 @@
       true,
       false,
       false,
+      true,
       false,
       false
     ]
   },
-  "hash": "dafdf695328134dc3d67e669c9a6102e1c5efb6c0e3d75734ce574a7d3a178fa"
+  "hash": "8eee34da03c2f01bcb6868684f82e804c586302c2938814640d0ceb857606b2f"
 }

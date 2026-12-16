@@ -1335,6 +1335,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_profile_settings"];
+        put: operations["update_profile_settings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/stats": {
         parameters: {
             query?: never;
@@ -1398,6 +1414,22 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["update_user"];
+        trace?: never;
+    };
+    "/users/{id}/profile-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["request_profile_review"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/users/{id}/sessions": {
@@ -2127,6 +2159,11 @@ export interface components {
              *     who decide all of them, and for everyone else)
              */
             moderated_resource_ids: string[];
+            /**
+             * @description The user has to check their profile before using the app. Never true while an admin
+             *     acts as the user.
+             */
+            profile_review_due: boolean;
         };
         /** @description Who moderates a resource or a collection directly */
         Moderators: {
@@ -2354,6 +2391,15 @@ export interface components {
             subject?: {
                 [key: string]: string;
             } | null;
+        };
+        /** @description System-wide profile settings (#35) */
+        ProfileSettings: {
+            /**
+             * Format: int32
+             * @description Users check their profile when the last check is older than this many days (1–3650);
+             *     null turns the check off
+             */
+            review_interval_days?: number | null;
         };
         RefreshPayload: {
             refresh_token: string;
@@ -3165,6 +3211,11 @@ export interface components {
             /** @description Preferred language code (`fi`, `sv` or `en`), used for emails. */
             language: string;
             name: string;
+            /**
+             * Format: date-time
+             * @description When the user last checked and confirmed their profile; null if never
+             */
+            profile_reviewed_at?: string | null;
             role: components["schemas"]["Role"];
             /** Format: date-time */
             updated_at: string;
@@ -7339,6 +7390,64 @@ export interface operations {
             };
         };
     };
+    get_profile_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description System-wide profile settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSettings"];
+                };
+            };
+        };
+    };
+    update_profile_settings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileSettings"];
+            };
+        };
+        responses: {
+            /** @description Settings saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileSettings"];
+                };
+            };
+            /** @description Invalid interval */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_stats: {
         parameters: {
             query?: {
@@ -7603,6 +7712,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["User"];
                 };
+            };
+            /** @description User not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    request_profile_review: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The user is asked to check their profile at their next visit */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description User not found */
             404: {

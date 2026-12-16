@@ -20,6 +20,7 @@ use crate::{
             routes::to_session_info,
         },
         email_templates::notify,
+        settings::db as settings_db,
     },
     errors::AppError,
 };
@@ -85,10 +86,16 @@ async fn me_response(
     let viewer = crate::domains::moderation::Viewer::load(&state.pool, Some(auth_user)).await?;
     let mut moderated_resource_ids: Vec<_> = viewer.moderated.into_iter().collect();
     moderated_resource_ids.sort();
+    // An admin acting as the user is never stopped by the user's profile check
+    let profile_review_due = impersonator.is_none()
+        && settings_db::profile_settings(&state.pool)
+            .await?
+            .review_due(user.profile_reviewed_at, chrono::Utc::now());
     Ok(MeResponse {
         user,
         impersonator,
         moderated_resource_ids,
+        profile_review_due,
     })
 }
 
@@ -178,11 +185,13 @@ pub async fn update_me(
         None => None,
     };
 
+    // Saving your own profile counts as checking it; an admin acting as you does not
     let user = db::update_user(
         &state.pool,
         auth_user.id,
         &payload,
         new_password_hash.as_deref(),
+        auth_user.impersonator_id.is_none(),
     )
     .await?;
 
@@ -219,13 +228,41 @@ pub async fn update_user(
         None => None,
     };
 
-    let user = db::update_user(&state.pool, id, &payload, new_password_hash.as_deref()).await?;
+    let user = db::update_user(
+        &state.pool,
+        id,
+        &payload,
+        new_password_hash.as_deref(),
+        false,
+    )
+    .await?;
 
     // A password reset ends all of the user's sessions
     if new_password_hash.is_some() {
         auth_db::revoke_all_sessions(&state.pool, id, "password", None).await?;
     }
     Ok(Json(user))
+}
+
+#[utoipa::path(
+    post,
+    path = "/users/{id}/profile-review",
+    tag = "Users",
+    security(("bearer_auth" = [])),
+    params(("id" = Uuid, Path, description = "User ID")),
+    responses(
+        (status = 204, description = "The user is asked to check their profile at their next visit"),
+        (status = 403, description = "Admin required"),
+        (status = 404, description = "User not found")
+    )
+)]
+pub async fn request_profile_review(
+    State(state): State<AuthState>,
+    RequireAdmin(_admin): RequireAdmin,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AppError> {
+    db::clear_profile_review(&state.pool, id).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[utoipa::path(

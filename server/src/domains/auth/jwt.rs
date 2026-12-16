@@ -32,14 +32,7 @@ pub fn encode_jwt(
     secret: &str,
     expiration_seconds: u64,
 ) -> Result<String, AppError> {
-    encode_jwt_for_session(
-        user_id,
-        role,
-        None,
-        None,
-        secret,
-        expiration_seconds,
-    )
+    encode_jwt_for_session(user_id, role, None, None, secret, expiration_seconds)
 }
 
 /// Like `encode_jwt`, but ties the token to a session so clients can tell which one is current,
@@ -96,8 +89,8 @@ mod tests {
         let user_id = Uuid::new_v4();
         let role = Role::Admin;
 
-        let token = encode_jwt(user_id, role, TEST_SECRET, 900)
-            .expect("Encoding JWT should succeed");
+        let token =
+            encode_jwt(user_id, role, TEST_SECRET, 900).expect("Encoding JWT should succeed");
 
         let claims = decode_jwt(&token, TEST_SECRET).expect("Decoding JWT should succeed");
 
@@ -121,8 +114,7 @@ mod tests {
         assert_eq!(decode_jwt(&token, TEST_SECRET).unwrap().sid, Some(sid));
 
         // A token without a session claim still decodes
-        let legacy =
-            encode_jwt(Uuid::new_v4(), Role::User, TEST_SECRET, 900).unwrap();
+        let legacy = encode_jwt(Uuid::new_v4(), Role::User, TEST_SECRET, 900).unwrap();
         let claims = decode_jwt(&legacy, TEST_SECRET).unwrap();
         assert_eq!(claims.sid, None);
         assert_eq!(claims.act, None);
@@ -147,8 +139,8 @@ mod tests {
     fn test_decode_jwt_wrong_secret() {
         let user_id = Uuid::new_v4();
 
-        let token = encode_jwt(user_id, Role::User, TEST_SECRET, 900)
-            .expect("Encoding JWT should succeed");
+        let token =
+            encode_jwt(user_id, Role::User, TEST_SECRET, 900).expect("Encoding JWT should succeed");
 
         let result = decode_jwt(&token, "wrong-secret-key-12345");
         assert!(matches!(result, Err(AppError::Unauthorized(_))));

@@ -156,6 +156,30 @@ export function useUpdateMe() {
 	});
 }
 
+/** Asks a user to check their profile again at their next visit (#35) */
+export function useRequestProfileReview() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (id: string) => {
+			const { error } = await api.POST("/users/{id}/profile-review", {
+				params: { path: { id } },
+			});
+			if (error)
+				throw new Error(
+					i18next.t(
+						"tarkistuspyyntoEpaonnistui",
+						"Tarkistuspyynnön lähettäminen epäonnistui.",
+					),
+				);
+		},
+		onSuccess: (_data, id) => {
+			queryClient.invalidateQueries({ queryKey: userKeys.detail(id) });
+			queryClient.invalidateQueries({ queryKey: userKeys.lists() });
+			queryClient.invalidateQueries({ queryKey: authKeys.me() });
+		},
+	});
+}
+
 export function useDeleteUser() {
 	const queryClient = useQueryClient();
 

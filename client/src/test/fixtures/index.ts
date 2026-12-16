@@ -10,6 +10,7 @@ type Reservation = components["schemas"]["Reservation"];
 type News = components["schemas"]["News"];
 type Round = components["schemas"]["Round"];
 type FeedbackStats = components["schemas"]["FeedbackStats"];
+type Me = components["schemas"]["MeResponse"];
 
 const NOW = "2026-11-11T09:00:00.000Z";
 
@@ -57,6 +58,31 @@ export function makeReservation(
 		]),
 		status: "confirmed",
 		source: "kuutar",
+		created_at: NOW,
+		updated_at: NOW,
+		...overrides,
+	};
+}
+
+/** The signed-in user (`/users/me`): a fictional member with default contact details */
+export function makeMe(overrides: Partial<Me> = {}): Me {
+	const first = faker.person.firstName();
+	const last = faker.person.lastName();
+	const email = `${first}.${last}@example.test`.toLowerCase();
+	return {
+		id: faker.string.uuid(),
+		name: `${first} ${last}`,
+		email,
+		role: "user",
+		language: "fi",
+		group_ids: [],
+		default_contact_person: `${first} ${last}`,
+		default_contact_email: email,
+		default_contact_phone: "+358 40 555 0101",
+		profile_reviewed_at: NOW,
+		profile_review_due: false,
+		moderated_resource_ids: [],
+		impersonator: null,
 		created_at: NOW,
 		updated_at: NOW,
 		...overrides,
