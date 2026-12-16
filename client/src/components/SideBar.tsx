@@ -21,6 +21,7 @@ import {
 	ShieldAlert,
 	SlidersHorizontal,
 	User,
+	UserSearch,
 	Users,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -204,6 +205,12 @@ export function SideBar({
 					to: "/admin/audit",
 					label: t("tapahtumaloki", "Tapahtumaloki"),
 					icon: ScrollText,
+					access: "admin",
+				},
+				{
+					to: "/admin/privacy",
+					label: t("henkilotiedot", "Henkilötiedot"),
+					icon: UserSearch,
 					access: "admin",
 				},
 				{

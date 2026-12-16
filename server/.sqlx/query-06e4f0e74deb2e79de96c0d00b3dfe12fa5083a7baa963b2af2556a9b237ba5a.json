@@ -1,0 +1,211 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT r.id, r.title, r.description,\n            (SELECT string_agg(t #>> '{}', ' ')\n             FROM jsonb_path_query(r.description_rich, 'strict $.**.text') t)\n                AS description_text,\n            r.message_to_admins, r.admin_notes,\n            r.contact_person::text AS contact_person, r.contact_email::text AS contact_email,\n            r.contact_phone::text AS contact_phone,\n            r.status::text AS \"status!\", r.source, r.rrule,\n            COALESCE((SELECT array_agg(DISTINCT rs.name ORDER BY rs.name)\n                      FROM occurrences o JOIN resources rs ON rs.id = o.resource_id\n                      WHERE o.reservation_id = r.id), '{}') AS \"resources!\",\n            (SELECT COUNT(DISTINCT o.start_time) FROM occurrences o\n             WHERE o.reservation_id = r.id) AS \"occurrence_count!\",\n            (SELECT MIN(o.start_time) FROM occurrences o WHERE o.reservation_id = r.id)\n                AS first_start,\n            (SELECT MAX(o.end_time) FROM occurrences o WHERE o.reservation_id = r.id)\n                AS last_end,\n            r.cancelled_at, r.cancel_reason, r.created_at, r.deleted_at\n        FROM reservations r\n        WHERE r.user_id = $1\n        ORDER BY first_start DESC NULLS LAST, r.created_at DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "title",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "title"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "description",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "description"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "description_text",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "message_to_admins",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "message_to_admins"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "admin_notes",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "admin_notes"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "contact_person",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "contact_email",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 8,
+        "name": "contact_phone",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 9,
+        "name": "status!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "source",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "source"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "rrule",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "rrule"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "resources!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 13,
+        "name": "occurrence_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 14,
+        "name": "first_start",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 15,
+        "name": "last_end",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 16,
+        "name": "cancelled_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "cancelled_at"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "cancel_reason",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "cancel_reason"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "deleted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "reservations",
+            "name": "deleted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      null,
+      true,
+      true,
+      null,
+      null,
+      null,
+      null,
+      false,
+      true,
+      null,
+      null,
+      null,
+      null,
+      true,
+      true,
+      false,
+      true
+    ]
+  },
+  "hash": "06e4f0e74deb2e79de96c0d00b3dfe12fa5083a7baa963b2af2556a9b237ba5a"
+}

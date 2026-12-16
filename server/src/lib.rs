@@ -12,7 +12,7 @@ use domains::{
     audit,
     auth::{self, AuthState},
     calendar, collections, contracts, email_templates, feedback, groups, news, outlook_sync,
-    people, reservable_blocks, reservations, resources, restrictions, rounds, settings, stats,
+    people, privacy, reservable_blocks, reservations, resources, restrictions, rounds, settings, stats,
 };
 use openapi::ApiDoc;
 use serde::Serialize;
@@ -65,6 +65,7 @@ pub fn app(pool: PgPool, config: Config) -> Router {
         .nest("/news", news::router(auth_state.clone()))
         .nest("/feedback", feedback::router(auth_state.clone()))
         .nest("/people", people::router(auth_state.clone()))
+        .nest("/privacy", privacy::router(auth_state.clone()))
         .nest("/reservations", reservations::router(auth_state.clone()))
         .nest("/contracts", contracts::router(auth_state.clone()))
         .nest(

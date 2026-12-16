@@ -13,6 +13,7 @@ use crate::domains::moderation;
 use crate::domains::news;
 use crate::domains::outlook_sync;
 use crate::domains::people;
+use crate::domains::privacy;
 use crate::domains::reservable_blocks;
 use crate::domains::reservations;
 use crate::domains::resources;
@@ -142,6 +143,8 @@ impl Modify for SecurityAddon {
         people::routes::search_people,
         people::routes::get_person,
         people::routes::list_person_reservations,
+        privacy::routes::search,
+        privacy::routes::report,
         reservations::routes::get_reservation,
         reservations::routes::create_reservation,
         reservations::routes::check_reservation_conflicts,
@@ -273,6 +276,23 @@ impl Modify for SecurityAddon {
             reservations::past::PastBooking,
             reservations::past::PastBookingPage,
             people::models::Person,
+            privacy::models::PrivacySearchResult,
+            privacy::models::PrivacyAccount,
+            privacy::models::PrivacyMention,
+            privacy::models::MentionSource,
+            privacy::models::PrivacyReport,
+            privacy::models::ReportProfile,
+            privacy::models::ReportReservation,
+            privacy::models::ReportContactBooking,
+            privacy::models::ReportFeedback,
+            privacy::models::ReportSurvey,
+            privacy::models::ReportBugReport,
+            privacy::models::ReportReminder,
+            privacy::models::ReportSession,
+            privacy::models::ReportCalendarFeed,
+            privacy::models::ReportSignInCode,
+            privacy::models::ReportAttempt,
+            privacy::models::ReportAudit,
             reservations::models::CreateReservationPayload,
             reservations::models::CreateOccurrencePayload,
             reservations::models::UpdateReservationPayload,
@@ -363,6 +383,7 @@ impl Modify for SecurityAddon {
         (name = "Contracts", description = "Contract document management endpoints"),
         (name = "Email templates", description = "Editable notification email templates"),
         (name = "People", description = "Finding a person and their upcoming bookings"),
+        (name = "Privacy", description = "Finding everything stored about a person (GDPR)"),
         (name = "Feedback", description = "Bug reports, satisfaction surveys and other feedback from users"),
         (name = "Stats", description = "System statistics and usage analytics endpoints")
     ),

@@ -182,6 +182,21 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     assert!(multi > 0, "no user in several groups");
     assert_eq!(none, 1);
 
+    // Person data search (GDPR): a removed account that still has bookings, and bookings
+    // whose contact is another account's person
+    let (removed_with_bookings, contact_of_other): (i64, i64) = sqlx::query_as(
+        "SELECT \
+           (SELECT COUNT(*) FROM users u WHERE u.deleted_at IS NOT NULL \
+              AND EXISTS (SELECT 1 FROM reservations r WHERE r.user_id = u.id)), \
+           (SELECT COUNT(*) FROM reservations r JOIN users o \
+              ON LOWER(o.email) = LOWER(r.contact_email) AND o.id <> r.user_id)",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(removed_with_bookings, 1);
+    assert!(contact_of_other >= 1, "no booking with another account as its contact");
+
     // News covers every visibility level, a draft, a scheduled item and both highlight states,
     // and the dev user has unread news.
     assert_eq!(s.news, 12);

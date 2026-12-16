@@ -1,0 +1,67 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH fields (source, id, field, text, reservation_id, user_id, created_at) AS (\n            SELECT 'reservation', r.id, f.field, f.text, r.id, r.user_id, r.created_at\n            FROM reservations r\n            CROSS JOIN LATERAL (VALUES\n                ('title', r.title),\n                ('description', r.description),\n                ('description_rich', (\n                    SELECT string_agg(t #>> '{}', ' ')\n                    FROM jsonb_path_query(r.description_rich, 'strict $.**.text') t)),\n                ('message_to_admins', r.message_to_admins),\n                ('admin_notes', r.admin_notes),\n                ('cancel_reason', r.cancel_reason),\n                ('contact_person', r.contact_person::text),\n                ('contact_email', r.contact_email::text),\n                ('contact_phone', r.contact_phone::text)\n            ) AS f (field, text)\n            UNION ALL\n            SELECT 'reservation_feedback', rf.id, f.field, f.text, rf.reservation_id,\n                rf.user_id, rf.created_at\n            FROM reservation_feedback rf\n            CROSS JOIN LATERAL (VALUES\n                ('issue_description', rf.issue_description),\n                ('damage_description', rf.damage_description),\n                ('comments', rf.comments),\n                ('admin_notes', rf.admin_notes)\n            ) AS f (field, text)\n            UNION ALL\n            SELECT 'survey_response', s.id, f.field, f.text, NULL::uuid, s.user_id, s.created_at\n            FROM survey_responses s\n            CROSS JOIN LATERAL (VALUES\n                ('feedback', s.feedback),\n                ('suggestions', s.suggestions),\n                ('admin_notes', s.admin_notes)\n            ) AS f (field, text)\n            UNION ALL\n            SELECT 'bug_report', b.id, f.field, f.text, NULL::uuid, b.user_id, b.created_at\n            FROM bug_reports b\n            CROSS JOIN LATERAL (VALUES\n                ('message', b.message),\n                ('reply_email', b.reply_email),\n                ('context', b.context::text),\n                ('admin_notes', b.admin_notes)\n            ) AS f (field, text)\n            UNION ALL\n            SELECT 'outlook_sync_log', o.id, f.field, f.text, o.reservation_id, NULL::uuid,\n                o.created_at\n            FROM outlook_sync_log o\n            CROSS JOIN LATERAL (VALUES\n                ('subject', o.subject),\n                ('detail', o.detail)\n            ) AS f (field, text)\n        )\n        SELECT source AS \"source!\", id AS \"id!\", field AS \"field!\",\n            left(text, $3) AS \"text!\", reservation_id, user_id, created_at AS \"created_at!\"\n        FROM fields\n        WHERE text ILIKE $1\n        ORDER BY created_at DESC, id, field\n        LIMIT $2\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "source!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "field!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "text!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "reservation_id",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Int8",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ba5b3a7ef79bd704a5bc5ae5f2e8d83098ed7ceebca9ef48502a832c8eaac76a"
+}

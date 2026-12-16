@@ -10,6 +10,7 @@ pub mod moderation;
 pub mod news;
 pub mod outlook_sync;
 pub mod people;
+pub mod privacy;
 pub mod reservable_blocks;
 pub mod reservations;
 pub mod resources;

@@ -5,6 +5,7 @@ import {
 	Shield,
 	ShieldAlert,
 	Trash2,
+	UserSearch,
 	VenetianMask,
 } from "lucide-react";
 import { useState } from "react";
@@ -154,6 +155,12 @@ function ViewUserPage() {
 						<Link to="/admin/audit" search={{ person: user.id }}>
 							<ScrollText size={16} aria-hidden="true" />
 							<span>{t("naytaTapahtumat", "Näytä tapahtumat")}</span>
+						</Link>
+					</Button>
+					<Button variant="outline" asChild>
+						<Link to="/admin/privacy/$id" params={{ id: user.id }}>
+							<UserSearch size={16} aria-hidden="true" />
+							<span>{t("naytaHenkilotiedot", "Näytä henkilötiedot")}</span>
 						</Link>
 					</Button>
 					<Button variant="outline" asChild>

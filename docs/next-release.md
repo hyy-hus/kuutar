@@ -10,6 +10,7 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 - Varausasetukset-sivu on nyt nimeltään Yleiset asetukset. (#205)
 - Kalenterilinkki: omat varaukset voi tilata kalenterisovellukseen (esimerkiksi Google, Apple tai Outlook) Omat tiedot -sivun salaisella linkillä. Kalenterissa näkyvät vahvistetut ja odottavat varaukset, ja se päivittyy itsestään. Linkin voi vaihtaa uuteen, jolloin vanha lakkaa toimimasta. Varauksen sivulla on lisäksi Lisää kalenteriin -painike, joka lataa varauksen ajat kalenteritiedostona. (#206)
 - Tapahtumaloki: ylläpitäjät näkevät Ylläpito-valikon Tapahtumaloki-sivulta, kuka teki muutoksia, kirjautui tai yritti kirjautua ja katsoi henkilötietoja, milloin ja mistä IP-osoitteesta. Lokin voi rajata henkilön, kohteen, aikavälin ja epäonnistuneiden pyyntöjen mukaan, ja käyttäjän sivulta pääsee suoraan hänen tapahtumiinsa. Ylläpitäjän toiminnat toisena käyttäjänä näkyvät molempien nimillä. Lähetetyistä tiedoista tallennetaan vain kenttien nimet, ei arvoja. (#32)
+- Henkilötiedot: ylläpitäjät voivat hakea Ylläpito-valikon Henkilötiedot-sivulta nimellä, sähköpostilla tai puhelinnumerolla kaiken, mitä henkilöstä on tallennettu: käyttäjätilit (myös poistetut) sekä maininnat muiden varauksissa, palautteissa ja vikailmoituksissa. Henkilön kaikki tiedot voi ladata JSON-tiedostona vastaukseksi tietopyyntöön. Haut ja katselut tallentuvat tapahtumalokiin. (#208)
 
 ## Korjattua
 
