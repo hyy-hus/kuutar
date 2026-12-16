@@ -272,6 +272,7 @@ pub struct Summary {
     pub survey_responses: usize,
     pub reservation_feedback: usize,
     pub reminders: usize,
+    pub audit_events: usize,
 }
 
 /// SplitMix64. Small, deterministic and independent of the `rand` crate's API.
@@ -457,6 +458,10 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
         }
         q.execute(&mut *tx).await?;
     }
+    // Audit events keep no link to their users; the mock ones come from 192.0.2.0/24
+    sqlx::query("DELETE FROM audit_events WHERE ip LIKE '192.0.2.%'")
+        .execute(&mut *tx)
+        .await?;
     // Survey answers outlive their user (as anonymous), so remove them before the users
     sqlx::query(
         "DELETE FROM survey_responses WHERE user_id IN (SELECT id FROM users WHERE email LIKE $1)",
@@ -1604,9 +1609,221 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
     summary.reservation_feedback =
         seed_reservation_feedback(&mut tx, &mut rng, &users, now, prod).await?;
     summary.reminders = seed_reminders(&mut tx, now).await?;
+    summary.audit_events = seed_audit_events(&mut tx, &mut rng, &users, now, prod).await?;
 
     tx.commit().await.context("commit mock data")?;
     Ok(summary)
+}
+
+/// Audit log (#32) of the last four months: sign-ins (some failed), profile and booking
+/// changes, admins reading people's details and one impersonation. Addresses are from the
+/// documentation range 192.0.2.0/24, which `reset` uses to find them.
+async fn seed_audit_events(
+    tx: &mut Transaction<'_, Postgres>,
+    rng: &mut Rng,
+    users: &[UserRec],
+    now: Dt,
+    prod: bool,
+) -> Result<usize> {
+    const AGENTS: [&str; 3] = [
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1",
+        "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
+    ];
+    let user_ids: Vec<Uuid> = users.iter().map(|u| u.id).collect();
+    let admins: Vec<Uuid> = users.iter().filter(|u| u.admin).map(|u| u.id).collect();
+    let bookings: Vec<(Uuid, Uuid)> = sqlx::query_as(
+        "SELECT id, user_id FROM reservations WHERE user_id = ANY($1) ORDER BY created_at, id",
+    )
+    .bind(&user_ids)
+    .fetch_all(&mut **tx)
+    .await?;
+
+    struct Ev {
+        at: Dt,
+        actor: Option<Uuid>,
+        impersonator: Option<Uuid>,
+        method: &'static str,
+        route: &'static str,
+        target: Option<(&'static str, String)>,
+        status: i16,
+        fields: &'static [&'static str],
+    }
+    let total = if prod { 400 } else { 60 };
+    let mut events = vec![];
+    for i in 0..total {
+        let at = now - Duration::minutes(rng.range(5, 120 * 24 * 60));
+        let user = *rng.pick(&user_ids);
+        let admin = *rng.pick(&admins);
+        let booking = (!bookings.is_empty()).then(|| *rng.pick(&bookings));
+        let ev = match rng.below(100) {
+            0..=34 => Ev {
+                at,
+                actor: Some(user),
+                impersonator: None,
+                method: "POST",
+                route: "/auth/login",
+                target: None,
+                status: 200,
+                fields: &["email", "password"],
+            },
+            35..=39 => Ev {
+                at,
+                actor: None,
+                impersonator: None,
+                method: "POST",
+                route: "/auth/login",
+                target: Some(("users", user.to_string())),
+                status: 401,
+                fields: &["email", "password"],
+            },
+            40..=49 => Ev {
+                at,
+                actor: Some(user),
+                impersonator: None,
+                method: "PATCH",
+                route: "/users/me",
+                target: None,
+                status: 200,
+                fields: &[
+                    "default_contact_email",
+                    "default_contact_person",
+                    "default_contact_phone",
+                    "email",
+                    "language",
+                    "name",
+                ],
+            },
+            50..=64 => match booking {
+                Some((id, owner)) => Ev {
+                    at,
+                    actor: Some(owner),
+                    impersonator: None,
+                    method: "POST",
+                    route: "/reservations",
+                    target: Some(("reservations", id.to_string())),
+                    status: 201,
+                    fields: &[
+                        "contact_email",
+                        "contact_person",
+                        "contact_phone",
+                        "occurrences",
+                        "title",
+                    ],
+                },
+                None => continue,
+            },
+            65..=72 => match booking {
+                Some((id, _)) => Ev {
+                    at,
+                    actor: Some(admin),
+                    impersonator: None,
+                    method: "PATCH",
+                    route: "/reservations/{id}",
+                    target: Some(("reservations", id.to_string())),
+                    status: 200,
+                    fields: &["status"],
+                },
+                None => continue,
+            },
+            73..=77 => match booking {
+                Some((id, owner)) => Ev {
+                    at,
+                    actor: Some(owner),
+                    impersonator: None,
+                    method: "POST",
+                    route: "/reservations/{id}/cancel",
+                    target: Some(("reservations", id.to_string())),
+                    status: 200,
+                    fields: &["reason"],
+                },
+                None => continue,
+            },
+            78..=89 => Ev {
+                at,
+                actor: Some(admin),
+                impersonator: None,
+                method: "GET",
+                route: "/users/{id}",
+                target: Some(("users", user.to_string())),
+                status: 200,
+                fields: &[],
+            },
+            90..=95 => Ev {
+                at,
+                actor: Some(admin),
+                impersonator: None,
+                method: "GET",
+                route: "/people/{id}",
+                target: Some(("people", user.to_string())),
+                status: 200,
+                fields: &[],
+            },
+            _ => Ev {
+                at,
+                actor: Some(admin),
+                impersonator: None,
+                method: "PATCH",
+                route: "/users/{id}",
+                target: Some(("users", user.to_string())),
+                status: 200,
+                fields: &["group_ids"],
+            },
+        };
+        events.push((i, ev));
+    }
+    // One admin helped a user by acting as them for a moment
+    if let (Some(&admin), Some(user)) = (admins.first(), users.get(5)) {
+        let at = now - Duration::days(9) - Duration::hours(3);
+        events.push((
+            total,
+            Ev {
+                at,
+                actor: Some(admin),
+                impersonator: None,
+                method: "POST",
+                route: "/auth/impersonate/{user_id}",
+                target: Some(("users", user.id.to_string())),
+                status: 200,
+                fields: &[],
+            },
+        ));
+        events.push((
+            total + 1,
+            Ev {
+                at: at + Duration::minutes(4),
+                actor: Some(user.id),
+                impersonator: Some(admin),
+                method: "PATCH",
+                route: "/users/me",
+                target: None,
+                status: 200,
+                fields: &["default_contact_phone"],
+            },
+        ));
+    }
+
+    for (i, ev) in &events {
+        sqlx::query(
+            "INSERT INTO audit_events (at, actor_id, impersonator_id, method, route, target_type, \
+             target_id, status, ip, user_agent, fields) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)",
+        )
+        .bind(ev.at)
+        .bind(ev.actor)
+        .bind(ev.impersonator)
+        .bind(ev.method)
+        .bind(ev.route)
+        .bind(ev.target.as_ref().map(|t| t.0))
+        .bind(ev.target.as_ref().map(|t| t.1.clone()))
+        .bind(ev.status)
+        .bind(format!("192.0.2.{}", 10 + i % 200))
+        .bind(AGENTS[i % AGENTS.len()])
+        .bind(ev.fields.iter().map(|f| f.to_string()).collect::<Vec<_>>())
+        .execute(&mut **tx)
+        .await?;
+    }
+    Ok(events.len())
 }
 
 /// Reminders already sent for the bookings of the last three days, as the scheduler would have

@@ -55,6 +55,21 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     assert_eq!(tokens, feeds, "calendar feed tokens repeat");
     assert_eq!(dev_feed, 1, "the dev user has no calendar feed");
 
+    // Audit log (#32): some events, none past the retention, a failed sign-in and an
+    // impersonated change
+    let (events, too_old, failed, impersonated): (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), COUNT(*) FILTER (WHERE at < now() - interval '365 days'), \
+            COUNT(*) FILTER (WHERE status >= 400), \
+            COUNT(*) FILTER (WHERE impersonator_id IS NOT NULL) \
+         FROM audit_events WHERE ip LIKE '192.0.2.%'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(events >= 30, "too few audit events");
+    assert_eq!(too_old, 0, "audit events older than the retention");
+    assert!(failed >= 1 && impersonated >= 1);
+
     // All statuses and a recurring, an outlook and a round reservation are present.
     for status in ["pending", "confirmed", "cancelled"] {
         let n: i64 = sqlx::query_scalar(
