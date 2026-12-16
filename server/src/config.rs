@@ -121,6 +121,21 @@ pub struct Config {
     #[arg(long, env = "OUTLOOK_FALLBACK_USER_EMAIL")]
     pub outlook_fallback_user_email: Option<String>,
 
+    // --- Delivery statuses from Scaleway Transactional Email (optional; off without the key) ---
+    /// Secret key of an API key that may read the project's transactional emails
+    #[arg(long, env = "TEM_SECRET_KEY")]
+    pub tem_secret_key: Option<String>,
+
+    /// Project whose emails are read
+    #[arg(long, env = "TEM_PROJECT_ID")]
+    pub tem_project_id: Option<String>,
+
+    #[arg(long, env = "TEM_REGION", default_value = "fr-par")]
+    pub tem_region: String,
+
+    #[arg(long, env = "TEM_API_URL", default_value = "https://api.scaleway.com")]
+    pub tem_api_url: String,
+
     // --- S3 / Scaleway Object Storage Configuration ---
     #[arg(long, env = "S3_BUCKET_NAME")]
     pub s3_bucket_name: String,
@@ -149,5 +164,10 @@ impl Config {
             && self.graph_client_id.is_some()
             && self.graph_client_secret.is_some()
             && self.graph_intake_mailbox.is_some()
+    }
+
+    /// True when delivery statuses can be read from the mail service
+    pub fn tem_enabled(&self) -> bool {
+        self.tem_secret_key.is_some() && self.tem_project_id.is_some()
     }
 }

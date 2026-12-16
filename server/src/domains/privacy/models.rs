@@ -190,6 +190,24 @@ pub struct ReportReminder {
     pub sent_at: DateTime<Utc>,
 }
 
+/// An email sent to the account or to its address (latest 50)
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ReportEmail {
+    pub sent_at: DateTime<Utc>,
+    pub kind: String,
+    pub recipient: String,
+    pub subject: String,
+    pub status: String,
+    pub delivered_at: Option<DateTime<Utc>>,
+    pub details: Option<String>,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+pub struct ReportEmails {
+    pub total: i64,
+    pub latest: Vec<ReportEmail>,
+}
+
 #[derive(Debug, Serialize, ToSchema)]
 pub struct ReportSession {
     pub session_id: Uuid,
@@ -247,6 +265,8 @@ pub struct PrivacyReport {
     pub surveys: Vec<ReportSurvey>,
     pub bug_reports: Vec<ReportBugReport>,
     pub reminders: Vec<ReportReminder>,
+    /// Emails sent to the account or to its address
+    pub emails: ReportEmails,
     pub news_read_count: i64,
     pub calendar_feed: Option<ReportCalendarFeed>,
     pub sessions: Vec<ReportSession>,

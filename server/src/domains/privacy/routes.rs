@@ -9,8 +9,8 @@ use uuid::Uuid;
 use super::{
     anonymize, db,
     models::{
-        AnonymizePayload, AnonymizeResult, ClearFieldPayload, MAX_ACCOUNTS, MAX_MENTIONS, MIN_QUERY_CHARS, PrivacyReport, PrivacySearchQuery,
-        PrivacySearchResult, ReportAudit,
+        AnonymizePayload, AnonymizeResult, ClearFieldPayload, MAX_ACCOUNTS, MAX_MENTIONS,
+        MIN_QUERY_CHARS, PrivacyReport, PrivacySearchQuery, PrivacySearchResult, ReportAudit,
     },
 };
 use crate::{
@@ -95,6 +95,7 @@ pub async fn report(
         surveys: db::surveys(pool, id).await?,
         bug_reports: db::bug_reports(pool, id).await?,
         reminders: db::reminders(pool, id).await?,
+        emails: db::emails(pool, id, &email).await?,
         news_read_count: db::news_read_count(pool, id).await?,
         calendar_feed: db::calendar_feed(pool, id).await?,
         sessions: db::sessions(pool, id).await?,
@@ -130,8 +131,14 @@ pub async fn anonymize_user(
     Path(id): Path<Uuid>,
     Json(payload): Json<AnonymizePayload>,
 ) -> Result<Json<AnonymizeResult>, AppError> {
-    let result =
-        anonymize::anonymize(&state.pool, id, admin.id, &payload.confirm_email, Utc::now()).await?;
+    let result = anonymize::anonymize(
+        &state.pool,
+        id,
+        admin.id,
+        &payload.confirm_email,
+        Utc::now(),
+    )
+    .await?;
     tracing::info!(
         user_id = %id,
         cancelled = result.cancelled_bookings,

@@ -11,8 +11,9 @@ use config::Config;
 use domains::{
     audit,
     auth::{self, AuthState},
-    calendar, collections, contracts, email_templates, feedback, groups, news, outlook_sync,
-    people, privacy, reservable_blocks, reservations, resources, restrictions, rounds, settings, stats,
+    calendar, collections, contracts, email_log, email_templates, feedback, groups, news,
+    outlook_sync, people, privacy, reservable_blocks, reservations, resources, restrictions,
+    rounds, settings, stats,
 };
 use openapi::ApiDoc;
 use serde::Serialize;
@@ -81,6 +82,7 @@ pub fn app(pool: PgPool, config: Config) -> Router {
         .nest("/rounds", rounds::router(auth_state.clone()))
         .nest("/settings", settings::router(auth_state.clone()))
         .nest("/outlook-sync", outlook_sync::router(auth_state.clone()))
+        .nest("/email", email_log::router(auth_state.clone()))
         .nest("/stats", stats::router(auth_state.clone()))
         // After routing, so the audit log sees the matched route pattern
         .route_layer(axum::middleware::from_fn_with_state(

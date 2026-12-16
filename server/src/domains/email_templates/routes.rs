@@ -16,13 +16,11 @@ use super::{
 use crate::{
     domains::{
         auth::{AuthState, extractor::RequireAdmin},
+        email_log,
         users::db as users_db,
     },
     errors::AppError,
-    utils::{
-        lang::{DEFAULT_LANGUAGE, normalize_language},
-        mail,
-    },
+    utils::lang::{DEFAULT_LANGUAGE, normalize_language},
 };
 
 #[utoipa::path(
@@ -174,8 +172,15 @@ pub async fn send_test(
     let (subject, rendered) = render_preview(&state, key, payload).await?;
     let recipient = users_db::get_user(&state.pool, admin.id).await?;
 
-    mail::send_email(
+    let meta = email_log::Outgoing {
+        kind: "template_test",
+        user_id: Some(admin.id),
+        reservation_id: None,
+    };
+    email_log::send(
+        &state.pool,
         &state.config,
+        meta,
         &recipient.email,
         None,
         &format!("[Testi] {subject}"),

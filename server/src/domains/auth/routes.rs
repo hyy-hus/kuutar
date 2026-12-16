@@ -1,4 +1,3 @@
-use crate::utils::mail;
 use axum::{
     Json,
     extract::{Path, State},
@@ -20,6 +19,7 @@ use crate::{
     config::Config,
     domains::{
         auth::models::{RequestOtpPayload, VerifyOtpPayload},
+        email_log,
         email_templates::notify,
         users::models::Role,
     },
@@ -391,9 +391,11 @@ pub async fn request_otp(
         if state.config.smtp_host.is_some() {
             // Sent in the background: the reply does not wait for the mail server, which can be
             // slow, and takes as long whether or not the account exists
-            let config = state.config.clone();
+            let (pool, config) = (state.pool.clone(), state.config.clone());
             tokio::spawn(async move {
-                if let Err(err) = mail::send_otp_email(&config, &user.email, &raw_code).await {
+                let sent =
+                    email_log::send_sign_in_code(&pool, &config, user.id, &user.email, &raw_code);
+                if let Err(err) = sent.await {
                     tracing::error!("Sign-in code email failed: {err}");
                 }
             });

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM email_log WHERE user_id = $1 OR recipient = LOWER($2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8e83894fcf24f6182c519ae839f18dac3993479f57375d71c5ccde77f4f9326e"
+}

@@ -273,6 +273,7 @@ pub struct Summary {
     pub reservation_feedback: usize,
     pub reminders: usize,
     pub audit_events: usize,
+    pub email_log: usize,
 }
 
 /// SplitMix64. Small, deterministic and independent of the `rand` crate's API.
@@ -458,6 +459,11 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
         }
         q.execute(&mut *tx).await?;
     }
+    // Every mock email went to a mock address
+    sqlx::query("DELETE FROM email_log WHERE recipient LIKE $1")
+        .bind(format!("%{MOCK_DOMAIN}"))
+        .execute(&mut *tx)
+        .await?;
     // Audit events keep no link to their users; the mock ones come from 192.0.2.0/24
     sqlx::query("DELETE FROM audit_events WHERE ip LIKE '192.0.2.%'")
         .execute(&mut *tx)
@@ -1618,6 +1624,7 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         seed_reservation_feedback(&mut tx, &mut rng, &users, now, prod).await?;
     summary.reminders = seed_reminders(&mut tx, now).await?;
     summary.audit_events = seed_audit_events(&mut tx, &mut rng, &users, now, prod).await?;
+    summary.email_log = seed_email_log(&mut tx, &mut rng, now).await?;
 
     // One account was removed (soft-deleted) a month ago; its bookings and answers remain,
     // as they do in production, for the person data search
@@ -1658,6 +1665,241 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         .await?;
 
     Ok(summary)
+}
+
+/// Sent emails of the last four months and what the mail service said about them: booking
+/// emails to the booker (contacts copied in), reminders, feedback requests and sign-in codes.
+/// Most arrive within seconds; the last few hours' are still pending, one address no longer
+/// exists, and one domain (hidas.example.test) delivers slowly.
+async fn seed_email_log(
+    tx: &mut Transaction<'_, Postgres>,
+    rng: &mut Rng,
+    now: Dt,
+) -> Result<usize> {
+    const DEAD: &str = "vanha.osoite@example.test";
+    const SLOW: [&str; 3] = [
+        "sihteeri@hidas.example.test",
+        "puheenjohtaja@hidas.example.test",
+        "tilat@hidas.example.test",
+    ];
+    // (reservation, booker, booker email, contact email, status, first start, title)
+    let bookings: Vec<(Uuid, Uuid, String, Option<String>, String, Dt, String)> = sqlx::query_as(
+        r#"
+        SELECT r.id, r.user_id, u.email, r.contact_email, r.status::text, min(o.start_time), r.title
+        FROM reservations r
+        JOIN users u ON u.id = r.user_id AND u.email LIKE $1
+        JOIN occurrences o ON o.reservation_id = r.id
+        WHERE r.source = 'kuutar'
+        GROUP BY r.id, u.email
+        HAVING min(o.start_time) > $2 - interval '110 days' AND min(o.start_time) < $2 + interval '30 days'
+        ORDER BY min(o.start_time), r.id
+        "#,
+    )
+    .bind(format!("%@{MOCK_DOMAIN}"))
+    .bind(now)
+    .fetch_all(&mut **tx)
+    .await?;
+
+    struct Row {
+        kind: &'static str,
+        recipient: String,
+        role: &'static str,
+        subject: String,
+        user_id: Option<Uuid>,
+        reservation_id: Option<Uuid>,
+        sent_at: Dt,
+    }
+    let mut rows = Vec::new();
+    for (i, (id, user_id, email, contact, status, start, title)) in bookings.iter().enumerate() {
+        let created = (*start - Duration::days(rng.range(3, 25)))
+            .min(now - Duration::hours(rng.range(1, 120)));
+        let mut push = |kind: &'static str, subject: String, sent_at: Dt, rng: &mut Rng| {
+            if sent_at > now {
+                return;
+            }
+            rows.push(Row {
+                kind,
+                recipient: email.clone(),
+                role: "to",
+                subject: subject.clone(),
+                user_id: Some(*user_id),
+                reservation_id: Some(*id),
+                sent_at,
+            });
+            // Contacts are copied in on booking emails; a few copies go to the dead address
+            // or to the slow domain
+            let copy = match contact.as_deref() {
+                Some(c) if !c.eq_ignore_ascii_case(email) && kind.starts_with("reservation_") => {
+                    Some(if i % 41 == 7 {
+                        DEAD.to_string()
+                    } else if i % 13 == 5 {
+                        rng.pick(&SLOW).to_string()
+                    } else {
+                        c.to_lowercase()
+                    })
+                }
+                _ => None,
+            };
+            if let Some(cc) = copy.filter(|_| {
+                !matches!(
+                    kind,
+                    "reservation_reminder" | "reservation_feedback_request"
+                )
+            }) {
+                rows.push(Row {
+                    kind,
+                    recipient: cc,
+                    role: "cc",
+                    subject,
+                    user_id: Some(*user_id),
+                    reservation_id: Some(*id),
+                    sent_at,
+                });
+            }
+        };
+        push(
+            "reservation_created",
+            format!("Varaus vastaanotettu: {title}"),
+            created,
+            rng,
+        );
+        let decided = created + Duration::hours(rng.range(1, 40));
+        match status.as_str() {
+            "confirmed" => {
+                push(
+                    "reservation_confirmed",
+                    format!("Varaus vahvistettu: {title}"),
+                    decided,
+                    rng,
+                );
+                push(
+                    "reservation_reminder",
+                    format!("Muistutus: {title}"),
+                    *start - Duration::hours(14),
+                    rng,
+                );
+                push(
+                    "reservation_feedback_request",
+                    format!("Miten varaus meni? {title}"),
+                    *start + Duration::hours(20),
+                    rng,
+                );
+            }
+            "cancelled" => push(
+                "reservation_cancelled",
+                format!("Varaus peruttu: {title}"),
+                decided,
+                rng,
+            ),
+            _ => {}
+        }
+    }
+    // Sign-in codes, a few a day
+    let emails: Vec<(Uuid, String)> =
+        sqlx::query_as("SELECT id, email FROM users WHERE email LIKE $1 ORDER BY email")
+            .bind(format!("%@{MOCK_DOMAIN}"))
+            .fetch_all(&mut **tx)
+            .await?;
+    for day in 0..60 {
+        for _ in 0..rng.range(1, 5) {
+            let (user_id, email) = rng.pick(&emails).clone();
+            rows.push(Row {
+                kind: "sign_in_code",
+                recipient: email,
+                role: "to",
+                subject: "Kirjautumiskoodisi - Varauskalenteri".to_string(),
+                user_id: Some(user_id),
+                reservation_id: None,
+                sent_at: now - Duration::days(day) - Duration::minutes(rng.range(30, 600)),
+            });
+        }
+    }
+
+    // The dead address and the slow domain are always there, whatever the dataset's size, and
+    // recent enough for the default 30 days
+    for (n, (id, user_id, _, _, _, start, title)) in bookings.iter().rev().take(4).enumerate() {
+        let recipient = if n == 0 { DEAD } else { SLOW[n - 1] };
+        if rows.iter().filter(|r| r.recipient == recipient).count() >= 2 {
+            continue;
+        }
+        rows.push(Row {
+            kind: "reservation_created",
+            recipient: recipient.to_string(),
+            role: "cc",
+            subject: format!("Varaus vastaanotettu: {title}"),
+            user_id: Some(*user_id),
+            reservation_id: Some(*id),
+            sent_at: (*start - Duration::days(5)).min(now - Duration::days(1)),
+        });
+    }
+    // One code just now, still waiting for its outcome
+    if let Some((user_id, email)) = emails.first().cloned() {
+        rows.push(Row {
+            kind: "sign_in_code",
+            recipient: email,
+            role: "to",
+            subject: "Kirjautumiskoodisi - Varauskalenteri".to_string(),
+            user_id: Some(user_id),
+            reservation_id: None,
+            sent_at: now - Duration::minutes(20),
+        });
+    }
+
+    let mut unknown_seen = false;
+    for (i, row) in rows.iter().enumerate() {
+        let age = now - row.sent_at;
+        let (status, delivered_at, details): (&str, Option<Dt>, Option<&str>) =
+            if row.recipient == DEAD {
+                (
+                    "failed",
+                    None,
+                    Some("553 5.3.0 <vanha.osoite@example.test>... No such user"),
+                )
+            } else if age < Duration::hours(6) {
+                ("accepted", None, None)
+            } else if row.recipient.ends_with("@hidas.example.test") {
+                let delay = Duration::minutes(rng.range(18, 240));
+                ("delivered", Some(row.sent_at + delay), Some("250 2.0.0 Ok"))
+            } else if age > Duration::days(14) && (i % 60 == 30 || !unknown_seen) {
+                // The mail service no longer knew it when asked
+                unknown_seen = true;
+                ("unknown", None, None)
+            } else {
+                let delay = if rng.chance(5) {
+                    Duration::seconds(rng.range(120, 540))
+                } else {
+                    Duration::seconds(rng.range(1, 25))
+                };
+                ("delivered", Some(row.sent_at + delay), Some("250 2.0.0 Ok"))
+            };
+        sqlx::query(
+            r#"
+            INSERT INTO email_log
+                (kind, recipient, role, subject, user_id, reservation_id, sent_at, status,
+                 delivered_at, details, checked_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10,
+                    CASE WHEN $8 = 'accepted' THEN NULL ELSE $11::timestamptz END)
+            "#,
+        )
+        .bind(row.kind)
+        .bind(&row.recipient)
+        .bind(row.role)
+        .bind(&row.subject)
+        .bind(row.user_id)
+        .bind(row.reservation_id)
+        .bind(row.sent_at)
+        .bind(status)
+        .bind(delivered_at)
+        .bind(details)
+        .bind(now - Duration::hours(3))
+        .execute(&mut **tx)
+        .await?;
+    }
+    sqlx::query("UPDATE email_sync_state SET synced_at = $1, last_error = NULL")
+        .bind(now - Duration::hours(3))
+        .execute(&mut **tx)
+        .await?;
+    Ok(rows.len())
 }
 
 /// Audit log (#32) of the last four months: sign-ins (some failed), profile and booking

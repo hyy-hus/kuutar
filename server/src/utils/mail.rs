@@ -69,8 +69,10 @@ pub fn is_undeliverable(email: &str) -> bool {
     }
 }
 
-/// Sends one message with HTML and plain-text alternatives. Undeliverable recipients
-/// ([`is_undeliverable`]) are skipped, and an undeliverable cc is dropped.
+/// Sends one message with HTML and plain-text alternatives and returns the mail server's
+/// reply to it, or `None` when nothing was sent. Undeliverable recipients
+/// ([`is_undeliverable`]) are skipped, and an undeliverable cc is dropped. Use
+/// [`crate::domains::email_log::send`], which also records what was sent.
 pub async fn send_email(
     config: &Config,
     to_email: &str,
@@ -78,7 +80,7 @@ pub async fn send_email(
     subject: &str,
     html: String,
     text: String,
-) -> Result<(), AppError> {
+) -> Result<Option<String>, AppError> {
     let invalid = |what: &str, e: &dyn std::fmt::Display| {
         tracing::error!("Invalid {what} for email: {e}");
         AppError::InternalServerError("Sähköpostin lähetys epäonnistui.".to_string())
@@ -86,7 +88,7 @@ pub async fn send_email(
 
     if is_undeliverable(to_email) {
         tracing::info!("Not sending \"{subject}\" to an undeliverable address");
-        return Ok(());
+        return Ok(None);
     }
     let cc_email = cc_email.filter(|cc| !is_undeliverable(cc));
 
@@ -106,18 +108,20 @@ pub async fn send_email(
         .multipart(MultiPart::alternative_plain_html(text, html))
         .map_err(|e| invalid("message", &e))?;
 
-    deliver(&build_transport(config)?, message, SESSION_TIMEOUT).await
+    deliver(&build_transport(config)?, message, SESSION_TIMEOUT)
+        .await
+        .map(Some)
 }
 
-/// Sends `message`, giving up after `limit`
+/// Sends `message`, giving up after `limit`, and returns the server's reply
 async fn deliver(
     transport: &AsyncSmtpTransport<Tokio1Executor>,
     message: Message,
     limit: Duration,
-) -> Result<(), AppError> {
+) -> Result<String, AppError> {
     let failed = || AppError::InternalServerError("Sähköpostin lähetys epäonnistui.".to_string());
     match tokio::time::timeout(limit, transport.send(message)).await {
-        Ok(Ok(_)) => Ok(()),
+        Ok(Ok(response)) => Ok(response.message().collect::<Vec<_>>().join(" ")),
         Ok(Err(e)) => {
             tracing::error!("SMTP send error: {e}");
             Err(failed())
@@ -133,23 +137,16 @@ async fn deliver(
     }
 }
 
-pub async fn send_otp_email(
-    config: &Config,
-    to_email: &str,
-    otp_code: &str,
-) -> Result<(), AppError> {
+/// The sign-in code email: subject, HTML and plain text
+pub fn otp_message(otp_code: &str) -> (&'static str, String, String) {
     let text = format!(
         "Kirjautumiskoodisi: {otp_code}\n\nKoodi on voimassa 10 minuuttia. Jos et pyytänyt tätä koodia, voit jättää tämän viestin huomiotta."
     );
-    send_email(
-        config,
-        to_email,
-        None,
+    (
         "Kirjautumiskoodisi - Varauskalenteri",
         otp_html(otp_code),
         text,
     )
-    .await
 }
 
 #[cfg(test)]

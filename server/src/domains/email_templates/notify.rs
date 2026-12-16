@@ -12,12 +12,13 @@ use super::{
 };
 use crate::{
     config::Config,
+    domains::email_log,
     domains::reservations::{
         db as reservations_db,
         models::{Occurrence, ReservationStatus, ReservationWithOccurrences},
     },
     errors::AppError,
-    utils::{lang::normalize_language, mail},
+    utils::lang::normalize_language,
 };
 
 /// Queues a notification for a reservation without delaying or failing the request.
@@ -70,7 +71,8 @@ async fn send_reservation_email(
         .map(str::trim)
         .filter(|cc| !cc.is_empty() && !cc.eq_ignore_ascii_case(&recipient.email));
 
-    deliver(pool, config, key, lang, &recipient.email, cc, &vars).await
+    let about = (Some(reservation.reservation.user_id), Some(reservation_id));
+    deliver(pool, config, key, lang, &recipient.email, cc, &vars, about).await
 }
 
 /// Queues the welcome email for a newly created user without blocking the request.
@@ -116,6 +118,7 @@ async fn send_welcome_email(pool: &PgPool, config: &Config, user_id: Uuid) -> Re
         &user.email,
         None,
         &vars,
+        (Some(user_id), None),
     )
     .await
 }
@@ -130,7 +133,7 @@ pub async fn send_feedback_request(
 ) -> Result<(), AppError> {
     let request = sqlx::query!(
         r#"
-        SELECT f.reservation_id, f.start_time, r.title,
+        SELECT f.reservation_id, f.start_time, r.title, u.id AS "user_id!",
                u.name AS "user_name!", u.email AS "email!", u.language AS "language!"
         FROM reservation_feedback f
         JOIN reservations r ON r.id = f.reservation_id
@@ -170,6 +173,7 @@ pub async fn send_feedback_request(
         &request.email,
         None,
         &vars,
+        (Some(request.user_id), Some(request.reservation_id)),
     )
     .await
 }
@@ -185,7 +189,7 @@ pub async fn send_reminder(
 ) -> Result<(), AppError> {
     let booking = sqlx::query!(
         r#"
-        SELECT r.title, u.name, u.email, u.language
+        SELECT r.title, u.id AS user_id, u.name, u.email, u.language
         FROM reservations r
         JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
         WHERE r.id = $1
@@ -218,6 +222,7 @@ pub async fn send_reminder(
         &booking.email,
         None,
         &vars,
+        (Some(booking.user_id), Some(reservation_id)),
     )
     .await
 }
@@ -262,6 +267,7 @@ async fn booking_occurrences(
 }
 
 /// Renders the stored (or default) template for `lang` and sends it.
+#[allow(clippy::too_many_arguments)]
 async fn deliver(
     pool: &PgPool,
     config: &Config,
@@ -270,6 +276,7 @@ async fn deliver(
     to: &str,
     cc: Option<&str>,
     vars: &Variables,
+    about: (Option<Uuid>, Option<Uuid>),
 ) -> Result<(), AppError> {
     let template = db::get(pool, key).await?;
     let (subject, body) = db::pick_language(&template, lang)
@@ -277,8 +284,16 @@ async fn deliver(
 
     let rendered = render::render(&body, vars);
 
-    mail::send_email(
+    let (user_id, reservation_id) = about;
+    let meta = email_log::Outgoing {
+        kind: key.as_str(),
+        user_id,
+        reservation_id,
+    };
+    email_log::send(
+        pool,
         config,
+        meta,
         to,
         cc,
         &render::substitute(&subject, vars),
