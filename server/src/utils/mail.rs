@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use crate::config::{Config, SmtpTls};
 use crate::errors::AppError;
 use lettre::{
@@ -5,6 +7,12 @@ use lettre::{
     message::{Mailbox, MultiPart},
     transport::smtp::authentication::Credentials,
 };
+
+/// The longest one SMTP session may take, from connecting to the closing QUIT. lettre's own
+/// timeout only covers connecting: after the message has been accepted it waits for the reply to
+/// QUIT without a limit, and when the server stalls there, the caller would wait forever although
+/// the message is already on its way.
+const SESSION_TIMEOUT: Duration = Duration::from_secs(30);
 
 fn otp_html(otp_code: &str) -> String {
     format!(
@@ -38,7 +46,8 @@ fn build_transport(config: &Config) -> Result<AsyncSmtpTransport<Tokio1Executor>
         tracing::error!("SMTP transport error: {e}");
         AppError::InternalServerError("Sähköpostipalvelun asetukset ovat virheelliset.".to_string())
     })?
-    .port(config.smtp_port);
+    .port(config.smtp_port)
+    .timeout(Some(SESSION_TIMEOUT));
 
     let builder = match (&config.smtp_username, &config.smtp_password) {
         (Some(user), Some(pass)) => {
@@ -97,12 +106,31 @@ pub async fn send_email(
         .multipart(MultiPart::alternative_plain_html(text, html))
         .map_err(|e| invalid("message", &e))?;
 
-    build_transport(config)?.send(message).await.map_err(|e| {
-        tracing::error!("SMTP send error: {e}");
-        AppError::InternalServerError("Sähköpostin lähetys epäonnistui.".to_string())
-    })?;
+    deliver(&build_transport(config)?, message, SESSION_TIMEOUT).await
+}
 
-    Ok(())
+/// Sends `message`, giving up after `limit`
+async fn deliver(
+    transport: &AsyncSmtpTransport<Tokio1Executor>,
+    message: Message,
+    limit: Duration,
+) -> Result<(), AppError> {
+    let failed = || AppError::InternalServerError("Sähköpostin lähetys epäonnistui.".to_string());
+    match tokio::time::timeout(limit, transport.send(message)).await {
+        Ok(Ok(_)) => Ok(()),
+        Ok(Err(e)) => {
+            tracing::error!("SMTP send error: {e}");
+            Err(failed())
+        }
+        Err(_) => {
+            // Most often the server stalled after accepting the message, so it may still arrive
+            tracing::error!(
+                "SMTP session did not finish in {} s; the message may have been sent",
+                limit.as_secs()
+            );
+            Err(failed())
+        }
+    }
 }
 
 pub async fn send_otp_email(
@@ -126,7 +154,66 @@ pub async fn send_otp_email(
 
 #[cfg(test)]
 mod tests {
-    use super::is_undeliverable;
+    use super::*;
+    use tokio::{
+        io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+        net::TcpListener,
+    };
+
+    /// A plain SMTP server that accepts the message and then never answers QUIT, as the
+    /// production server sometimes does
+    async fn stalling_server() -> u16 {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let (read, mut write) = socket.into_split();
+            let mut lines = BufReader::new(read).lines();
+            write.write_all(b"220 test ESMTP\r\n").await.unwrap();
+            let mut in_data = false;
+            while let Ok(Some(line)) = lines.next_line().await {
+                let reply: &[u8] = if in_data {
+                    if line != "." {
+                        continue;
+                    }
+                    in_data = false;
+                    b"250 queued\r\n"
+                } else if line.starts_with("EHLO") {
+                    b"250 test\r\n"
+                } else if line == "DATA" {
+                    in_data = true;
+                    b"354 go ahead\r\n"
+                } else if line == "QUIT" {
+                    // Stall: keep the connection open without a reply
+                    std::future::pending::<()>().await;
+                    unreachable!()
+                } else {
+                    b"250 ok\r\n"
+                };
+                write.write_all(reply).await.unwrap();
+            }
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn a_stalled_session_is_given_up() {
+        let port = stalling_server().await;
+        let transport = AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous("127.0.0.1")
+            .port(port)
+            .build();
+        let message = Message::builder()
+            .from("Kuutar <noreply@example.test>".parse().unwrap())
+            .to("someone@example.test".parse().unwrap())
+            .subject("Test")
+            .body("Hello".to_string())
+            .unwrap();
+
+        let started = std::time::Instant::now();
+        let result = deliver(&transport, message, Duration::from_millis(500)).await;
+        assert!(result.is_err());
+        assert!(started.elapsed() < Duration::from_secs(5));
+    }
 
     #[test]
     fn invalid_domain_is_undeliverable() {
