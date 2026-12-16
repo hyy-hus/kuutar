@@ -9,6 +9,7 @@ use axum::http::{Method, header};
 use axum::{Json, Router, response::IntoResponse, routing::get};
 use config::Config;
 use domains::{
+    audit,
     auth::{self, AuthState},
     calendar, collections, contracts, email_templates, feedback, groups, news, outlook_sync,
     people, reservable_blocks, reservations, resources, restrictions, rounds, settings, stats,
@@ -55,6 +56,7 @@ pub fn app(pool: PgPool, config: Config) -> Router {
                 move || health_check(app_name)
             }),
         )
+        .nest("/audit", audit::router(auth_state.clone()))
         .nest("/auth", auth::router(auth_state.clone()))
         .nest("/users", users::router(auth_state.clone()))
         .nest("/groups", groups::router(auth_state.clone()))
@@ -78,7 +80,12 @@ pub fn app(pool: PgPool, config: Config) -> Router {
         .nest("/rounds", rounds::router(auth_state.clone()))
         .nest("/settings", settings::router(auth_state.clone()))
         .nest("/outlook-sync", outlook_sync::router(auth_state.clone()))
-        .nest("/stats", stats::router(auth_state))
+        .nest("/stats", stats::router(auth_state.clone()))
+        // After routing, so the audit log sees the matched route pattern
+        .route_layer(axum::middleware::from_fn_with_state(
+            auth_state,
+            audit::middleware::record,
+        ))
         .layer(cors)
 }
 

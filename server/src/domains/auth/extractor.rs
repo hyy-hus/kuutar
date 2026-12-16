@@ -1,6 +1,6 @@
 use axum::{
     extract::{FromRef, FromRequestParts},
-    http::{Method, header::AUTHORIZATION, request::Parts},
+    http::{header::AUTHORIZATION, request::Parts},
 };
 use uuid::Uuid;
 
@@ -38,19 +38,6 @@ where
         })?;
 
         let claims = jwt::decode_jwt(token, &auth_state.config.jwt_secret)?;
-
-        // Until the audit log lands, every change made while impersonating is logged here
-        if let Some(admin_id) = claims.act
-            && parts.method != Method::GET
-        {
-            tracing::info!(
-                admin_id = %admin_id,
-                user_id = %claims.sub,
-                method = %parts.method,
-                path = %parts.uri.path(),
-                "Impersonated request"
-            );
-        }
 
         Ok(AuthUser {
             id: claims.sub,

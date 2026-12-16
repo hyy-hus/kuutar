@@ -16,6 +16,7 @@ import { Route as AppMeRouteImport } from './routes/_app/me'
 import { Route as AppSandboxRouteImport } from './routes/_app/sandbox'
 import { Route as ContractsBatchPrintRouteImport } from './routes/contracts/batch-print'
 import { Route as AppAdminIndexRouteImport } from './routes/_app/admin/index'
+import { Route as AppAdminAuditRouteImport } from './routes/_app/admin/audit'
 import { Route as AppAdminEmailTemplatesRouteImport } from './routes/_app/admin/email-templates'
 import { Route as AppAdminOutlookRouteImport } from './routes/_app/admin/outlook'
 import { Route as AppAdminReservationsRouteImport } from './routes/_app/admin/reservations'
@@ -102,6 +103,11 @@ const ContractsBatchPrintRoute = ContractsBatchPrintRouteImport.update({
 const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => AppAdminRoute,
+} as any)
+const AppAdminAuditRoute = AppAdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
   getParentRoute: () => AppAdminRoute,
 } as any)
 const AppAdminEmailTemplatesRoute = AppAdminEmailTemplatesRouteImport.update({
@@ -383,6 +389,7 @@ export interface FileRoutesByFullPath {
   '/me': typeof AppMeRoute
   '/sandbox': typeof AppSandboxRoute
   '/contracts/batch-print': typeof ContractsBatchPrintRoute
+  '/admin/audit': typeof AppAdminAuditRoute
   '/admin/email-templates': typeof AppAdminEmailTemplatesRoute
   '/admin/outlook': typeof AppAdminOutlookRoute
   '/admin/reservations': typeof AppAdminReservationsRoute
@@ -443,6 +450,7 @@ export interface FileRoutesByTo {
   '/sandbox': typeof AppSandboxRoute
   '/contracts/batch-print': typeof ContractsBatchPrintRoute
   '/': typeof AppIndexRoute
+  '/admin/audit': typeof AppAdminAuditRoute
   '/admin/email-templates': typeof AppAdminEmailTemplatesRoute
   '/admin/outlook': typeof AppAdminOutlookRoute
   '/admin/reservations': typeof AppAdminReservationsRoute
@@ -506,6 +514,7 @@ export interface FileRoutesById {
   '/_app/sandbox': typeof AppSandboxRoute
   '/contracts/batch-print': typeof ContractsBatchPrintRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/admin/audit': typeof AppAdminAuditRoute
   '/_app/admin/email-templates': typeof AppAdminEmailTemplatesRoute
   '/_app/admin/outlook': typeof AppAdminOutlookRoute
   '/_app/admin/reservations': typeof AppAdminReservationsRoute
@@ -569,6 +578,7 @@ export interface FileRouteTypes {
     | '/me'
     | '/sandbox'
     | '/contracts/batch-print'
+    | '/admin/audit'
     | '/admin/email-templates'
     | '/admin/outlook'
     | '/admin/reservations'
@@ -629,6 +639,7 @@ export interface FileRouteTypes {
     | '/sandbox'
     | '/contracts/batch-print'
     | '/'
+    | '/admin/audit'
     | '/admin/email-templates'
     | '/admin/outlook'
     | '/admin/reservations'
@@ -691,6 +702,7 @@ export interface FileRouteTypes {
     | '/_app/sandbox'
     | '/contracts/batch-print'
     | '/_app/'
+    | '/_app/admin/audit'
     | '/_app/admin/email-templates'
     | '/_app/admin/outlook'
     | '/_app/admin/reservations'
@@ -801,6 +813,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/admin/'
       preLoaderRoute: typeof AppAdminIndexRouteImport
+      parentRoute: typeof AppAdminRoute
+    }
+    '/_app/admin/audit': {
+      id: '/_app/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AppAdminAuditRouteImport
       parentRoute: typeof AppAdminRoute
     }
     '/_app/admin/email-templates': {
@@ -1178,6 +1197,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppAdminRouteChildren {
+  AppAdminAuditRoute: typeof AppAdminAuditRoute
   AppAdminEmailTemplatesRoute: typeof AppAdminEmailTemplatesRoute
   AppAdminOutlookRoute: typeof AppAdminOutlookRoute
   AppAdminReservationsRoute: typeof AppAdminReservationsRoute
@@ -1206,6 +1226,7 @@ interface AppAdminRouteChildren {
 }
 
 const AppAdminRouteChildren: AppAdminRouteChildren = {
+  AppAdminAuditRoute: AppAdminAuditRoute,
   AppAdminEmailTemplatesRoute: AppAdminEmailTemplatesRoute,
   AppAdminOutlookRoute: AppAdminOutlookRoute,
   AppAdminReservationsRoute: AppAdminReservationsRoute,

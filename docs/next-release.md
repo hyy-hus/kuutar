@@ -9,6 +9,7 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 - Vuosittainen tietojen tarkistus: kun käyttäjän edellisestä tarkistuksesta on kulunut asetettu aika (oletuksena 365 päivää), hän tarkistaa ja vahvistaa nimensä, sähköpostinsa, kielensä ja oletusyhteystietonsa ennen kuin pääsee jatkamaan. Ylläpitäjä voi muuttaa väliä tai poistaa tarkistuksen käytöstä yleisistä asetuksista ja pyytää yksittäistä käyttäjää tarkistamaan tietonsa käyttäjän sivulta. Ylläpitäjän toimiessa käyttäjänä tarkistusta ei kysytä. (#205)
 - Varausasetukset-sivu on nyt nimeltään Yleiset asetukset. (#205)
 - Kalenterilinkki: omat varaukset voi tilata kalenterisovellukseen (esimerkiksi Google, Apple tai Outlook) Omat tiedot -sivun salaisella linkillä. Kalenterissa näkyvät vahvistetut ja odottavat varaukset, ja se päivittyy itsestään. Linkin voi vaihtaa uuteen, jolloin vanha lakkaa toimimasta. Varauksen sivulla on lisäksi Lisää kalenteriin -painike, joka lataa varauksen ajat kalenteritiedostona. (#206)
+- Tapahtumaloki: ylläpitäjät näkevät Ylläpito-valikon Tapahtumaloki-sivulta, kuka teki muutoksia, kirjautui tai yritti kirjautua ja katsoi henkilötietoja, milloin ja mistä IP-osoitteesta. Lokin voi rajata henkilön, kohteen, aikavälin ja epäonnistuneiden pyyntöjen mukaan, ja käyttäjän sivulta pääsee suoraan hänen tapahtumiinsa. Ylläpitäjän toiminnat toisena käyttäjänä näkyvät molempien nimillä. Lähetetyistä tiedoista tallennetaan vain kenttien nimet, ei arvoja. (#32)
 
 ## Korjattua
 
@@ -16,3 +17,4 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 - Varausmuistutukset ovat päivityksen jälkeen pois päältä, kunnes ylläpitäjä ottaa ne käyttöön yleisistä asetuksista. (#203)
 - Kaikkia käyttäjiä pyydetään tarkistamaan tietonsa seuraavalla käyntikerralla päivityksen jälkeen. Ylläpitäjäkin tarkistaa ensin omat tietonsa, minkä jälkeen hän voi muuttaa väliä tai poistaa tarkistuksen käytöstä yleisistä asetuksista, jos tarkistusta ei haluta kaikille heti. (#205)
+- Tapahtumaloki alkaa tyhjänä: tapahtumat tallentuvat päivityksestä alkaen, ja ne poistetaan automaattisesti vuoden kuluttua. (#32)

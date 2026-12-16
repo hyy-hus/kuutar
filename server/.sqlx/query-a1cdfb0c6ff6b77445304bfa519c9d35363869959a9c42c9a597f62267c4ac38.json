@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"n!\" FROM audit_events e\n        WHERE ($1::uuid IS NULL OR e.actor_id = $1 OR e.impersonator_id = $1\n                OR (e.target_type IN ('users', 'people') AND e.target_id = $1::text))\n          AND ($2::text IS NULL OR e.target_type = $2)\n          AND ($3::text IS NULL OR e.target_id = $3)\n          AND ($4::timestamptz IS NULL OR e.at >= $4)\n          AND ($5::timestamptz IS NULL OR e.at < $5)\n          AND (NOT $6 OR e.status >= 400)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "a1cdfb0c6ff6b77445304bfa519c9d35363869959a9c42c9a597f62267c4ac38"
+}

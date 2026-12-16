@@ -1,0 +1,229 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT e.id, e.at, e.actor_id, a.name AS \"actor_name?\", a.email AS \"actor_email?\",\n            e.impersonator_id, i.name AS \"impersonator_name?\", i.email AS \"impersonator_email?\",\n            e.method, e.route, e.target_type, e.target_id, e.status, e.ip, e.user_agent,\n            e.fields,\n            CASE e.target_type\n                WHEN 'users' THEN (SELECT COALESCE(NULLIF(u.name, ''), u.email) FROM users u\n                    WHERE u.id::text = e.target_id)\n                WHEN 'people' THEN (SELECT COALESCE(NULLIF(u.name, ''), u.email) FROM users u\n                    WHERE u.id::text = e.target_id)\n                WHEN 'reservations' THEN (SELECT r.title FROM reservations r\n                    WHERE r.id::text = e.target_id)\n                WHEN 'resources' THEN (SELECT r.name FROM resources r\n                    WHERE r.id::text = e.target_id)\n            END AS target_label,\n            COUNT(*) OVER () AS \"total!\"\n        FROM audit_events e\n        LEFT JOIN users a ON a.id = e.actor_id\n        LEFT JOIN users i ON i.id = e.impersonator_id\n        WHERE ($1::uuid IS NULL OR e.actor_id = $1 OR e.impersonator_id = $1\n                OR (e.target_type IN ('users', 'people') AND e.target_id = $1::text))\n          AND ($2::text IS NULL OR e.target_type = $2)\n          AND ($3::text IS NULL OR e.target_id = $3)\n          AND ($4::timestamptz IS NULL OR e.at >= $4)\n          AND ($5::timestamptz IS NULL OR e.at < $5)\n          AND (NOT $6 OR e.status >= 400)\n        ORDER BY e.at DESC, e.id DESC\n        LIMIT $7 OFFSET $8\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "actor_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "actor_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "actor_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "actor_email?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "impersonator_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "impersonator_id"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "impersonator_name?",
+        "type_info": "Varchar",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "impersonator_email?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "method",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "method"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "route",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "route"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "target_type",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "target_type"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "target_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "target_id"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "status",
+        "type_info": "Int2",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "status"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "ip",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "ip"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "user_agent",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "user_agent"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "fields",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "audit_events",
+            "name": "fields"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "target_label",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 17,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz",
+        "Bool",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "dbcd980e72fee3d4ea19aa0884bc9c72f597ab4ed7f2b7d73a4d2c0e63d790c6"
+}
