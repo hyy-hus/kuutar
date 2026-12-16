@@ -1,5 +1,14 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Check, Mail, Pencil, Phone, RotateCcw, Trash2, X } from "lucide-react";
+import {
+	CalendarPlus,
+	Check,
+	Mail,
+	Pencil,
+	Phone,
+	RotateCcw,
+	Trash2,
+	X,
+} from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { openAuthDialog } from "#/components/AccountArea";
@@ -17,6 +26,7 @@ import { PageContainer } from "#/components/PageContainer";
 import { ReservationStatusChip } from "#/components/ReservationStatusChip";
 import { RichTextContent } from "#/components/RichTextContent";
 import { useAuth, useIsAdmin, useModeration } from "#/hooks/useAuth";
+import { useDownloadReservationIcs } from "#/hooks/useCalendarFeed";
 import {
 	useAnswerFeedbackRequest,
 	useBookingFeedback,
@@ -160,6 +170,7 @@ function ViewReservationPage() {
 	const { data: resources } = useResources();
 	const deleteReservation = useDeleteReservation();
 	const splitReservation = useSplitReservation();
+	const downloadIcs = useDownloadReservationIcs();
 	const updateReservation = useUpdateReservation();
 
 	if (isLoading) {
@@ -294,6 +305,16 @@ function ViewReservationPage() {
 					{t("palautaOdottavaksi", "Palauta odottavaksi")}
 				</Button>
 			)}
+			{!isCancelled && (
+				<Button
+					variant="outline"
+					disabled={downloadIcs.isPending}
+					onClick={() => downloadIcs.mutate(id)}
+				>
+					<CalendarPlus size={16} aria-hidden="true" />
+					{t("lisaaKalenteriin", "Lisää kalenteriin")}
+				</Button>
+			)}
 		</>
 	);
 
@@ -339,6 +360,9 @@ function ViewReservationPage() {
 				updatedAt: reservation.updated_at,
 			}}
 		>
+			{downloadIcs.error && (
+				<Callout variant="danger">{downloadIcs.error.message}</Callout>
+			)}
 			{isCancelled && (
 				<Callout
 					variant="danger"

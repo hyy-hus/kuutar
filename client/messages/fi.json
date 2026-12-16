@@ -1277,5 +1277,17 @@
 	"tiedotTarkistettu": "Tiedot tarkistettu",
 	"eiTarkistettu": "Ei tarkistettu",
 	"pyydaTarkistamaanUudelleen": "Pyydä tarkistamaan tiedot",
-	"tarkistuspyyntoEpaonnistui": "Tarkistuspyynnön lähettäminen epäonnistui."
+	"tarkistuspyyntoEpaonnistui": "Tarkistuspyynnön lähettäminen epäonnistui.",
+	"kalenterilinkki": "Kalenterilinkki",
+	"kalenterilinkkiKuvaus": "Tilaa varauksesi kalenterisovellukseen, esimerkiksi Google-, Apple- tai Outlook-kalenteriin. Kalenterissa näkyvät vahvistetut ja odottavat varauksesi, ja se päivittyy itsestään.",
+	"tilauslinkki": "Tilauslinkki",
+	"kopioiLinkki": "Kopioi linkki",
+	"kalenterilinkkiYksityinen": "Kuka tahansa, jolla on linkki, näkee varauksesi. Älä jaa sitä. Jos linkki on päätynyt muille, luo uusi.",
+	"avaaKalenterisovelluksessa": "Avaa kalenterisovelluksessa",
+	"luoUusiLinkki": "Luo uusi linkki",
+	"vahvistaKalenterilinkinUusiminen": "Nykyinen linkki lakkaa toimimasta, ja kalenterisovelluksiin pitää lisätä uusi linkki. Jatketaanko?",
+	"kalenterilinkinHakuEpaonnistui": "Kalenterilinkin hakeminen epäonnistui.",
+	"kalenterilinkinUusiminenEpaonnistui": "Uuden kalenterilinkin luominen epäonnistui.",
+	"lisaaKalenteriin": "Lisää kalenteriin",
+	"kalenteritiedostonLatausEpaonnistui": "Kalenteritiedoston lataaminen epäonnistui."
 }

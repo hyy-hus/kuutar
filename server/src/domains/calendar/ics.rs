@@ -207,6 +207,10 @@ mod tests {
         )));
         assert!(unfolded.contains(&format!("UID:{id}-{}@kuutar", at(10).timestamp())));
         assert!(unfolded.contains("DTSTAMP:20261218T060000Z"));
+
+        // A strict parser reads it back
+        let parsed: Calendar = ics.parse().expect("valid iCalendar");
+        assert_eq!(parsed.components.len(), 2);
     }
 
     #[test]
