@@ -24,6 +24,8 @@ pub const PERSONAL_DATA_READS: &[&str] = &[
     "/people",
     "/people/{id}",
     "/people/{id}/reservations",
+    "/privacy/search",
+    "/privacy/users/{id}",
     "/users",
     "/users/{id}",
     "/users/{id}/sessions",
@@ -69,7 +71,7 @@ pub fn field_names(body: &[u8]) -> Vec<String> {
 /// The route's first segment, e.g. `reservations` for `/reservations/{id}/cancel`; routes whose
 /// parameter is a user elsewhere say `users`
 pub fn target_type(route: &str) -> Option<String> {
-    if route == "/auth/impersonate/{user_id}" {
+    if route == "/auth/impersonate/{user_id}" || route.starts_with("/privacy/users/{id}") {
         return Some("users".to_string());
     }
     route
@@ -238,6 +240,8 @@ mod tests {
             Some("reservations")
         );
         assert_eq!(target_type("/users").as_deref(), Some("users"));
+        assert_eq!(target_type("/privacy/users/{id}").as_deref(), Some("users"));
+        assert_eq!(target_type("/privacy/search").as_deref(), Some("privacy"));
         assert_eq!(
             target_type("/auth/impersonate/{user_id}").as_deref(),
             Some("users")

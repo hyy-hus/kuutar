@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT attempted_at FROM otp_fails\n        WHERE LOWER(email) = LOWER($1)\n        ORDER BY attempted_at DESC\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "attempted_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "otp_fails",
+            "name": "attempted_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "f0c41f21537661155ab95716fb32d16e5eb6cf156366aebaee03ed92ed66380d"
+}

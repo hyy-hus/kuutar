@@ -1570,7 +1570,15 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
     // Contracts of confirmed reservations up to a week ahead are mostly printed already, so
     // the schedule shows both printed and unprinted rows. Every third one stays unprinted.
     let print_until = now + Duration::days(7);
-    for (i, r) in all.iter().enumerate() {
+    for (i, r) in all.iter_mut().enumerate() {
+        // Now and then the contact is someone else with an account (a board member booking
+        // for the chair), so the person data search finds people on others' bookings
+        if r.source == "kuutar" && i % 29 == 11 {
+            let other = &users[4 + (i * 13) % (users.len() - 4)];
+            if other.id != r.user_id && other.contact.is_some() {
+                r.contact = other.contact.clone();
+            }
+        }
         let first_start = r.occurrences.iter().map(|o| o.1).min();
         let printed_at = match first_start {
             Some(start)
@@ -1610,6 +1618,14 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         seed_reservation_feedback(&mut tx, &mut rng, &users, now, prod).await?;
     summary.reminders = seed_reminders(&mut tx, now).await?;
     summary.audit_events = seed_audit_events(&mut tx, &mut rng, &users, now, prod).await?;
+
+    // One account was removed (soft-deleted) a month ago; its bookings and answers remain,
+    // as they do in production, for the person data search
+    sqlx::query("UPDATE users SET deleted_at = $2 WHERE id = $1")
+        .bind(users[users.len() - 1].id)
+        .bind(now - Duration::days(30))
+        .execute(&mut *tx)
+        .await?;
 
     tx.commit().await.context("commit mock data")?;
     Ok(summary)

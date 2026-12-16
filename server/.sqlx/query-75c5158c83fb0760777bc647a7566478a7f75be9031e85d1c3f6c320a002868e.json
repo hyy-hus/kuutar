@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COALESCE(r.name, c.name) AS \"name!\"\n        FROM moderators m\n        LEFT JOIN resources r ON r.id = m.resource_id\n        LEFT JOIN collections c ON c.id = m.collection_id\n        WHERE m.user_id = $1 AND COALESCE(r.name, c.name) IS NOT NULL\n        ORDER BY 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "75c5158c83fb0760777bc647a7566478a7f75be9031e85d1c3f6c320a002868e"
+}
