@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Download, Loader2, ScrollText, UserRound } from "lucide-react";
+import { Download, Loader2, ScrollText, UserRound, UserX } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { AuditEventList } from "#/components/AuditEventList";
@@ -10,10 +10,15 @@ import { Chip } from "#/components/Chip";
 import { DetailLayout } from "#/components/DetailLayout";
 import { LANGUAGE_LABELS } from "#/components/LanguageSelect";
 import { OutlookBadge } from "#/components/OutlookBadge";
+import { AnonymizeDialog } from "#/components/privacy/AnonymizeDialog";
 import { fieldLabel } from "#/components/privacy/privacyLabels";
 import { ReservationStatusChip } from "#/components/ReservationStatusChip";
 import { StatusChip } from "#/components/StatusChip";
-import { type PrivacyReport, usePrivacyReport } from "#/hooks/usePrivacy";
+import {
+	type PrivacyReport,
+	useAnonymizeUser,
+	usePrivacyReport,
+} from "#/hooks/usePrivacy";
 import type { ReservationStatus } from "#/hooks/useReservations";
 import { requireAdminGuard } from "#/utils/authGuard";
 import { formatYYYYMMDD, useDateFormatter } from "#/utils/date";
@@ -42,7 +47,8 @@ function downloadReport(report: PrivacyReport) {
 function PrivacyReportPage() {
 	const { t } = useTranslation();
 	const { id } = Route.useParams();
-	const { data: report, isLoading, isError } = usePrivacyReport(id);
+	const { data: report, isLoading, isError, refetch } = usePrivacyReport(id);
+	const anonymize = useAnonymizeUser(id);
 	const { formatDate, formatDateOnly, formatRange } = useDateFormatter();
 
 	if (isLoading)
@@ -66,6 +72,15 @@ function PrivacyReportPage() {
 	const outlookCount = report.reservations.filter(
 		(r) => r.source === "outlook",
 	).length;
+	const now = Date.now();
+	const upcomingCount = report.reservations.filter(
+		(r) =>
+			r.status !== "cancelled" &&
+			!r.deleted_at &&
+			r.source !== "outlook" &&
+			r.last_end &&
+			new Date(r.last_end).getTime() > now,
+	).length;
 	const language =
 		LANGUAGE_LABELS[profile.language as keyof typeof LANGUAGE_LABELS] ??
 		profile.language;
@@ -80,7 +95,13 @@ function PrivacyReportPage() {
 			title={profile.name || profile.email}
 			subtitle={profile.name ? profile.email : undefined}
 			status={
-				profile.deleted_at ? (
+				profile.anonymized_at ? (
+					<StatusChip variant="neutral" icon={UserX}>
+						{t("anonymisoituPvm", "Anonymisoitu {{date}}", {
+							date: formatDateOnly(profile.anonymized_at),
+						})}
+					</StatusChip>
+				) : profile.deleted_at ? (
 					<StatusChip variant="neutral">
 						{t("tiliPoistettu", "Poistettu {{date}}", {
 							date: formatDateOnly(profile.deleted_at),
@@ -103,6 +124,23 @@ function PrivacyReportPage() {
 						</Button>
 					)}
 				</>
+			}
+			dangerZone={
+				profile.anonymized_at || profile.role === "admin" ? undefined : (
+					<AnonymizeDialog
+						email={profile.email}
+						name={profile.name || profile.email}
+						upcomingCount={upcomingCount}
+						onConfirm={(email) => anonymize.mutateAsync(email)}
+						onDone={() => refetch()}
+						trigger={
+							<Button variant="danger-outline">
+								<UserX size={16} aria-hidden="true" />
+								<span>{t("anonymisoiHenkilo", "Anonymisoi henkilö")}</span>
+							</Button>
+						}
+					/>
+				)
 			}
 			technical={{
 				id: profile.id,

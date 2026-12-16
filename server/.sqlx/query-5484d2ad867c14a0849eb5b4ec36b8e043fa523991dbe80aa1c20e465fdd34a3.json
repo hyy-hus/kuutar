@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE users\n        SET name = $2, email = $3, password_hash = $4,\n            default_contact_person = NULL, default_contact_email = NULL,\n            default_contact_phone = NULL, profile_reviewed_at = NULL,\n            deleted_at = COALESCE(deleted_at, $5), anonymized_at = $5\n        WHERE id = $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5484d2ad867c14a0849eb5b4ec36b8e043fa523991dbe80aa1c20e465fdd34a3"
+}

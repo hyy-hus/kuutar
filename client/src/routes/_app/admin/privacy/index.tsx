@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Loader2, Search, ShieldCheck } from "lucide-react";
+import { Eraser, Loader2, Search, ShieldCheck, UserX } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
 import { EmptyState } from "#/components/EmptyState";
 import { Input } from "#/components/Input";
@@ -16,6 +17,7 @@ import { StatusChip } from "#/components/StatusChip";
 import {
 	PRIVACY_MIN_QUERY,
 	type PrivacyMention,
+	useClearField,
 	usePrivacySearch,
 } from "#/hooks/usePrivacy";
 import { requireAdminGuard } from "#/utils/authGuard";
@@ -153,12 +155,20 @@ function PrivacySearchPage() {
 														{t("admin", "Ylläpitäjä")}
 													</StatusChip>
 												)}
-												{account.deleted_at && (
-													<StatusChip variant="neutral">
-														{t("tiliPoistettu", "Poistettu {{date}}", {
-															date: formatDateOnly(account.deleted_at),
+												{account.anonymized_at ? (
+													<StatusChip variant="neutral" icon={UserX}>
+														{t("anonymisoituPvm", "Anonymisoitu {{date}}", {
+															date: formatDateOnly(account.anonymized_at),
 														})}
 													</StatusChip>
+												) : (
+													account.deleted_at && (
+														<StatusChip variant="neutral">
+															{t("tiliPoistettu", "Poistettu {{date}}", {
+																date: formatDateOnly(account.deleted_at),
+															})}
+														</StatusChip>
+													)
 												)}
 											</span>
 										</Link>
@@ -215,7 +225,10 @@ function PrivacySearchPage() {
 										<p className="text-stone-800 dark:text-stone-200">
 											<MatchSnippet text={mention.text} query={q} />
 										</p>
-										<MentionLinks mention={mention} />
+										<div className="flex flex-wrap items-center justify-between gap-2">
+											<MentionLinks mention={mention} />
+											<ClearFieldButton mention={mention} />
+										</div>
 									</li>
 								))}
 							</ul>
@@ -271,6 +284,44 @@ function MentionLinks({ mention }: { mention: PrivacyMention }) {
 					{t("tilinKaikkiTiedot", "Tilin kaikki tiedot")}
 				</Link>
 			)}
+		</div>
+	);
+}
+
+/** Clears the field for good after a confirmation, e.g. a name in someone else's notes */
+function ClearFieldButton({ mention }: { mention: PrivacyMention }) {
+	const { t } = useTranslation();
+	const clear = useClearField();
+	const field = fieldLabel(t, mention.field);
+	const handleClick = () => {
+		if (
+			confirm(
+				t(
+					"vahvistaKentanTyhjennys",
+					"Tyhjennetäänkö kenttä {{field}}? Tekstiä ei voi palauttaa.",
+					{ field },
+				),
+			)
+		)
+			clear.mutate(mention);
+	};
+	return (
+		<div className="flex items-center gap-2">
+			{clear.isError && (
+				<span role="alert" className="text-xs text-red-600 dark:text-red-400">
+					{clear.error.message}
+				</span>
+			)}
+			<Button
+				variant="ghost"
+				size="sm"
+				onClick={handleClick}
+				disabled={clear.isPending}
+				aria-label={t("tyhjennaKentta", "Tyhjennä: {{field}}", { field })}
+			>
+				<Eraser size={14} aria-hidden="true" />
+				<span>{t("tyhjenna", "Tyhjennä")}</span>
+			</Button>
 		</div>
 	);
 }

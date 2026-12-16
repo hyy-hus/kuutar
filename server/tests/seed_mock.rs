@@ -194,7 +194,33 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     .fetch_one(&pool)
     .await
     .unwrap();
-    assert_eq!(removed_with_bookings, 1);
+    assert_eq!(removed_with_bookings, 2); // one removed, one anonymized
+
+    // One anonymized account: past bookings and answers kept, nothing that identifies it
+    let (anonymized, history, leftovers): (i64, i64, i64) = sqlx::query_as(
+        "WITH a AS (SELECT id FROM users WHERE anonymized_at IS NOT NULL) SELECT \
+           (SELECT COUNT(*) FROM a), \
+           (SELECT COUNT(*) FROM reservation_feedback WHERE user_id IN (SELECT id FROM a) \
+              AND answered_at IS NOT NULL), \
+           (SELECT COUNT(*) FROM users WHERE id IN (SELECT id FROM a) \
+              AND (deleted_at IS NULL OR name NOT LIKE 'Poistettu käyttäjä %' \
+                   OR num_nonnulls(default_contact_person, default_contact_email, \
+                                   default_contact_phone) > 0)) \
+           + (SELECT COUNT(*) FROM reservations WHERE user_id IN (SELECT id FROM a) \
+              AND num_nonnulls(contact_person, contact_email, contact_phone, \
+                               message_to_admins) > 0) \
+           + (SELECT COUNT(*) FROM refresh_tokens WHERE user_id IN (SELECT id FROM a)) \
+           + (SELECT COUNT(*) FROM calendar_feeds WHERE user_id IN (SELECT id FROM a)) \
+           + (SELECT COUNT(*) FROM occurrences o JOIN reservations r ON r.id = o.reservation_id \
+              WHERE r.user_id IN (SELECT id FROM a) AND r.status <> 'cancelled' \
+                AND r.source = 'kuutar' AND o.start_time > now())",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(anonymized, 1);
+    assert!(history >= 1, "the anonymized account has no answered feedback");
+    assert_eq!(leftovers, 0, "the anonymized account still has identifying data");
     assert!(contact_of_other >= 1, "no booking with another account as its contact");
 
     // News covers every visibility level, a draft, a scheduled item and both highlight states,

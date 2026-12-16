@@ -50,7 +50,18 @@ fn build_transport(config: &Config) -> Result<AsyncSmtpTransport<Tokio1Executor>
     Ok(builder.build())
 }
 
-/// Sends one message with HTML and plain-text alternatives.
+/// Addresses under the reserved `.invalid` top-level domain (RFC 2606), which can never be
+/// delivered. Anonymized accounts get one, so nothing is ever sent to them.
+pub fn is_undeliverable(email: &str) -> bool {
+    let address = email.trim().trim_end_matches('>').to_ascii_lowercase();
+    match address.rsplit_once('@') {
+        Some((_, domain)) => domain == "invalid" || domain.ends_with(".invalid"),
+        None => false,
+    }
+}
+
+/// Sends one message with HTML and plain-text alternatives. Undeliverable recipients
+/// ([`is_undeliverable`]) are skipped, and an undeliverable cc is dropped.
 pub async fn send_email(
     config: &Config,
     to_email: &str,
@@ -63,6 +74,12 @@ pub async fn send_email(
         tracing::error!("Invalid {what} for email: {e}");
         AppError::InternalServerError("Sähköpostin lähetys epäonnistui.".to_string())
     };
+
+    if is_undeliverable(to_email) {
+        tracing::info!("Not sending \"{subject}\" to an undeliverable address");
+        return Ok(());
+    }
+    let cc_email = cc_email.filter(|cc| !is_undeliverable(cc));
 
     let from: Mailbox = config
         .smtp_from_email
@@ -105,4 +122,19 @@ pub async fn send_otp_email(
         text,
     )
     .await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_undeliverable;
+
+    #[test]
+    fn invalid_domain_is_undeliverable() {
+        assert!(is_undeliverable("anonymized-1234@anonymized.invalid"));
+        assert!(is_undeliverable("x@invalid"));
+        assert!(is_undeliverable("x@Example.INVALID"));
+        assert!(is_undeliverable("Removed <x@invalid>"));
+        assert!(!is_undeliverable("aino@example.test"));
+        assert!(!is_undeliverable("invalid@example.test"));
+    }
 }

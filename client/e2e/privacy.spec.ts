@@ -63,4 +63,25 @@ test("an admin finds everything stored about a person and exports it", async ({
 	// Both lookups are in the audit log
 	await page.goto("/admin/audit?type=privacy");
 	await expect(page.getByText("Searched personal data").first()).toBeVisible();
+
+	// Erasure: anonymize the member after typing their email
+	await page.goto(`/admin/privacy/${member.id}`);
+	await page.getByRole("button", { name: "Anonymize person" }).click();
+	const dialog = page.getByRole("dialog");
+	const confirm = dialog.getByRole("button", { name: "Anonymize for good" });
+	await expect(confirm).toBeDisabled();
+	await dialog.getByLabel(/Type the email/).fill(member.email);
+	await confirm.click();
+	await expect(dialog.getByText("The person has been anonymized.")).toBeVisible();
+	await expect(dialog.getByText("Contact details removed from 0 own and 1 other bookings")).toBeVisible();
+	await dialog.getByRole("button", { name: "Close" }).click();
+	await expect(page.getByText(/^Anonymized \d/)).toBeVisible();
+	await expect(page.getByText("Anonymized a person")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Anonymize person" })).toHaveCount(0);
+
+	// Nothing names them any more
+	await page.goto(`/admin/privacy?q=${encodeURIComponent(member.email)}`);
+	await expect(page.getByText("No results")).toBeVisible();
+	await page.goto(`/reservations/${booking.id}`);
+	await expect(page.getByText(member.email)).toHaveCount(0);
 });

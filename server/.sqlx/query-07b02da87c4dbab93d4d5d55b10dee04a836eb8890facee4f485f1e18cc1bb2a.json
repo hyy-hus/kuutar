@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE reservations\n        SET contact_person = NULL, contact_email = NULL, contact_phone = NULL,\n            message_to_admins = NULL\n        WHERE user_id = $1\n          AND (contact_person IS NOT NULL OR contact_email IS NOT NULL\n               OR contact_phone IS NOT NULL OR message_to_admins IS NOT NULL)\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "07b02da87c4dbab93d4d5d55b10dee04a836eb8890facee4f485f1e18cc1bb2a"
+}

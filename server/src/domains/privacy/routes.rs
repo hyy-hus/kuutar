@@ -1,14 +1,15 @@
 use axum::{
     Json,
     extract::{Path, Query, State},
+    http::StatusCode,
 };
 use chrono::Utc;
 use uuid::Uuid;
 
 use super::{
-    db,
+    anonymize, db,
     models::{
-        MAX_ACCOUNTS, MAX_MENTIONS, MIN_QUERY_CHARS, PrivacyReport, PrivacySearchQuery,
+        AnonymizePayload, AnonymizeResult, ClearFieldPayload, MAX_ACCOUNTS, MAX_MENTIONS, MIN_QUERY_CHARS, PrivacyReport, PrivacySearchQuery,
         PrivacySearchResult, ReportAudit,
     },
 };
@@ -106,4 +107,57 @@ pub async fn report(
         },
         profile,
     }))
+}
+
+#[utoipa::path(
+    post,
+    path = "/privacy/users/{id}/anonymize",
+    tag = "Privacy",
+    security(("bearer_auth" = [])),
+    params(("id" = Uuid, Path, description = "User ID")),
+    request_body = AnonymizePayload,
+    responses(
+        (status = 200, description = "The account was anonymized for good", body = AnonymizeResult),
+        (status = 400, description = "The confirmation does not match, or the account is the caller's own or an admin's"),
+        (status = 403, description = "Admin required"),
+        (status = 404, description = "No such account"),
+        (status = 409, description = "Already anonymized"),
+    )
+)]
+pub async fn anonymize_user(
+    State(state): State<AuthState>,
+    RequireAdmin(admin): RequireAdmin,
+    Path(id): Path<Uuid>,
+    Json(payload): Json<AnonymizePayload>,
+) -> Result<Json<AnonymizeResult>, AppError> {
+    let result =
+        anonymize::anonymize(&state.pool, id, admin.id, &payload.confirm_email, Utc::now()).await?;
+    tracing::info!(
+        user_id = %id,
+        cancelled = result.cancelled_bookings,
+        "Account anonymized"
+    );
+    Ok(Json(result))
+}
+
+#[utoipa::path(
+    post,
+    path = "/privacy/clear-field",
+    tag = "Privacy",
+    security(("bearer_auth" = [])),
+    request_body = ClearFieldPayload,
+    responses(
+        (status = 204, description = "The field was cleared"),
+        (status = 400, description = "The field can't be cleared here"),
+        (status = 403, description = "Admin required"),
+        (status = 404, description = "No such row"),
+    )
+)]
+pub async fn clear_field(
+    State(state): State<AuthState>,
+    RequireAdmin(_admin): RequireAdmin,
+    Json(payload): Json<ClearFieldPayload>,
+) -> Result<StatusCode, AppError> {
+    anonymize::clear_field(&state.pool, payload.source, payload.id, &payload.field).await?;
+    Ok(StatusCode::NO_CONTENT)
 }

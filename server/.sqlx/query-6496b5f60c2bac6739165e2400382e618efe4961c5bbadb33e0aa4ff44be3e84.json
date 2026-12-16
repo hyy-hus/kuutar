@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH deleted AS (DELETE FROM refresh_tokens WHERE user_id = $1 RETURNING session_id)\n        SELECT COUNT(DISTINCT session_id) AS \"n!\" FROM deleted\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "6496b5f60c2bac6739165e2400382e618efe4961c5bbadb33e0aa4ff44be3e84"
+}

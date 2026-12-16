@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT u.id, u.name, u.email, u.role::text AS \"role!\", u.deleted_at,\n            (SELECT COUNT(*) FROM reservations r WHERE r.user_id = u.id) AS \"reservation_count!\"\n        FROM users u\n        WHERE u.name ILIKE $1\n           OR u.email ILIKE $1\n           OR u.default_contact_person ILIKE $1\n           OR u.default_contact_email ILIKE $1\n           OR u.default_contact_phone ILIKE $1\n        ORDER BY u.deleted_at IS NOT NULL, u.name, u.email, u.id\n        LIMIT $2\n        ",
+  "query": "\n        SELECT u.id, u.name, u.email, u.role::text AS \"role!\", u.deleted_at, u.anonymized_at,\n            (SELECT COUNT(*) FROM reservations r WHERE r.user_id = u.id) AS \"reservation_count!\"\n        FROM users u\n        WHERE u.name ILIKE $1\n           OR u.email ILIKE $1\n           OR u.default_contact_person ILIKE $1\n           OR u.default_contact_email ILIKE $1\n           OR u.default_contact_phone ILIKE $1\n        ORDER BY u.deleted_at IS NOT NULL, u.name, u.email, u.id\n        LIMIT $2\n        ",
   "describe": {
     "columns": [
       {
@@ -55,6 +55,17 @@
       },
       {
         "ordinal": 5,
+        "name": "anonymized_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "anonymized_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "reservation_count!",
         "type_info": "Int8",
         "origin": "Expression"
@@ -72,8 +83,9 @@
       false,
       null,
       true,
+      true,
       null
     ]
   },
-  "hash": "a73f4e2591fb38a7642f87278ae84049b222b6b7d180e49f96d52f5c82a6ecb6"
+  "hash": "82dbde03536ddfa4652a9de98dab5c5824eb57df2fef7084882b75c37cbfdccc"
 }

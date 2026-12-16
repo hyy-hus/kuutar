@@ -961,6 +961,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/privacy/clear-field": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["clear_field"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/privacy/search": {
         parameters: {
             query?: never;
@@ -987,6 +1003,22 @@ export interface paths {
         get: operations["report"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/privacy/users/{id}/anonymize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["anonymize_user"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1621,6 +1653,33 @@ export interface components {
             /** Format: int64 */
             seed: number;
         };
+        AnonymizePayload: {
+            /** @description The account's current email, typed by the admin to confirm */
+            confirm_email: string;
+        };
+        /** @description What anonymizing an account did */
+        AnonymizeResult: {
+            /**
+             * Format: int64
+             * @description Bookings ahead in time that were cancelled (a series that had started has its remaining
+             *     times split off and cancelled; its past times stay)
+             */
+            cancelled_bookings: number;
+            /**
+             * Format: int64
+             * @description Other people's bookings that had the account's email as their contact
+             */
+            other_bookings_cleared: number;
+            /** @description Upcoming bookings imported from Outlook: they are cancelled in Outlook, not here */
+            outlook_bookings: components["schemas"]["BookingRef"][];
+            /**
+             * Format: int64
+             * @description The account's own bookings whose contact details and message to admins were removed
+             */
+            own_bookings_cleared: number;
+            /** Format: int64 */
+            sessions_ended: number;
+        };
         /** @description Decisions on requests made in the period; round applications are left out */
         ApprovalStats: {
             /** Format: int64 */
@@ -1758,6 +1817,12 @@ export interface components {
             /** Format: int64 */
             with_issues: number;
         };
+        /** @description A booking, by id and title */
+        BookingRef: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+        };
         BookingSettings: {
             /** @description The default booking window of every resource that has no window of its own */
             booking_window: components["schemas"]["WindowRule"];
@@ -1886,6 +1951,14 @@ export interface components {
              * @description Reservations with an occurrence in the period, including cancelled ones
              */
             reservations: number;
+        };
+        /** @description One stored field to clear, from the person data search */
+        ClearFieldPayload: {
+            /** @description The column, as the search returned it */
+            field: string;
+            /** Format: uuid */
+            id: string;
+            source: components["schemas"]["MentionSource"];
         };
         Collection: {
             /** Format: date-time */
@@ -2559,6 +2632,11 @@ export interface components {
         };
         /** @description An account whose own details match the search; soft-deleted accounts included */
         PrivacyAccount: {
+            /**
+             * Format: date-time
+             * @description The account's identifying details were overwritten (GDPR erasure)
+             */
+            anonymized_at?: string | null;
             /** Format: date-time */
             deleted_at?: string | null;
             email: string;
@@ -2719,6 +2797,8 @@ export interface components {
         };
         /** @description The account itself */
         ReportProfile: {
+            /** Format: date-time */
+            anonymized_at?: string | null;
             /** Format: date-time */
             created_at: string;
             default_contact_email?: string | null;
@@ -6325,6 +6405,49 @@ export interface operations {
             };
         };
     };
+    clear_field: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClearFieldPayload"];
+            };
+        };
+        responses: {
+            /** @description The field was cleared */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The field can't be cleared here */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such row */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     search: {
         parameters: {
             query: {
@@ -6392,6 +6515,61 @@ export interface operations {
             };
             /** @description No such account */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    anonymize_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description User ID */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnonymizePayload"];
+            };
+        };
+        responses: {
+            /** @description The account was anonymized for good */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnonymizeResult"];
+                };
+            };
+            /** @description The confirmation does not match, or the account is the caller's own or an admin's */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Already anonymized */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

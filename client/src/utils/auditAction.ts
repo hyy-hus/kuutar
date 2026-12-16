@@ -130,6 +130,14 @@ const BY_ROUTE: Record<string, AuditLabel> = {
 		key: "auditKatsoiHenkilonVarauksia",
 		fallback: "Katsoi henkilön varauksia",
 	},
+	"POST /privacy/users/{id}/anonymize": {
+		key: "auditAnonymisoi",
+		fallback: "Anonymisoi henkilön",
+	},
+	"POST /privacy/clear-field": {
+		key: "auditTyhjensiKentan",
+		fallback: "Tyhjensi tallennetun kentän",
+	},
 	"GET /privacy/search": {
 		key: "auditHakiHenkilotietoja",
 		fallback: "Haki henkilötietoja",

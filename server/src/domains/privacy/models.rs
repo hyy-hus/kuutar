@@ -29,6 +29,8 @@ pub struct PrivacyAccount {
     pub email: String,
     pub role: String,
     pub deleted_at: Option<DateTime<Utc>>,
+    /// The account's identifying details were overwritten (GDPR erasure)
+    pub anonymized_at: Option<DateTime<Utc>>,
     /// Bookings made with the account, deleted ones included
     pub reservation_count: i64,
 }
@@ -99,6 +101,7 @@ pub struct ReportProfile {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
     pub deleted_at: Option<DateTime<Utc>>,
+    pub anonymized_at: Option<DateTime<Utc>>,
     pub profile_reviewed_at: Option<DateTime<Utc>>,
 }
 
@@ -251,4 +254,58 @@ pub struct PrivacyReport {
     pub failed_sign_in_codes: Vec<DateTime<Utc>>,
     pub rate_limit_attempts: Vec<ReportAttempt>,
     pub audit: ReportAudit,
+}
+
+/// Name an anonymized account gets, followed by the start of its id
+pub const ANONYMIZED_NAME: &str = "Poistettu käyttäjä";
+/// Reason recorded on the bookings anonymization cancels
+pub const ANONYMIZED_CANCEL_REASON: &str = "Käyttäjätiedot poistettu";
+/// What a cleared required text field holds
+pub const CLEARED_TEXT: &str = "[poistettu]";
+
+/// The email address an anonymized account gets: unique, and never deliverable
+pub fn anonymized_email(id: Uuid) -> String {
+    format!("anonymized-{id}@anonymized.invalid")
+}
+
+/// The name an anonymized account gets, e.g. "Poistettu käyttäjä 3f2a9c"
+pub fn anonymized_name(id: Uuid) -> String {
+    format!("{ANONYMIZED_NAME} {}", &id.simple().to_string()[..6])
+}
+
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct AnonymizePayload {
+    /// The account's current email, typed by the admin to confirm
+    pub confirm_email: String,
+}
+
+/// A booking, by id and title
+#[derive(Debug, Serialize, ToSchema)]
+pub struct BookingRef {
+    pub id: Uuid,
+    pub title: String,
+}
+
+/// What anonymizing an account did
+#[derive(Debug, Default, Serialize, ToSchema)]
+pub struct AnonymizeResult {
+    /// Bookings ahead in time that were cancelled (a series that had started has its remaining
+    /// times split off and cancelled; its past times stay)
+    pub cancelled_bookings: i64,
+    /// The account's own bookings whose contact details and message to admins were removed
+    pub own_bookings_cleared: i64,
+    /// Other people's bookings that had the account's email as their contact
+    pub other_bookings_cleared: i64,
+    pub sessions_ended: i64,
+    /// Upcoming bookings imported from Outlook: they are cancelled in Outlook, not here
+    pub outlook_bookings: Vec<BookingRef>,
+}
+
+/// One stored field to clear, from the person data search
+#[derive(Debug, Deserialize, ToSchema)]
+pub struct ClearFieldPayload {
+    pub source: MentionSource,
+    pub id: Uuid,
+    /// The column, as the search returned it
+    pub field: String,
 }
