@@ -612,10 +612,19 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
                 format!("+358 40 555 {:04}", rng.below(10_000)),
             )
         });
+        // Last profile check (#35): the dev accounts are always up to date; a few others never
+        // checked theirs or checked it more than a year ago, so they are asked to check it
+        let reviewed_at = match i {
+            0..=3 => Some(now),
+            _ if i % 25 == 7 => None,
+            _ if i % 25 == 19 => Some(now - Duration::days(400 + i as i64)),
+            _ => Some(now - Duration::days(i as i64 * 7 % 330)),
+        };
         let id: Uuid = sqlx::query_scalar(
             "WITH u AS (INSERT INTO users (email, password_hash, role, name, default_contact_person, \
-             default_contact_email, default_contact_phone, language, created_at) \
-             VALUES ($2, $3, $4::text::user_role, $5, $6, $7, $8, $9, $10) RETURNING id), \
+             default_contact_email, default_contact_phone, language, created_at, \
+             profile_reviewed_at) \
+             VALUES ($2, $3, $4::text::user_role, $5, $6, $7, $8, $9, $10, $11) RETURNING id), \
              m AS (INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u) \
              SELECT id FROM u",
         )
@@ -630,6 +639,7 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         .bind(language)
         // Accounts predate the seeded news, so news counts as unread for them
         .bind(now - Duration::days(400 - i as i64 % 300))
+        .bind(reviewed_at)
         .fetch_one(&mut *tx)
         .await?;
         users.push(UserRec {
@@ -658,11 +668,12 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
     }
     // And one account in no group at all, with no reservations of its own
     sqlx::query(
-        "INSERT INTO users (email, password_hash, role, name, language) \
-         VALUES ($1, $2, 'user', 'Ryhmätön Käyttäjä', 'fi')",
+        "INSERT INTO users (email, password_hash, role, name, language, profile_reviewed_at) \
+         VALUES ($1, $2, 'user', 'Ryhmätön Käyttäjä', 'fi', $3)",
     )
     .bind(format!("ryhmaton@{MOCK_DOMAIN}"))
     .bind(&opts.password_hash)
+    .bind(now)
     .execute(&mut *tx)
     .await?;
 
@@ -966,14 +977,16 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
     // moderator@example.test decides the party venues (the whole Juhlatilat collection), and the
     // staff group the projector. Added outside the random user loop to keep the rest stable.
     let moderator_id: Uuid = sqlx::query_scalar(
-        "WITH u AS (INSERT INTO users (email, password_hash, role, name, language) \
-         VALUES ($2, $3, 'user', 'Dev Moderator', 'fi') RETURNING id), \
+        "WITH u AS (INSERT INTO users (email, password_hash, role, name, language, \
+         profile_reviewed_at) \
+         VALUES ($2, $3, 'user', 'Dev Moderator', 'fi', $4) RETURNING id), \
          m AS (INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u) \
          SELECT id FROM u",
     )
     .bind(staff_group)
     .bind(MODERATOR_EMAIL)
     .bind(&opts.password_hash)
+    .bind(now)
     .fetch_one(&mut *tx)
     .await?;
     sqlx::query("INSERT INTO moderators (collection_id, user_id) VALUES ($1, $2)")

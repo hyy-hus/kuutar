@@ -44,12 +44,12 @@ async fn create_user(pool: &PgPool, email: &str, pw: &str) {
         "WITH u AS (INSERT INTO users (email, password_hash) VALUES ($2, $3) RETURNING id) \
          INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u",
     )
-        .bind(group_id)
-        .bind(email)
-        .bind(hash)
-        .execute(pool)
-        .await
-        .unwrap();
+    .bind(group_id)
+    .bind(email)
+    .bind(hash)
+    .execute(pool)
+    .await
+    .unwrap();
 }
 
 fn retry_after(res: &Response) -> u64 {
@@ -67,7 +67,13 @@ async fn login_is_locked_after_ten_failures_for_an_email(pool: PgPool) {
 
     for i in 0..10 {
         // Different addresses, so only the per-email limit applies
-        let res = login(&app, &format!("198.51.100.{i}"), "user@example.test", "wrong").await;
+        let res = login(
+            &app,
+            &format!("198.51.100.{i}"),
+            "user@example.test",
+            "wrong",
+        )
+        .await;
         assert_eq!(res.status(), StatusCode::UNAUTHORIZED);
     }
 

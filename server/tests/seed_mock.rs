@@ -24,6 +24,24 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
             .unwrap();
     assert_eq!(real, 0);
 
+    // Profile checks (#35): the dev accounts are up to date, some others never checked theirs
+    // and some checked it over a year before the seed day (the dev accounts' check)
+    let (dev_due, never, overdue): (i64, i64, i64) = sqlx::query_as(
+        "WITH seeded AS (SELECT MAX(profile_reviewed_at) AS day FROM users) \
+         SELECT \
+            COUNT(*) FILTER (WHERE email IN ('admin@example.test', 'user@example.test') \
+                AND (profile_reviewed_at IS NULL OR profile_reviewed_at < seeded.day)), \
+            COUNT(*) FILTER (WHERE profile_reviewed_at IS NULL), \
+            COUNT(*) FILTER (WHERE profile_reviewed_at < seeded.day - INTERVAL '365 days') \
+         FROM users, seeded",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(dev_due, 0, "a dev account has to check its profile");
+    assert!(never >= 1, "no user who never checked their profile");
+    assert!(overdue >= 1, "no user with an overdue profile check");
+
     // All statuses and a recurring, an outlook and a round reservation are present.
     for status in ["pending", "confirmed", "cancelled"] {
         let n: i64 = sqlx::query_scalar(

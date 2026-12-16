@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE profile_settings SET review_interval_days = $1, updated_at = NOW()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a1bb1b8a14e63a8403108b63e2dfa139129752d739b85858ccbaabe7c0f985ed"
+}

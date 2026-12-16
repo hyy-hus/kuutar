@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT review_interval_days FROM profile_settings",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "review_interval_days",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "profile_settings",
+            "name": "review_interval_days"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "9e23fab0d1df66c75f5b2487b66f6e08ac3a12d2c7aae8adcb83567eb23f7cb3"
+}

@@ -4,7 +4,10 @@ use sqlx::PgPool;
 use sqlx::types::Json;
 use uuid::Uuid;
 
-use super::{models::WindowRule, window};
+use super::{
+    models::{ProfileSettings, WindowRule},
+    window,
+};
 use crate::errors::AppError;
 
 /// The system-wide default booking window
@@ -90,6 +93,30 @@ pub async fn save_reminders_enabled(pool: &PgPool, enabled: bool) -> Result<(), 
     sqlx::query!(
         "UPDATE booking_settings SET reminders_enabled = $1, updated_at = NOW()",
         enabled
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
+pub async fn profile_settings(pool: &PgPool) -> Result<ProfileSettings, AppError> {
+    let review_interval_days =
+        sqlx::query_scalar!("SELECT review_interval_days FROM profile_settings")
+            .fetch_one(pool)
+            .await?;
+    Ok(ProfileSettings {
+        review_interval_days,
+    })
+}
+
+pub async fn save_profile_settings(
+    pool: &PgPool,
+    settings: ProfileSettings,
+) -> Result<(), AppError> {
+    settings.validate()?;
+    sqlx::query!(
+        "UPDATE profile_settings SET review_interval_days = $1, updated_at = NOW()",
+        settings.review_interval_days
     )
     .execute(pool)
     .await?;

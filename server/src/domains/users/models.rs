@@ -23,6 +23,8 @@ pub struct User {
     pub default_contact_phone: Option<String>,
     /// Preferred language code (`fi`, `sv` or `en`), used for emails.
     pub language: String,
+    /// When the user last checked and confirmed their profile; null if never
+    pub profile_reviewed_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -44,6 +46,9 @@ pub struct MeResponse {
     /// Resources whose reservations this user decides as a moderator (empty for admins,
     /// who decide all of them, and for everyone else)
     pub moderated_resource_ids: Vec<uuid::Uuid>,
+    /// The user has to check their profile before using the app. Never true while an admin
+    /// acts as the user.
+    pub profile_review_due: bool,
 }
 
 #[derive(Deserialize, Validate, ToSchema)]

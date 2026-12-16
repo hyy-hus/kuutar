@@ -66,6 +66,7 @@ impl Modify for SecurityAddon {
         users::routes::update_user,
         users::routes::delete_me,
         users::routes::delete_user,
+        users::routes::request_profile_review,
         users::routes::list_user_sessions,
         users::routes::revoke_user_sessions,
         users::routes::revoke_user_session,
@@ -173,6 +174,8 @@ impl Modify for SecurityAddon {
         rounds::routes::complete_round,
         settings::routes::get_booking_settings,
         settings::routes::update_booking_settings,
+        settings::routes::get_profile_settings,
+        settings::routes::update_profile_settings,
 
         // Contracts
         contracts::routes::list_contracts,
@@ -293,6 +296,7 @@ impl Modify for SecurityAddon {
             settings::models::WindowState,
             settings::models::BookingSettings,
             settings::models::UpdateBookingSettings,
+            settings::models::ProfileSettings,
             contracts::models::Contract,
             contracts::models::CreateContract,
             contracts::models::UpdateContract,

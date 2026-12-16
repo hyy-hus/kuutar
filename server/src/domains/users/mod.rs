@@ -4,7 +4,7 @@ pub mod routes;
 
 use axum::{
     Router,
-    routing::{delete, get},
+    routing::{delete, get, post},
 };
 
 use crate::domains::auth::AuthState;
@@ -24,6 +24,7 @@ pub fn router(state: AuthState) -> Router {
                 .patch(routes::update_user)
                 .delete(routes::delete_user),
         )
+        .route("/{id}/profile-review", post(routes::request_profile_review))
         .route(
             "/{id}/sessions",
             get(routes::list_user_sessions).delete(routes::revoke_user_sessions),

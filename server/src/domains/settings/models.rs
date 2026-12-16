@@ -155,3 +155,69 @@ impl ReminderSetting {
         }
     }
 }
+
+/// System-wide profile settings (#35)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ProfileSettings {
+    /// Users check their profile when the last check is older than this many days (1–3650);
+    /// null turns the check off
+    pub review_interval_days: Option<i32>,
+}
+
+impl ProfileSettings {
+    pub fn validate(&self) -> Result<(), AppError> {
+        match self.review_interval_days {
+            Some(days) if !(1..=3650).contains(&days) => Err(AppError::BadRequest(
+                "The profile check interval must be 1–3650 days.".to_string(),
+            )),
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether a user whose profile was last checked at `reviewed_at` has to check it now
+    pub fn review_due(&self, reviewed_at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
+        match (self.review_interval_days, reviewed_at) {
+            (None, _) => false,
+            (Some(_), None) => true,
+            (Some(days), Some(at)) => at + chrono::Duration::days(i64::from(days)) <= now,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use chrono::TimeZone;
+
+    #[test]
+    fn profile_review_due() {
+        let now = Utc.with_ymd_and_hms(2026, 12, 17, 12, 0, 0).unwrap();
+        let yearly = ProfileSettings {
+            review_interval_days: Some(365),
+        };
+        let off = ProfileSettings {
+            review_interval_days: None,
+        };
+        let days_ago = |d: i64| Some(now - chrono::Duration::days(d));
+
+        assert!(yearly.review_due(None, now));
+        assert!(yearly.review_due(days_ago(365), now));
+        assert!(yearly.review_due(days_ago(400), now));
+        assert!(!yearly.review_due(days_ago(364), now));
+        assert!(!yearly.review_due(Some(now), now));
+        assert!(!off.review_due(None, now));
+        assert!(!off.review_due(days_ago(4000), now));
+    }
+
+    #[test]
+    fn profile_settings_validation() {
+        let with = |days| ProfileSettings {
+            review_interval_days: days,
+        };
+        assert!(with(None).validate().is_ok());
+        assert!(with(Some(1)).validate().is_ok());
+        assert!(with(Some(3650)).validate().is_ok());
+        assert!(with(Some(0)).validate().is_err());
+        assert!(with(Some(3651)).validate().is_err());
+    }
+}
