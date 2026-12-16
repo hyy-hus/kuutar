@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO calendar_feeds (user_id, token) VALUES ($1, $2)\n        ON CONFLICT (user_id) DO UPDATE SET token = EXCLUDED.token, created_at = now(),\n            last_fetched_at = NULL\n        RETURNING token\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "token",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "calendar_feeds",
+            "name": "token"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b13f66a14cbb4b79294a4a2f18a1e26ca844157fb51b7bd398107a94f9c667d6"
+}

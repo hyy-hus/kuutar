@@ -42,6 +42,19 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     assert!(never >= 1, "no user who never checked their profile");
     assert!(overdue >= 1, "no user with an overdue profile check");
 
+    // Calendar feeds (#31): the dev user has one, and every token is unique
+    let (feeds, tokens, dev_feed): (i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), COUNT(DISTINCT token), \
+            COUNT(*) FILTER (WHERE user_id = (SELECT id FROM users WHERE email = 'user@example.test')) \
+         FROM calendar_feeds",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(feeds >= 2, "too few calendar feeds");
+    assert_eq!(tokens, feeds, "calendar feed tokens repeat");
+    assert_eq!(dev_feed, 1, "the dev user has no calendar feed");
+
     // All statuses and a recurring, an outlook and a round reservation are present.
     for status in ["pending", "confirmed", "cancelled"] {
         let n: i64 = sqlx::query_scalar(

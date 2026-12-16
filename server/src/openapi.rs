@@ -2,6 +2,7 @@ use utoipa::openapi::security::{HttpAuthScheme, HttpBuilder, SecurityScheme};
 use utoipa::{Modify, OpenApi};
 
 use crate::domains::auth;
+use crate::domains::calendar;
 use crate::domains::collections;
 use crate::domains::contracts;
 use crate::domains::email_templates;
@@ -58,6 +59,10 @@ impl Modify for SecurityAddon {
     auth::routes::verify_otp,
 
         // Users
+        calendar::routes::get_feed,
+        calendar::routes::reset_feed,
+        calendar::routes::get_feed_file,
+        reservations::routes::get_reservation_ics,
         users::routes::list_users,
         users::routes::get_me,
         users::routes::get_user,
@@ -212,6 +217,7 @@ impl Modify for SecurityAddon {
             auth::models::RequestOtpPayload,
         auth::models::VerifyOtpPayload,
             users::models::User,
+            calendar::routes::CalendarFeed,
             users::models::CreateUser,
             users::models::UpdateUser,
             users::models::MeResponse,
@@ -337,6 +343,7 @@ impl Modify for SecurityAddon {
     tags(
         (name = "Auth", description = "Authentication & session management endpoints"),
         (name = "Users", description = "User management endpoints"),
+        (name = "Calendar", description = "Calendar feeds and files for calendar apps"),
         (name = "Collections", description = "Collection management endpoints"),
         (name = "News", description = "News items with visibility, scheduling, highlights and read tracking"),
         (name = "Resources", description = "Resource management endpoints"),

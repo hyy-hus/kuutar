@@ -650,6 +650,18 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         });
     }
     summary.users = users.len();
+
+    // Calendar feeds (#31): the dev user and every 15th other user subscribed to theirs.
+    // Fixed tokens keep the dataset (and the Omat tiedot screenshot) the same between runs.
+    for (i, user) in users.iter().enumerate() {
+        if i == 1 || (i >= 4 && i % 15 == 0) {
+            sqlx::query("INSERT INTO calendar_feeds (user_id, token) VALUES ($1, $2)")
+                .bind(user.id)
+                .bind(format!("mock-calendar-feed-{i:03}"))
+                .execute(&mut *tx)
+                .await?;
+        }
+    }
     let admin_id = users[0].id;
 
     // Groups are tags: every tenth ordinary user is also in the next organisation group.
