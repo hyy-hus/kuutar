@@ -158,6 +158,7 @@ const SHOTS: Shot[] = [
 	{ name: "admin-email-templates", path: "/admin/email-templates" },
 	{ name: "admin-outlook", path: "/admin/outlook" },
 	{ name: "admin-settings", path: "/admin/settings" },
+	{ name: "admin-audit", path: "/admin/audit" },
 	{ name: "admin-groups", path: "/admin/groups" },
 	{ name: "admin-group-new", path: "/admin/groups/create" },
 	{ name: "admin-group-detail", path: (i) => `/admin/groups/${i.group}` },

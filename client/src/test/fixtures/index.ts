@@ -11,6 +11,8 @@ type News = components["schemas"]["News"];
 type Round = components["schemas"]["Round"];
 type FeedbackStats = components["schemas"]["FeedbackStats"];
 type Me = components["schemas"]["MeResponse"];
+type AuditEvent = components["schemas"]["AuditEvent"];
+type AuditPerson = components["schemas"]["AuditPerson"];
 
 const NOW = "2026-11-11T09:00:00.000Z";
 
@@ -203,6 +205,46 @@ export function makeFeedbackStats(
 			booking_answers: ba as number,
 			booking_average: bavg as number | null,
 		})),
+		...overrides,
+	};
+}
+
+/** A fictional account as the audit log shows it */
+export function makeAuditPerson(
+	overrides: Partial<AuditPerson> = {},
+): AuditPerson {
+	const first = faker.person.firstName();
+	const last = faker.person.lastName();
+	return {
+		id: faker.string.uuid(),
+		name: `${first} ${last}`,
+		email: `${first}.${last}@example.test`.toLowerCase(),
+		...overrides,
+	};
+}
+
+let auditId = 1000;
+
+/** An audit log event: by default a member editing their own details */
+export function makeAuditEvent(
+	overrides: Partial<AuditEvent> = {},
+): AuditEvent {
+	auditId += 1;
+	return {
+		id: auditId,
+		at: NOW,
+		actor: makeAuditPerson(),
+		impersonator: null,
+		method: "PATCH",
+		route: "/users/me",
+		target_type: "users",
+		target_id: null,
+		target_label: null,
+		status: 200,
+		ip: "192.0.2.10",
+		user_agent:
+			"Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
+		fields: ["default_contact_phone", "name"],
 		...overrides,
 	};
 }

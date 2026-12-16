@@ -16,6 +16,7 @@ import {
 	MessageSquare,
 	Newspaper,
 	Repeat,
+	ScrollText,
 	Shield,
 	ShieldAlert,
 	SlidersHorizontal,
@@ -197,6 +198,12 @@ export function SideBar({
 					to: "/admin/outlook",
 					label: t("outlookSynkronointi", "Outlook-synkronointi"),
 					icon: CalendarSync,
+					access: "admin",
+				},
+				{
+					to: "/admin/audit",
+					label: t("tapahtumaloki", "Tapahtumaloki"),
+					icon: ScrollText,
 					access: "admin",
 				},
 				{

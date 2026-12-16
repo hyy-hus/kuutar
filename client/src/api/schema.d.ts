@@ -4,6 +4,22 @@
  */
 
 export interface paths {
+    "/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_events"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/impersonate/end": {
         parameters: {
             query?: never;
@@ -1616,6 +1632,49 @@ export interface components {
             median_hours?: number | null;
             /** @description First day of the bucket, `YYYY-MM-DD` in Europe/Helsinki */
             start: string;
+        };
+        AuditEvent: {
+            actor?: null | components["schemas"]["AuditPerson"];
+            /** Format: date-time */
+            at: string;
+            /** @description Names of the fields sent (never their values) */
+            fields: string[];
+            /** Format: int64 */
+            id: number;
+            impersonator?: null | components["schemas"]["AuditPerson"];
+            ip?: string | null;
+            method: string;
+            /** @description The route pattern, e.g. `/reservations/{id}/cancel` */
+            route: string;
+            /**
+             * Format: int32
+             * @description HTTP status of the response; 400 and up failed
+             */
+            status: number;
+            target_id?: string | null;
+            /** @description The target's name, when it is a user, reservation or resource that still exists */
+            target_label?: string | null;
+            /** @description The route's first segment, e.g. `reservations` */
+            target_type?: string | null;
+            user_agent?: string | null;
+        };
+        AuditPage: {
+            events: components["schemas"]["AuditEvent"][];
+            /**
+             * Format: int64
+             * @description Events matching the filters, across all pages
+             */
+            total: number;
+        };
+        /**
+         * @description A person in the log, by the account's current name and email; both are null when the
+         *     account has been removed
+         */
+        AuditPerson: {
+            email?: string | null;
+            /** Format: uuid */
+            id: string;
+            name?: string | null;
         };
         AuthTokens: {
             access_token: string;
@@ -3359,6 +3418,47 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_events: {
+        parameters: {
+            query?: {
+                /** @description Events by this user, by an admin acting as them, or targeting their account */
+                person?: string;
+                /** @description Route's first segment, e.g. `reservations` */
+                target_type?: string;
+                target_id?: string;
+                /** @description From this time on */
+                from?: string;
+                /** @description Before this time */
+                to?: string;
+                /** @description Only requests that failed (status 400 and up) */
+                failed?: boolean;
+                /** @description Page number, from 1; 50 events a page */
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Recorded events matching the filters, newest first, 50 a page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            /** @description Admin required */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     end_impersonation: {
         parameters: {
             query?: never;

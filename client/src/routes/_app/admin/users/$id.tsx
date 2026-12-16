@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
 	ClipboardCheck,
+	ScrollText,
 	Shield,
 	ShieldAlert,
 	Trash2,
@@ -149,6 +150,12 @@ function ViewUserPage() {
 							<span>{t("toimiKayttajana", "Toimi käyttäjänä")}</span>
 						</Button>
 					)}
+					<Button variant="outline" asChild>
+						<Link to="/admin/audit" search={{ person: user.id }}>
+							<ScrollText size={16} aria-hidden="true" />
+							<span>{t("naytaTapahtumat", "Näytä tapahtumat")}</span>
+						</Link>
+					</Button>
 					<Button variant="outline" asChild>
 						<Link to="/admin/users/edit/$id" params={{ id: user.id }}>
 							{t("muokkaa", "Muokkaa")}
