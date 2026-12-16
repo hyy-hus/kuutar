@@ -1,0 +1,38 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT synced_at, last_error FROM email_sync_state",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "synced_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "email_sync_state",
+            "name": "synced_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "last_error",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "email_sync_state",
+            "name": "last_error"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": [
+      true,
+      true
+    ]
+  },
+  "hash": "4a324420e8c4c888eb0ea490f276a782a3ae39f2f1bcce8485bc84e605e97719"
+}

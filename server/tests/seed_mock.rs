@@ -70,6 +70,23 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     assert_eq!(too_old, 0, "audit events older than the retention");
     assert!(failed >= 1 && impersonated >= 1);
 
+    // Email log: every status, copies to contacts, a dead address and a slow domain, all to
+    // mock addresses and within the retention
+    let (statuses, copies, dead, slow, outside): (i64, i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(DISTINCT status), COUNT(*) FILTER (WHERE role = 'cc'), \
+            COUNT(*) FILTER (WHERE status = 'failed'), \
+            COUNT(*) FILTER (WHERE delivered_at - sent_at > interval '10 minutes'), \
+            COUNT(*) FILTER (WHERE recipient NOT LIKE '%example.test' \
+                             OR sent_at < now() - interval '180 days') \
+         FROM email_log",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(statuses, 4, "not every email status is present");
+    assert!(copies >= 5 && dead >= 1 && slow >= 3);
+    assert_eq!(outside, 0, "real or expired addresses in the email log");
+
     // All statuses and a recurring, an outlook and a round reservation are present.
     for status in ["pending", "confirmed", "cancelled"] {
         let n: i64 = sqlx::query_scalar(
@@ -219,9 +236,18 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     .await
     .unwrap();
     assert_eq!(anonymized, 1);
-    assert!(history >= 1, "the anonymized account has no answered feedback");
-    assert_eq!(leftovers, 0, "the anonymized account still has identifying data");
-    assert!(contact_of_other >= 1, "no booking with another account as its contact");
+    assert!(
+        history >= 1,
+        "the anonymized account has no answered feedback"
+    );
+    assert_eq!(
+        leftovers, 0,
+        "the anonymized account still has identifying data"
+    );
+    assert!(
+        contact_of_other >= 1,
+        "no booking with another account as its contact"
+    );
 
     // News covers every visibility level, a draft, a scheduled item and both highlight states,
     // and the dev user has unread news.

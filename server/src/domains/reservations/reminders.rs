@@ -21,7 +21,7 @@ use uuid::Uuid;
 
 use crate::{
     config::Config,
-    domains::{email_templates::notify, settings::db as settings_db},
+    domains::{email_log, email_templates::notify, settings::db as settings_db},
     errors::AppError,
 };
 
@@ -101,6 +101,8 @@ pub async fn run_cycle(
         return Ok(None);
     }
 
+    // Statuses first, once a day, so the morning's emails are sent knowing yesterday's
+    email_log::tem::sync_if_stale(pool, config, now).await;
     let result = send_due(pool, config, now).await;
 
     if let Err(err) = sqlx::query!("SELECT pg_advisory_unlock($1)", LOCK_KEY)

@@ -8,6 +8,8 @@ import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
 import { Chip } from "#/components/Chip";
 import { DetailLayout } from "#/components/DetailLayout";
+import { EmailStatusChip } from "#/components/email/EmailStatusChip";
+import { emailKindLabel } from "#/components/email/emailLabels";
 import { LANGUAGE_LABELS } from "#/components/LanguageSelect";
 import { OutlookBadge } from "#/components/OutlookBadge";
 import { AnonymizeDialog } from "#/components/privacy/AnonymizeDialog";
@@ -382,6 +384,44 @@ function PrivacyReportPage() {
 							/>
 						))}
 					</ul>
+				)}
+			</Section>
+
+			<Section
+				title={t("lahetetytSahkopostit", "Lähetetyt sähköpostit")}
+				count={report.emails.total}
+			>
+				{report.emails.latest.length === 0 ? (
+					<Empty />
+				) : (
+					<ul className="divide-y divide-line-subtle text-sm">
+						{report.emails.latest.map((email) => (
+							<li
+								key={`${email.sent_at}-${email.recipient}-${email.kind}`}
+								className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2"
+							>
+								<span className="min-w-0">
+									<span className="font-medium">
+										{emailKindLabel(t, email.kind)}
+									</span>
+									<span className="text-stone-600 dark:text-stone-400">
+										{" · "}
+										{email.recipient}
+										{" · "}
+										{formatDateOnly(email.sent_at)}
+									</span>
+								</span>
+								<EmailStatusChip status={email.status} />
+							</li>
+						))}
+					</ul>
+				)}
+				{report.emails.total > report.emails.latest.length && (
+					<p className="text-xs text-stone-600 dark:text-stone-400">
+						{t("naytetaanUusimmat", "Näytetään uusimmat {{count}}.", {
+							count: report.emails.latest.length,
+						})}
+					</p>
 				)}
 			</Section>
 

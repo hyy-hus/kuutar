@@ -159,6 +159,13 @@ pub async fn anonymize(
     sqlx::query!("DELETE FROM calendar_feeds WHERE user_id = $1", id)
         .execute(&mut *tx)
         .await?;
+    sqlx::query!(
+        "DELETE FROM email_log WHERE user_id = $1 OR recipient = LOWER($2)",
+        id,
+        email
+    )
+    .execute(&mut *tx)
+    .await?;
     sqlx::query!("DELETE FROM news_reads WHERE user_id = $1", id)
         .execute(&mut *tx)
         .await?;
@@ -248,9 +255,7 @@ fn clear_statement(source: MentionSource, field: &str) -> Option<&'static str> {
         (ReservationFeedback, "admin_notes") => {
             "UPDATE reservation_feedback SET admin_notes = NULL WHERE id = $1"
         }
-        (SurveyResponse, "feedback") => {
-            "UPDATE survey_responses SET feedback = NULL WHERE id = $1"
-        }
+        (SurveyResponse, "feedback") => "UPDATE survey_responses SET feedback = NULL WHERE id = $1",
         (SurveyResponse, "suggestions") => {
             "UPDATE survey_responses SET suggestions = NULL WHERE id = $1"
         }

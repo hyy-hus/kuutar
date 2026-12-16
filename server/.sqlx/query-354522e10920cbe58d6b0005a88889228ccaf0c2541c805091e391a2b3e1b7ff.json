@@ -1,0 +1,73 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT * FROM (\n            SELECT split_part(recipient, '@', 2) AS \"domain!\",\n                   count(*) AS \"sent!\",\n                   count(*) FILTER (WHERE status = 'delivered') AS \"delivered!\",\n                   count(*) FILTER (WHERE status = 'failed') AS \"failed!\",\n                   count(*) FILTER (WHERE status = 'accepted') AS \"pending!\",\n                   count(*) FILTER (WHERE status = 'unknown') AS \"unknown!\",\n                   count(*) FILTER (\n                       WHERE status = 'delivered'\n                         AND extract(epoch FROM delivered_at - sent_at) > $2\n                   ) AS \"slow!\",\n                   percentile_cont(0.5) WITHIN GROUP (\n                       ORDER BY extract(epoch FROM delivered_at - sent_at)\n                   ) FILTER (WHERE status = 'delivered') AS median_seconds\n            FROM email_log\n            WHERE sent_at > $1\n            GROUP BY 1\n        ) d\n        WHERE \"failed!\" > 0 OR median_seconds > $2\n        ORDER BY \"failed!\" DESC, median_seconds DESC NULLS LAST\n        LIMIT 20\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "domain!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "sent!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "delivered!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "failed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "pending!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "unknown!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "slow!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "median_seconds",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Numeric"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "354522e10920cbe58d6b0005a88889228ccaf0c2541c805091e391a2b3e1b7ff"
+}

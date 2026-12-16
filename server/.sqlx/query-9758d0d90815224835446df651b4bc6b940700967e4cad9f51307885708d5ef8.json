@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO email_sync_state (id, synced_at, last_error) VALUES (true, $1, $2)\n        ON CONFLICT (id) DO UPDATE SET synced_at = $1, last_error = $2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9758d0d90815224835446df651b4bc6b940700967e4cad9f51307885708d5ef8"
+}

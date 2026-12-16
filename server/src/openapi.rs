@@ -209,6 +209,8 @@ impl Modify for SecurityAddon {
         // Outlook sync
         outlook_sync::routes::get_status,
         outlook_sync::routes::run_sync,
+        crate::domains::email_log::routes::delivery,
+        crate::domains::email_log::routes::sync,
 
         // Stats
         stats::routes::get_stats,
@@ -290,6 +292,8 @@ impl Modify for SecurityAddon {
             privacy::models::ReportSurvey,
             privacy::models::ReportBugReport,
             privacy::models::ReportReminder,
+            privacy::models::ReportEmail,
+            privacy::models::ReportEmails,
             privacy::models::ReportSession,
             privacy::models::ReportCalendarFeed,
             privacy::models::ReportSignInCode,
@@ -348,6 +352,12 @@ impl Modify for SecurityAddon {
             outlook_sync::models::SyncStatus,
             outlook_sync::models::SyncLogEntry,
             outlook_sync::models::SyncRunReport,
+            crate::domains::email_log::models::DeliverySummary,
+            crate::domains::email_log::models::DeliveryCounts,
+            crate::domains::email_log::models::KindCounts,
+            crate::domains::email_log::models::DomainCounts,
+            crate::domains::email_log::models::FailedEmail,
+            crate::domains::email_log::models::SyncReport,
             stats::models::StatsResponse,
             stats::models::Bucket,
             stats::models::UsageStats,
@@ -374,6 +384,7 @@ impl Modify for SecurityAddon {
     tags(
         (name = "Auth", description = "Authentication & session management endpoints"),
         (name = "Users", description = "User management endpoints"),
+        (name = "Email", description = "Delivery of the emails Kuutar sends"),
         (name = "Audit", description = "Audit log of changes, sign-ins and reads of personal data"),
         (name = "Calendar", description = "Calendar feeds and files for calendar apps"),
         (name = "Collections", description = "Collection management endpoints"),

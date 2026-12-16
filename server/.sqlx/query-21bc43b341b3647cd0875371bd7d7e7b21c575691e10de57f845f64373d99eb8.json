@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE email_log SET status = 'unknown', checked_at = $2\n        WHERE status = 'accepted' AND sent_at <= $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "21bc43b341b3647cd0875371bd7d7e7b21c575691e10de57f845f64373d99eb8"
+}

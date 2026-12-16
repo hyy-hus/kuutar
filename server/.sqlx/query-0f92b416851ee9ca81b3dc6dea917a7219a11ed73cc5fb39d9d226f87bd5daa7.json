@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT r.title, u.name, u.email, u.language\n        FROM reservations r\n        JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL\n        WHERE r.id = $1\n        ",
+  "query": "\n        SELECT r.title, u.id AS user_id, u.name, u.email, u.language\n        FROM reservations r\n        JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL\n        WHERE r.id = $1\n        ",
   "describe": {
     "columns": [
       {
@@ -16,6 +16,17 @@
       },
       {
         "ordinal": 1,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
         "name": "name",
         "type_info": "Varchar",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "email",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "language",
         "type_info": "Varchar",
         "origin": {
@@ -57,8 +68,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "a3a2f6f2e3090796b763c12da6df761bb03a144caffe5c697ec13c3c967e8e75"
+  "hash": "0f92b416851ee9ca81b3dc6dea917a7219a11ed73cc5fb39d9d226f87bd5daa7"
 }

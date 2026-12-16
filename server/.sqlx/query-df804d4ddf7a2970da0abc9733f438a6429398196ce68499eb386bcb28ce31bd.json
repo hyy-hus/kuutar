@@ -1,0 +1,78 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT kind,\n               count(*) AS \"sent!\",\n               count(*) FILTER (WHERE status = 'delivered') AS \"delivered!\",\n               count(*) FILTER (WHERE status = 'failed') AS \"failed!\",\n               count(*) FILTER (WHERE status = 'accepted') AS \"pending!\",\n               count(*) FILTER (WHERE status = 'unknown') AS \"unknown!\",\n               count(*) FILTER (\n                   WHERE status = 'delivered'\n                     AND extract(epoch FROM delivered_at - sent_at) > $2\n               ) AS \"slow!\",\n               percentile_cont(0.5) WITHIN GROUP (\n                   ORDER BY extract(epoch FROM delivered_at - sent_at)\n               ) FILTER (WHERE status = 'delivered') AS median_seconds\n        FROM email_log\n        WHERE sent_at > $1\n        GROUP BY kind\n        ORDER BY count(*) DESC, kind\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "email_log",
+            "name": "kind"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sent!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "delivered!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "failed!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "pending!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "unknown!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "slow!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "median_seconds",
+        "type_info": "Float8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Numeric"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "df804d4ddf7a2970da0abc9733f438a6429398196ce68499eb386bcb28ce31bd"
+}

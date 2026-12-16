@@ -197,8 +197,20 @@ async fn report_lists_everything_linked_to_the_account(pool: PgPool) {
     let (_, other_id, _) = setup_user_token(&pool, Role::User).await;
     set_user(&pool, aino_id, "Aino Esimerkki", "aino@example.test").await;
 
-    let own = booking(&pool, aino_id, "Sauna evening", Some(("Aino", "aino@example.test"))).await;
-    let others = booking(&pool, other_id, "Board meeting", Some(("A", "Aino@Example.test"))).await;
+    let own = booking(
+        &pool,
+        aino_id,
+        "Sauna evening",
+        Some(("Aino", "aino@example.test")),
+    )
+    .await;
+    let others = booking(
+        &pool,
+        other_id,
+        "Board meeting",
+        Some(("A", "Aino@Example.test")),
+    )
+    .await;
     sqlx::query(
         "INSERT INTO survey_responses (user_id, outcome, rating, feedback) \
          VALUES ($1, 'answered', 4, 'Nice')",
@@ -232,10 +244,12 @@ async fn report_lists_everything_linked_to_the_account(pool: PgPool) {
         .execute(&pool)
         .await
         .unwrap();
-    sqlx::query("INSERT INTO auth_attempts (action, key) VALUES ('login_email', 'aino@example.test')")
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query(
+        "INSERT INTO auth_attempts (action, key) VALUES ('login_email', 'aino@example.test')",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
 
     let (status, report) = get(&app, &format!("/privacy/users/{aino_id}"), &admin).await;
     assert_eq!(status, StatusCode::OK);
@@ -276,7 +290,11 @@ async fn lookups_are_recorded_in_the_audit_log(pool: PgPool) {
     assert_eq!(
         rows,
         [
-            ("/privacy/search".to_string(), Some("privacy".to_string()), None),
+            (
+                "/privacy/search".to_string(),
+                Some("privacy".to_string()),
+                None
+            ),
             (
                 "/privacy/users/{id}".to_string(),
                 Some("users".to_string()),
@@ -285,11 +303,12 @@ async fn lookups_are_recorded_in_the_audit_log(pool: PgPool) {
         ]
     );
     // The search text is not stored
-    let stored: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM audit_events e WHERE row_to_json(e)::text LIKE '%someone%'")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+    let stored: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM audit_events e WHERE row_to_json(e)::text LIKE '%someone%'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert_eq!(stored, 0);
 }
 
@@ -312,7 +331,13 @@ async fn resource(pool: &PgPool) -> Uuid {
 
 /// A confirmed booking of `user_id` with one two-hour time per offset (in days from now) on
 /// every resource
-async fn booking_at(pool: &PgPool, user_id: Uuid, title: &str, resources: &[Uuid], days: &[i64]) -> Uuid {
+async fn booking_at(
+    pool: &PgPool,
+    user_id: Uuid,
+    title: &str,
+    resources: &[Uuid],
+    days: &[i64],
+) -> Uuid {
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO reservations (user_id, title, status, source, contact_person, contact_email, \
          contact_phone, message_to_admins) \
@@ -344,9 +369,14 @@ async fn booking_at(pool: &PgPool, user_id: Uuid, title: &str, resources: &[Uuid
 }
 
 async fn login(app: &Router, email: &str) -> StatusCode {
-    post(app, "/auth/login", None, json!({ "email": email, "password": "aino-password" }))
-        .await
-        .0
+    post(
+        app,
+        "/auth/login",
+        None,
+        json!({ "email": email, "password": "aino-password" }),
+    )
+    .await
+    .0
 }
 
 #[sqlx::test]
@@ -406,12 +436,34 @@ async fn anonymizing_removes_identity_and_cancels_only_what_is_ahead(pool: PgPoo
         .unwrap();
 
     // The confirmation must match
+    // Emails sent to the account, and to its address as someone's contact
+    sqlx::query(
+        "INSERT INTO email_log (kind, recipient, role, subject, user_id) VALUES \
+         ('reservation_created', 'aino@example.test', 'to', 'Varaus', $1), \
+         ('reservation_created', 'aino@example.test', 'cc', 'Varaus', NULL)",
+    )
+    .bind(aino_id)
+    .execute(&pool)
+    .await
+    .unwrap();
+
     let uri = format!("/privacy/users/{aino_id}/anonymize");
-    let (status, _) = post(&app, &uri, Some(&admin), json!({ "confirm_email": "aino@example.com" })).await;
+    let (status, _) = post(
+        &app,
+        &uri,
+        Some(&admin),
+        json!({ "confirm_email": "aino@example.com" }),
+    )
+    .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
-    let (status, result) =
-        post(&app, &uri, Some(&admin), json!({ "confirm_email": " AINO@example.test " })).await;
+    let (status, result) = post(
+        &app,
+        &uri,
+        Some(&admin),
+        json!({ "confirm_email": " AINO@example.test " }),
+    )
+    .await;
     assert_eq!(status, StatusCode::OK, "{result}");
     assert_eq!(result["cancelled_bookings"], 2);
     assert_eq!(result["own_bookings_cleared"], 4); // the three and the split-off copy
@@ -449,7 +501,10 @@ async fn anonymizing_removes_identity_and_cancels_only_what_is_ahead(pool: PgPoo
     assert_eq!(status_of(past).await.0, "confirmed");
     assert_eq!(
         status_of(ahead).await,
-        ("cancelled".to_string(), Some("Käyttäjätiedot poistettu".to_string()))
+        (
+            "cancelled".to_string(),
+            Some("Käyttäjätiedot poistettu".to_string())
+        )
     );
     assert_eq!(status_of(series).await.0, "confirmed");
     let series_past: i64 = sqlx::query_scalar(
@@ -489,6 +544,7 @@ async fn anonymizing_removes_identity_and_cancels_only_what_is_ahead(pool: PgPoo
            (SELECT COUNT(*) FROM calendar_feeds WHERE user_id = $1) + \
            (SELECT COUNT(*) FROM moderators WHERE user_id = $1) + \
            (SELECT COUNT(*) FROM otp_fails) + \
+           (SELECT COUNT(*) FROM email_log) + \
            (SELECT COUNT(*) FROM auth_attempts WHERE LOWER(key) = 'aino@example.test')",
     )
     .bind(aino_id)
@@ -498,7 +554,10 @@ async fn anonymizing_removes_identity_and_cancels_only_what_is_ahead(pool: PgPoo
     assert_eq!(leftovers, 0);
     // Neither the old nor the new address signs in (failed tries make new counter rows, so
     // this comes after the check above)
-    assert_eq!(login(&app, "aino@example.test").await, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        login(&app, "aino@example.test").await,
+        StatusCode::UNAUTHORIZED
+    );
     assert_eq!(login(&app, &email).await, StatusCode::UNAUTHORIZED);
     let (_, found) = get(&app, "/privacy/search?q=aino@example", &admin).await;
     assert!(found["accounts"].as_array().unwrap().is_empty(), "{found}");
@@ -573,12 +632,22 @@ async fn single_fields_are_cleared_only_from_the_list(pool: PgPool) {
     let app = app(pool.clone(), test_config());
     let admin = setup_admin_token(&pool).await;
     let (member, member_id, _) = setup_user_token(&pool, Role::User).await;
-    let id = booking(&pool, member_id, "Aino's party", Some(("Aino", "aino@example.test"))).await;
+    let id = booking(
+        &pool,
+        member_id,
+        "Aino's party",
+        Some(("Aino", "aino@example.test")),
+    )
+    .await;
 
     let clear = |field: &str, auth: &str| {
         let body = json!({ "source": "reservation", "id": id, "field": field });
         let (app, auth) = (app.clone(), auth.to_string());
-        async move { post(&app, "/privacy/clear-field", Some(&auth), body).await.0 }
+        async move {
+            post(&app, "/privacy/clear-field", Some(&auth), body)
+                .await
+                .0
+        }
     };
     assert_eq!(clear("contact_email", &member).await, StatusCode::FORBIDDEN);
     assert_eq!(clear("contact_email", &admin).await, StatusCode::NO_CONTENT);

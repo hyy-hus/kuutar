@@ -3,8 +3,9 @@ use uuid::Uuid;
 
 use super::models::{
     MAX_MENTION_CHARS, MentionSource, PrivacyAccount, PrivacyMention, ReportAttempt,
-    ReportBugReport, ReportCalendarFeed, ReportContactBooking, ReportFeedback, ReportProfile,
-    ReportReminder, ReportReservation, ReportSession, ReportSignInCode, ReportSurvey,
+    ReportBugReport, ReportCalendarFeed, ReportContactBooking, ReportEmail, ReportEmails,
+    ReportFeedback, ReportProfile, ReportReminder, ReportReservation, ReportSession,
+    ReportSignInCode, ReportSurvey,
 };
 use crate::errors::AppError;
 
@@ -288,6 +289,32 @@ pub async fn reminders(pool: &PgPool, id: Uuid) -> Result<Vec<ReportReminder>, A
     )
     .fetch_all(pool)
     .await?)
+}
+
+/// Emails sent to the account or to its current address
+pub async fn emails(pool: &PgPool, id: Uuid, email: &str) -> Result<ReportEmails, AppError> {
+    let total = sqlx::query_scalar!(
+        r#"SELECT COUNT(*) AS "n!" FROM email_log WHERE user_id = $1 OR recipient = LOWER($2)"#,
+        id,
+        email
+    )
+    .fetch_one(pool)
+    .await?;
+    let latest = sqlx::query_as!(
+        ReportEmail,
+        r#"
+        SELECT sent_at, kind, recipient, subject, status, delivered_at, details
+        FROM email_log
+        WHERE user_id = $1 OR recipient = LOWER($2)
+        ORDER BY sent_at DESC
+        LIMIT 50
+        "#,
+        id,
+        email
+    )
+    .fetch_all(pool)
+    .await?;
+    Ok(ReportEmails { total, latest })
 }
 
 pub async fn news_read_count(pool: &PgPool, id: Uuid) -> Result<i64, AppError> {
