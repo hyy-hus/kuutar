@@ -157,6 +157,7 @@ const SHOTS: Shot[] = [
 	{ name: "admin-reservations", path: "/admin/reservations" },
 	{ name: "admin-email-templates", path: "/admin/email-templates" },
 	{ name: "admin-outlook", path: "/admin/outlook" },
+	{ name: "admin-email", path: "/admin/email" },
 	{ name: "admin-settings", path: "/admin/settings" },
 	{ name: "admin-audit", path: "/admin/audit" },
 	{ name: "admin-privacy", path: "/admin/privacy?q=user%40example.test" },

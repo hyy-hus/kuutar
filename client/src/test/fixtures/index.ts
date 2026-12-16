@@ -13,6 +13,9 @@ type FeedbackStats = components["schemas"]["FeedbackStats"];
 type Me = components["schemas"]["MeResponse"];
 type AuditEvent = components["schemas"]["AuditEvent"];
 type AuditPerson = components["schemas"]["AuditPerson"];
+type DeliverySummary = components["schemas"]["DeliverySummary"];
+type DeliveryCounts = components["schemas"]["DeliveryCounts"];
+type FailedEmail = components["schemas"]["FailedEmail"];
 
 const NOW = "2026-11-11T09:00:00.000Z";
 
@@ -245,6 +248,121 @@ export function makeAuditEvent(
 		user_agent:
 			"Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0",
 		fields: ["default_contact_phone", "name"],
+		...overrides,
+	};
+}
+
+/** Delivery figures: mostly delivered within seconds */
+export function makeDeliveryCounts(
+	overrides: Partial<DeliveryCounts> = {},
+): DeliveryCounts {
+	return {
+		sent: 120,
+		delivered: 112,
+		failed: 2,
+		pending: 5,
+		unknown: 1,
+		slow: 3,
+		median_seconds: 9,
+		...overrides,
+	};
+}
+
+/** An email that could not be delivered: the mailbox does not exist */
+export function makeFailedEmail(
+	overrides: Partial<FailedEmail> = {},
+): FailedEmail {
+	const person = makeAuditPerson();
+	return {
+		id: faker.string.uuid(),
+		sent_at: NOW,
+		kind: "reservation_confirmed",
+		recipient: "vanha.osoite@example.test",
+		role: "cc",
+		subject: "Varaus vahvistettu: Hallituksen kokous",
+		details: "553 5.3.0 <vanha.osoite@example.test>... No such user",
+		user_id: person.id,
+		user_name: person.name,
+		reservation_id: faker.string.uuid(),
+		...overrides,
+	};
+}
+
+/** The email delivery page's data for the last 30 days */
+export function makeDeliverySummary(
+	overrides: Partial<DeliverySummary> = {},
+): DeliverySummary {
+	return {
+		status_enabled: true,
+		synced_at: NOW,
+		sync_error: null,
+		days: 30,
+		totals: makeDeliveryCounts(),
+		by_kind: [
+			{
+				kind: "sign_in_code",
+				...makeDeliveryCounts({
+					sent: 64,
+					delivered: 63,
+					failed: 0,
+					pending: 1,
+					unknown: 0,
+					slow: 2,
+					median_seconds: 6,
+				}),
+			},
+			{
+				kind: "reservation_confirmed",
+				...makeDeliveryCounts({
+					sent: 30,
+					delivered: 27,
+					failed: 2,
+					pending: 1,
+					unknown: 0,
+					slow: 1,
+					median_seconds: 11,
+				}),
+			},
+			{
+				kind: "reservation_reminder",
+				...makeDeliveryCounts({
+					sent: 26,
+					delivered: 22,
+					failed: 0,
+					pending: 3,
+					unknown: 1,
+					slow: 0,
+					median_seconds: 8,
+				}),
+			},
+		],
+		problem_domains: [
+			{
+				domain: "vanha.example.test",
+				...makeDeliveryCounts({
+					sent: 2,
+					delivered: 0,
+					failed: 2,
+					pending: 0,
+					unknown: 0,
+					slow: 0,
+					median_seconds: null,
+				}),
+			},
+			{
+				domain: "hidas.example.test",
+				...makeDeliveryCounts({
+					sent: 8,
+					delivered: 8,
+					failed: 0,
+					pending: 0,
+					unknown: 0,
+					slow: 6,
+					median_seconds: 1390,
+				}),
+			},
+		],
+		failures: [makeFailedEmail()],
 		...overrides,
 	};
 }

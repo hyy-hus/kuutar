@@ -215,6 +215,10 @@ const BY_ROUTE: Record<string, AuditLabel> = {
 		key: "auditAntoiPalautetta",
 		fallback: "Antoi palautetta varauksesta",
 	},
+	"POST /email/sync": {
+		key: "auditHakiSahkopostienTilat",
+		fallback: "Haki sähköpostien toimitustilat",
+	},
 	"POST /outlook-sync/run": {
 		key: "auditAjoiOutlook",
 		fallback: "Ajoi Outlook-synkronoinnin",

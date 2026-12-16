@@ -446,6 +446,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/email/delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How email delivery has gone */
+        get: operations["delivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reads delivery statuses from the mail service now */
+        post: operations["sync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/feedback/bug-reports": {
         parameters: {
             query?: never;
@@ -2162,6 +2196,57 @@ export interface components {
             name: string;
             password: string;
         };
+        /** @description Counts for a set of sent emails (one per recipient) */
+        DeliveryCounts: {
+            /** Format: int64 */
+            delivered: number;
+            /** Format: int64 */
+            failed: number;
+            /**
+             * Format: double
+             * @description Median time from sending to delivery, in seconds
+             */
+            median_seconds?: number | null;
+            /**
+             * Format: int64
+             * @description Accepted by the mail service, outcome not known yet
+             */
+            pending: number;
+            /** Format: int64 */
+            sent: number;
+            /**
+             * Format: int64
+             * @description Delivered, but later than ten minutes after sending
+             */
+            slow: number;
+            /**
+             * Format: int64
+             * @description The mail service no longer knew the email when asked
+             */
+            unknown: number;
+        };
+        DeliverySummary: {
+            by_kind: components["schemas"]["KindCounts"][];
+            /** Format: int64 */
+            days: number;
+            /** @description The latest failures, newest first (at most 50) */
+            failures: components["schemas"]["FailedEmail"][];
+            /** @description Domains with failures or a median delivery over ten minutes, worst first */
+            problem_domains: components["schemas"]["DomainCounts"][];
+            /**
+             * @description Whether statuses are read from the mail service (`TEM_SECRET_KEY` and
+             *     `TEM_PROJECT_ID` are set)
+             */
+            status_enabled: boolean;
+            sync_error?: string | null;
+            /** Format: date-time */
+            synced_at?: string | null;
+            totals: components["schemas"]["DeliveryCounts"];
+        };
+        /** @description A recipient domain with failures or slow delivery */
+        DomainCounts: components["schemas"]["DeliveryCounts"] & {
+            domain: string;
+        };
         EmailPreview: {
             html: string;
             subject: string;
@@ -2189,6 +2274,23 @@ export interface components {
          * @enum {string}
          */
         EmailTemplateKey: "reservation_created" | "reservation_confirmed" | "reservation_cancelled" | "user_welcome" | "reservation_feedback_request" | "reservation_reminder";
+        FailedEmail: {
+            /** @description The mail service's or SMTP server's reply */
+            details?: string | null;
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            recipient: string;
+            /** Format: uuid */
+            reservation_id?: string | null;
+            role: string;
+            /** Format: date-time */
+            sent_at: string;
+            subject: string;
+            /** Format: uuid */
+            user_id?: string | null;
+            user_name?: string | null;
+        };
         /** @description Unhandled feedback, for the admin menu badge */
         FeedbackCounts: {
             /**
@@ -2356,6 +2458,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             name: string;
+        };
+        KindCounts: components["schemas"]["DeliveryCounts"] & {
+            /** @description Template key, `sign_in_code` or `template_test` */
+            kind: string;
         };
         /** @description How far ahead confirmed reservations starting in the period were made */
         LeadTimeStats: {
@@ -2681,6 +2787,8 @@ export interface components {
             bug_reports: components["schemas"]["ReportBugReport"][];
             calendar_feed?: null | components["schemas"]["ReportCalendarFeed"];
             contact_on_other_bookings: components["schemas"]["ReportContactBooking"][];
+            /** @description Emails sent to the account or to its address */
+            emails: components["schemas"]["ReportEmails"];
             failed_sign_in_codes: string[];
             feedback: components["schemas"]["ReportFeedback"][];
             /** Format: date-time */
@@ -2774,6 +2882,23 @@ export interface components {
             /** Format: uuid */
             id: string;
             title: string;
+        };
+        /** @description An email sent to the account or to its address (latest 50) */
+        ReportEmail: {
+            /** Format: date-time */
+            delivered_at?: string | null;
+            details?: string | null;
+            kind: string;
+            recipient: string;
+            /** Format: date-time */
+            sent_at: string;
+            status: string;
+            subject: string;
+        };
+        ReportEmails: {
+            latest: components["schemas"]["ReportEmail"][];
+            /** Format: int64 */
+            total: number;
         };
         ReportFeedback: {
             admin_notes?: string | null;
@@ -3430,6 +3555,13 @@ export interface components {
             /** @description imported | updated | cancelled | ignored | error */
             result: string;
             subject?: string | null;
+        };
+        /** @description What one status sync did */
+        SyncReport: {
+            checked: number;
+            delivered: number;
+            failed: number;
+            unknown: number;
         };
         SyncRunReport: {
             cancelled: number;
@@ -4910,6 +5042,66 @@ export interface operations {
             };
             /** @description Email sending is not configured */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delivery: {
+        parameters: {
+            query?: {
+                /** @description Days to look back, 1 to 180 (default 30) */
+                days?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeliverySummary"];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    sync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncReport"];
+                };
+            };
+            /** @description Delivery statuses are not configured */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

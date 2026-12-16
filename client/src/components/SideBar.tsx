@@ -13,6 +13,7 @@ import {
 	Home,
 	type LucideIcon,
 	Mail,
+	MailCheck,
 	MessageSquare,
 	Newspaper,
 	Repeat,
@@ -187,6 +188,12 @@ export function SideBar({
 					to: "/contracts",
 					label: t("sopimukset", "Sopimukset"),
 					icon: FileText,
+					access: "admin",
+				},
+				{
+					to: "/admin/email",
+					label: t("sahkopostit", "Sähköpostit"),
+					icon: MailCheck,
 					access: "admin",
 				},
 				{
