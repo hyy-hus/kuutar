@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
 import { Button } from "#/components/Button";
+import { CalendarFeedSection } from "#/components/CalendarFeedSection";
 import { FormLayout } from "#/components/FormLayout";
 import { FormSection } from "#/components/FormSection";
 import { PageHeader } from "#/components/PageHeader";
@@ -40,6 +41,8 @@ function MePage() {
 				submitLabel={t("tallennaMuutokset", "Tallenna muutokset")}
 				withPassword
 			/>
+
+			{ownAccount && <CalendarFeedSection />}
 
 			{ownAccount && (
 				<FormSection title={t("istunnot", "Istunnot")}>

@@ -8,6 +8,7 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 - Varausmuistutukset: varaaja saa sähköpostimuistutuksen varausta edeltävänä päivänä klo 9. Muistutukset otetaan käyttöön yleisistä asetuksista, ja resurssikohtaisesti ne voi kytkeä päälle tai pois. Viestin sisältöä voi muokata sähköpostipohjissa. (#203)
 - Vuosittainen tietojen tarkistus: kun käyttäjän edellisestä tarkistuksesta on kulunut asetettu aika (oletuksena 365 päivää), hän tarkistaa ja vahvistaa nimensä, sähköpostinsa, kielensä ja oletusyhteystietonsa ennen kuin pääsee jatkamaan. Ylläpitäjä voi muuttaa väliä tai poistaa tarkistuksen käytöstä yleisistä asetuksista ja pyytää yksittäistä käyttäjää tarkistamaan tietonsa käyttäjän sivulta. Ylläpitäjän toimiessa käyttäjänä tarkistusta ei kysytä. (#205)
 - Varausasetukset-sivu on nyt nimeltään Yleiset asetukset. (#205)
+- Kalenterilinkki: omat varaukset voi tilata kalenterisovellukseen (esimerkiksi Google, Apple tai Outlook) Omat tiedot -sivun salaisella linkillä. Kalenterissa näkyvät vahvistetut ja odottavat varaukset, ja se päivittyy itsestään. Linkin voi vaihtaa uuteen, jolloin vanha lakkaa toimimasta. Varauksen sivulla on lisäksi Lisää kalenteriin -painike, joka lataa varauksen ajat kalenteritiedostona. (#206)
 
 ## Korjattua
 

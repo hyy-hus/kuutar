@@ -24,6 +24,9 @@ const getBaseUrl = () => {
 
 const baseUrl = getBaseUrl();
 
+/** The API's address, for links that leave the app (e.g. the calendar feed) */
+export const apiBaseUrl = baseUrl;
+
 export const api = createClient<paths>({ baseUrl });
 
 // Helper to programmatically trigger the auth popover

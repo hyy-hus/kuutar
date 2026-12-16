@@ -216,6 +216,15 @@ it is done, the page the user opened appears without a redirect. It is a normal 
 secondary action is "Kirjaudu ulos", never a dismiss. It is never shown to an admin acting as the
 user. The profile fields themselves are `ProfileForm`, shared with Omat tiedot.
 
+### Secret links
+
+A link that works without signing in, such as the calendar feed (`CalendarFeedSection` on Omat
+tiedot), is a read-only `Input` in monospace (selects all on focus) with an outline "Kopioi linkki"
+button that turns into "Kopioitu" for two seconds. Below it, one muted line says who can see what
+through the link and not to share it. Replacing the link is a ghost "Luo uusi linkki" button with a
+`confirm()` saying the old link stops working. Never show such a link while an admin acts as the
+user.
+
 ### Unread state
 
 Unread items in a list get a small accent dot before the title (`size-2 rounded-full bg-accent`,

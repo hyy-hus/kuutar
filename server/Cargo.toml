@@ -19,6 +19,7 @@ clap = { version = "4.6.6", features = ["derive", "env"] }
 dotenvy = "0.15.7"
 hex = "0.4.3"
 ical = "0.11.0"
+icalendar = "0.17.17"
 jsonwebtoken = { version = "11.0.0", features = ["rust_crypto"] }
 lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls", "ring", "webpki-roots", "hostname"] }
 rand = "0.10.2"

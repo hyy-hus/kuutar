@@ -10,8 +10,8 @@ use axum::{Json, Router, response::IntoResponse, routing::get};
 use config::Config;
 use domains::{
     auth::{self, AuthState},
-    collections, contracts, email_templates, feedback, groups, news, outlook_sync, people,
-    reservable_blocks, reservations, resources, restrictions, rounds, settings, stats,
+    calendar, collections, contracts, email_templates, feedback, groups, news, outlook_sync,
+    people, reservable_blocks, reservations, resources, restrictions, rounds, settings, stats,
 };
 use openapi::ApiDoc;
 use serde::Serialize;
@@ -58,6 +58,7 @@ pub fn app(pool: PgPool, config: Config) -> Router {
         .nest("/auth", auth::router(auth_state.clone()))
         .nest("/users", users::router(auth_state.clone()))
         .nest("/groups", groups::router(auth_state.clone()))
+        .nest("/calendar", calendar::router(auth_state.clone()))
         .nest("/collections", collections::router(auth_state.clone()))
         .nest("/news", news::router(auth_state.clone()))
         .nest("/feedback", feedback::router(auth_state.clone()))

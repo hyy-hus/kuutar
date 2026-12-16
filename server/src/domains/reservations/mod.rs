@@ -29,6 +29,7 @@ pub fn router(state: AuthState) -> Router {
                 .patch(routes::update_reservation)
                 .delete(routes::delete_reservation),
         )
+        .route("/{id}/calendar.ics", get(routes::get_reservation_ics))
         .route("/{id}/cancel", post(routes::cancel_reservation))
         .route("/{id}/split", post(routes::split_reservation))
         .with_state(state)

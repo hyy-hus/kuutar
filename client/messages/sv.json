@@ -1277,5 +1277,17 @@
 	"tiedotTarkistettu": "Uppgifterna kontrollerade",
 	"eiTarkistettu": "Inte kontrollerade",
 	"pyydaTarkistamaanUudelleen": "Be användaren kontrollera uppgifterna",
-	"tarkistuspyyntoEpaonnistui": "Det gick inte att begära en kontroll."
+	"tarkistuspyyntoEpaonnistui": "Det gick inte att begära en kontroll.",
+	"kalenterilinkki": "Kalenderlänk",
+	"kalenterilinkkiKuvaus": "Prenumerera på dina bokningar i en kalenderapp, till exempel Google, Apple eller Outlook. Kalendern visar dina bekräftade och väntande bokningar och uppdateras automatiskt.",
+	"tilauslinkki": "Prenumerationslänk",
+	"kopioiLinkki": "Kopiera länken",
+	"kalenterilinkkiYksityinen": "Alla som har länken ser dina bokningar. Dela den inte. Skapa en ny länk om den har hamnat hos andra.",
+	"avaaKalenterisovelluksessa": "Öppna i kalenderappen",
+	"luoUusiLinkki": "Skapa en ny länk",
+	"vahvistaKalenterilinkinUusiminen": "Den nuvarande länken slutar fungera och den nya länken måste läggas till i kalenderapparna. Vill du fortsätta?",
+	"kalenterilinkinHakuEpaonnistui": "Det gick inte att hämta kalenderlänken.",
+	"kalenterilinkinUusiminenEpaonnistui": "Det gick inte att skapa en ny kalenderlänk.",
+	"lisaaKalenteriin": "Lägg till i kalendern",
+	"kalenteritiedostonLatausEpaonnistui": "Det gick inte att ladda ner kalenderfilen."
 }

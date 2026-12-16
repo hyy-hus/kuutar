@@ -22,6 +22,11 @@ use crate::{
             AuthState,
             extractor::{AuthUser, OptionalAuthUser, RequireAdmin},
         },
+        calendar::{
+            db as calendar_db,
+            ics::{CalendarOptions, build_calendar, group_occurrences},
+            routes::ics_response,
+        },
         email_templates::{models::EmailTemplateKey, notify},
         moderation::Viewer,
         reservations::models::{BatchImportReport, PortableReservationImport},
@@ -322,6 +327,77 @@ pub async fn get_reservation(
     let viewer = Viewer::load(&auth_state.pool, opt_user.0.as_ref()).await?;
     let reservation = db::find_by_id(&auth_state.pool, id, true).await?;
     Ok(Json(sanitize_reservation_for_role(reservation, &viewer)))
+}
+
+#[utoipa::path(
+    get,
+    path = "/reservations/{id}/calendar.ics",
+    tag = "Reservations",
+    params(
+        ("id" = Uuid, Path, description = "Reservation UUID")
+    ),
+    responses(
+        (status = 200, description = "The reservation's bookings as an iCalendar file", content_type = "text/calendar", body = String),
+        (status = 404, description = "Reservation not found or cancelled")
+    )
+)]
+#[tracing::instrument(skip(auth_state, opt_user))]
+pub async fn get_reservation_ics(
+    State(auth_state): State<AuthState>,
+    Path(id): Path<Uuid>,
+    opt_user: OptionalAuthUser,
+) -> Result<axum::response::Response, AppError> {
+    let viewer = Viewer::load(&auth_state.pool, opt_user.0.as_ref()).await?;
+    // The same as the reservation's page shows the viewer
+    let reservation =
+        sanitize_reservation_for_role(db::find_by_id(&auth_state.pool, id, true).await?, &viewer);
+    if reservation.reservation.status == ReservationStatus::Cancelled {
+        return Err(AppError::NotFound);
+    }
+    let language = match &opt_user.0 {
+        Some(user) => {
+            users_db::get_user(&auth_state.pool, user.id)
+                .await?
+                .language
+        }
+        None => "fi".to_string(),
+    };
+
+    let resource_ids: Vec<Uuid> = reservation
+        .occurrences
+        .iter()
+        .map(|o| o.resource_id)
+        .collect();
+    let names = calendar_db::resource_names(&auth_state.pool, &resource_ids).await?;
+    let pending = reservation.reservation.status == ReservationStatus::Pending;
+    let mut occurrences = reservation.occurrences;
+    occurrences.sort_by(|a, b| {
+        (a.start_time, a.end_time, &names.get(&a.resource_id)).cmp(&(
+            b.start_time,
+            b.end_time,
+            &names.get(&b.resource_id),
+        ))
+    });
+    let bookings = group_occurrences(occurrences.into_iter().map(|o| {
+        (
+            id,
+            reservation.reservation.title.clone(),
+            pending,
+            o.start_time,
+            o.end_time,
+            names.get(&o.resource_id).cloned().unwrap_or_default(),
+        )
+    }));
+    let body = build_calendar(
+        &CalendarOptions {
+            name: &auth_state.config.app_name,
+            app_base_url: &auth_state.config.app_base_url,
+            language: &language,
+            now: Utc::now(),
+        },
+        &bookings,
+    );
+    Ok(ics_response(body, Some("varaus.ics")))
 }
 
 #[utoipa::path(

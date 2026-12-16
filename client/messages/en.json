@@ -1277,5 +1277,17 @@
 	"tiedotTarkistettu": "Details checked",
 	"eiTarkistettu": "Not checked",
 	"pyydaTarkistamaanUudelleen": "Ask to check details",
-	"tarkistuspyyntoEpaonnistui": "Could not ask for a check."
+	"tarkistuspyyntoEpaonnistui": "Could not ask for a check.",
+	"kalenterilinkki": "Calendar link",
+	"kalenterilinkkiKuvaus": "Subscribe to your bookings in a calendar app, such as Google, Apple or Outlook Calendar. It shows your confirmed and pending bookings and updates by itself.",
+	"tilauslinkki": "Subscription link",
+	"kopioiLinkki": "Copy link",
+	"kalenterilinkkiYksityinen": "Anyone with the link can see your bookings. Don't share it. If others have got hold of it, create a new one.",
+	"avaaKalenterisovelluksessa": "Open in calendar app",
+	"luoUusiLinkki": "Create a new link",
+	"vahvistaKalenterilinkinUusiminen": "The current link will stop working, and you'll need to add the new link to your calendar apps. Continue?",
+	"kalenterilinkinHakuEpaonnistui": "Could not load the calendar link.",
+	"kalenterilinkinUusiminenEpaonnistui": "Could not create a new calendar link.",
+	"lisaaKalenteriin": "Add to calendar",
+	"kalenteritiedostonLatausEpaonnistui": "Could not download the calendar file."
 }
