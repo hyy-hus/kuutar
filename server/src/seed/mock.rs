@@ -2177,6 +2177,8 @@ async fn seed_reservation_feedback(
          FROM occurrences o JOIN reservations r ON r.id = o.reservation_id \
          WHERE r.status = 'confirmed' AND r.source = 'kuutar' AND r.deleted_at IS NULL \
            AND r.user_id <> $2 AND o.start_time > $1 - interval '60 days' AND o.start_time < $1 \
+           AND NOT EXISTS (SELECT 1 FROM reservation_feedback f \
+                           WHERE f.reservation_id = o.reservation_id AND f.start_time = o.start_time) \
          GROUP BY o.reservation_id, o.start_time, r.user_id \
          HAVING max(o.end_time) <= $1 \
          ORDER BY max(o.end_time) DESC, o.reservation_id \
