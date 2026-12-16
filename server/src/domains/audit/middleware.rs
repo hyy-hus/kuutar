@@ -29,8 +29,14 @@ pub const PERSONAL_DATA_READS: &[&str] = &[
     "/users/{id}/sessions",
 ];
 
-/// Routine requests that would only drown out the rest
-const NOT_RECORDED: &[&str] = &["/auth/refresh"];
+/// Routine requests that change nothing worth recording and would drown out the rest
+const NOT_RECORDED: &[&str] = &[
+    "/auth/refresh",
+    "/email-templates/{key}/preview",
+    "/news/read-all",
+    "/news/{id}/read",
+    "/reservations/check-conflicts",
+];
 
 /// Sign-ins: the account comes from the `email` sent
 const SIGN_INS: &[&str] = &["/auth/login", "/auth/otp/verify"];

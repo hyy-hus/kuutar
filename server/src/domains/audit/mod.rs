@@ -3,7 +3,8 @@
 //!
 //! [`middleware::record`] writes one row per recorded request after the handler has run:
 //! every POST, PUT, PATCH and DELETE, and GETs of the routes in
-//! [`middleware::PERSONAL_DATA_READS`] by a signed-in user. It stores the matched route, the
+//! [`middleware::PERSONAL_DATA_READS`] by a signed-in user, except a few routine POSTs that
+//! change nothing (refreshing a session, checking conflicts, previews, marking news read). It stores the matched route, the
 //! actor from the bearer token (and the admin behind it when impersonating), the target (the
 //! route's first segment and first path parameter, or the id of a created record), the
 //! status, IP and user agent, and the **names** of the fields sent, never their values.
