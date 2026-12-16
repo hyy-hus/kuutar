@@ -160,7 +160,7 @@ and summary on wide screens, and `StickyFormActions`.
 | Reservation round the user can take part in | `RoundNotice`: an info `Callout` per round that says, for its phase, what to do (open: "Hae varausjaksoa" + "Avaa kierros"; upcoming: dates only). Shown on the home page and in Omat varaukset |
 | Tooltip | `Tooltip` (the collapsed sidebar uses it for labels) |
 | Reservations in an admin list | `ReservationTable` (`AdminReservationTable.tsx`): rows with the reservation, resource, time and actions (approve/reject, print), stacked as cards below the `@4xl` container width. `groupByDay` adds sticky day headers; a printed contract shows a neutral "Tulostettu" `StatusChip`. Used by Hyväksynnät (the pending queue) and Aikataulu (the week or month, one row per occurrence). Wrap it in an `@container` |
-| Booking window | `BookingWindowFields`: a `SegmentedControl` (Oletus for resources, Ei rajaa, Liukuva, Jaksoittain, Päivämäärään asti), the numbers for the chosen type and a muted sentence describing the rule. `WindowSummary` turns a saved window's state from the API into "Nyt voi varata … asti. Helmikuu avautuu …". Used on Varausasetukset and in the resource form |
+| Booking window | `BookingWindowFields`: a `SegmentedControl` (Oletus for resources, Ei rajaa, Liukuva, Jaksoittain, Päivämäärään asti), the numbers for the chosen type and a muted sentence describing the rule. `WindowSummary` turns a saved window's state from the API into "Nyt voi varata … asti. Helmikuu avautuu …". Used on Yleiset asetukset and in the resource form |
 | Pick moderators | `ModeratorFields`: two searchable `GroupChecklist`s, ordinary users and groups, plus a muted line with the moderators inherited from the collection. In the resource and collection forms |
 | Availability right now | `AvailabilityChip` ("Vapaa nyt" success, "Varattu klo X asti" neutral, "Rajoitus klo X asti" warning; nothing for resources the user can't book) on resource cards and the resource page. `FreeNowList` on the home page lists only the free ones (at most 8) with a "Varaa nyt" button that fills the booking form, and counts the rest. Both read `useResourceAvailability`, which computes `utils/resourceAvailability.ts` from today's data |
 | A person | The person page (`/people/$id`, from the search bar's Henkilöt group) is a `DetailLayout` with the name, "Näytä kalenterissa" (the calendar filtered to them, from their next booking) and their upcoming bookings as `ReservationCard`s. Only names leave the API: no emails or contact details, and only people with bookings the user can see in the calendar can be found |
@@ -205,6 +205,16 @@ On the home page several cards stack, at most three before a "Näytä N muuta" b
 bookings (`PastBookingRow`) show the same state for good: "Odottaa palautetta" with an "Anna
 palaute" button that opens the card inline, the rating chip and "Näytä vastauksesi" once answered,
 and nothing when no feedback was asked.
+
+### Blocking prompts
+
+Only something the user must do before using the app may block it, and the one such prompt is
+the yearly profile check (`ProfileReview`, #35). It takes the place of the routed page inside the
+shell (`_app.tsx` renders it instead of `<Outlet />`), so the header, sidebar and URL stay; once
+it is done, the page the user opened appears without a redirect. It is a normal form page
+(`FormLayout`, `PageHeader`, `FormSection`s) whose primary action finishes the task and whose
+secondary action is "Kirjaudu ulos", never a dismiss. It is never shown to an admin acting as the
+user. The profile fields themselves are `ProfileForm`, shared with Omat tiedot.
 
 ### Unread state
 

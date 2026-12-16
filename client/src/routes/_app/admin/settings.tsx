@@ -11,10 +11,13 @@ import { Callout } from "#/components/Callout";
 import { FormActions } from "#/components/FormActions";
 import { FormLayout } from "#/components/FormLayout";
 import { FormSection } from "#/components/FormSection";
+import { Input } from "#/components/Input";
 import { PageHeader } from "#/components/PageHeader";
 import {
 	useBookingSettings,
+	useProfileSettings,
 	useUpdateBookingSettings,
+	useUpdateProfileSettings,
 } from "#/hooks/useSettings";
 import { requireAdminGuard } from "#/utils/authGuard";
 import type { WindowRule } from "#/utils/bookingWindow";
@@ -23,19 +26,31 @@ export const Route = createFileRoute("/_app/admin/settings")({
 	beforeLoad: async ({ context }) => {
 		await requireAdminGuard(context);
 	},
-	component: BookingSettingsPage,
+	component: SettingsPage,
 });
 
-/** System-wide booking settings: the default booking window of every resource and whether
- * reminder emails are on */
-function BookingSettingsPage() {
+const DEFAULT_REVIEW_DAYS = 365;
+
+/** System-wide settings: the default booking window of every resource, whether reminder
+ * emails are on and how often users check their profile */
+function SettingsPage() {
 	const { t } = useTranslation();
-	const { data: settings, isLoading, isError } = useBookingSettings();
+	const booking = useBookingSettings();
+	const profile = useProfileSettings();
+	const settings = booking.data;
+	const isLoading = booking.isLoading || profile.isLoading;
+	const isError = booking.isError || profile.isError;
 	const save = useUpdateBookingSettings();
+	const saveProfile = useUpdateProfileSettings();
 	const [rule, setRule] = useState<WindowRule | null>(null);
 	const [reminders, setReminders] = useState(false);
+	const [reviewOn, setReviewOn] = useState(true);
+	const [reviewDays, setReviewDays] = useState(String(DEFAULT_REVIEW_DAYS));
+	const [profileLoaded, setProfileLoaded] = useState(false);
 	const [saved, setSaved] = useState(false);
 	const remindersId = useId();
+	const reviewOnId = useId();
+	const reviewDaysId = useId();
 
 	// Start from the saved settings once they have loaded
 	useEffect(() => {
@@ -44,6 +59,14 @@ function BookingSettingsPage() {
 			setReminders(settings.reminders_enabled ?? false);
 		}
 	}, [settings, rule]);
+	useEffect(() => {
+		if (profile.data && !profileLoaded) {
+			const days = profile.data.review_interval_days;
+			setReviewOn(days != null);
+			setReviewDays(String(days ?? DEFAULT_REVIEW_DAYS));
+			setProfileLoaded(true);
+		}
+	}, [profile.data, profileLoaded]);
 
 	const windowChanged =
 		rule !== null &&
@@ -52,29 +75,38 @@ function BookingSettingsPage() {
 	const remindersChanged =
 		settings !== undefined &&
 		reminders !== (settings.reminders_enabled ?? false);
-	const changed = windowChanged || remindersChanged;
+	const parsedDays = Number(reviewDays);
+	const daysValid =
+		!reviewOn ||
+		(Number.isInteger(parsedDays) && parsedDays >= 1 && parsedDays <= 3650);
+	const reviewInterval = reviewOn ? parsedDays : null;
+	const profileChanged =
+		profile.data !== undefined &&
+		reviewInterval !== (profile.data.review_interval_days ?? null);
+	const changed = windowChanged || remindersChanged || profileChanged;
 
 	const handleSave = async () => {
-		if (!rule) return;
+		if (!rule || !daysValid) return;
 		setSaved(false);
-		await save.mutateAsync({
-			booking_window: rule,
-			reminders_enabled: reminders,
-		});
+		if (windowChanged || remindersChanged) {
+			await save.mutateAsync({
+				booking_window: rule,
+				reminders_enabled: reminders,
+			});
+		}
+		if (profileChanged) {
+			await saveProfile.mutateAsync({ review_interval_days: reviewInterval });
+		}
 		setSaved(true);
 	};
+	const saveError = save.error ?? saveProfile.error;
+	const saving = save.isPending || saveProfile.isPending;
 
 	return (
 		<FormLayout>
-			<PageHeader
-				title={t("varausasetukset", "Varausasetukset")}
-				subtitle={t(
-					"varausasetuksetKuvaus",
-					"Koskevat kaikkia resursseja, joille ei ole asetettu omaa arvoa.",
-				)}
-			/>
+			<PageHeader title={t("yleisetAsetukset", "Yleiset asetukset")} />
 
-			{isLoading || rule === null ? (
+			{isLoading || rule === null || !profileLoaded ? (
 				isError ? (
 					<Callout variant="danger">
 						{t("asetustenHakuEpaonnistui", "Asetusten hakeminen epäonnistui.")}
@@ -147,9 +179,66 @@ function BookingSettingsPage() {
 						</label>
 					</FormSection>
 
-					{save.error && (
-						<Callout variant="danger">{save.error.message}</Callout>
-					)}
+					<FormSection
+						title={t("profiilinTarkistus", "Tietojen tarkistus")}
+						description={t(
+							"profiilinTarkistusKuvaus",
+							"Käyttäjät tarkistavat ja vahvistavat omat tietonsa ennen kuin pääsevät jatkamaan, kun edellisestä tarkistuksesta on kulunut tämän verran aikaa.",
+						)}
+					>
+						<label
+							htmlFor={reviewOnId}
+							className="flex items-start gap-2 text-sm font-medium"
+						>
+							<input
+								id={reviewOnId}
+								type="checkbox"
+								checked={reviewOn}
+								onChange={(e) => {
+									setReviewOn(e.target.checked);
+									setSaved(false);
+								}}
+								className="mt-0.5 h-4 w-4 cursor-pointer accent-purple-600"
+							/>
+							<span>
+								{t(
+									"pyydaTarkistamaanTiedot",
+									"Pyydä käyttäjiä tarkistamaan tietonsa",
+								)}
+							</span>
+						</label>
+						{reviewOn && (
+							<div className="space-y-1">
+								<label
+									htmlFor={reviewDaysId}
+									className="text-sm font-medium text-stone-900 dark:text-stone-100"
+								>
+									{t("tarkistusvaliPaivina", "Tarkistusväli (päivää)")}
+								</label>
+								<Input
+									id={reviewDaysId}
+									type="number"
+									inputMode="numeric"
+									min={1}
+									max={3650}
+									className="w-32"
+									value={reviewDays}
+									isError={!daysValid}
+									onChange={(e) => {
+										setReviewDays(e.target.value);
+										setSaved(false);
+									}}
+								/>
+								{!daysValid && (
+									<p className="text-xs text-red-600 dark:text-red-400">
+										{t("tarkistusvaliVirhe", "Anna 1–3650 päivää.")}
+									</p>
+								)}
+							</div>
+						)}
+					</FormSection>
+
+					{saveError && <Callout variant="danger">{saveError.message}</Callout>}
 					{saved && !changed && (
 						<Callout variant="success">
 							{t("asetuksetTallennettu", "Asetukset tallennettu.")}
@@ -157,8 +246,8 @@ function BookingSettingsPage() {
 					)}
 
 					<FormActions>
-						<Button type="submit" disabled={!changed || save.isPending}>
-							{save.isPending ? (
+						<Button type="submit" disabled={!changed || !daysValid || saving}>
+							{saving ? (
 								<Loader2 size={16} className="animate-spin" />
 							) : (
 								<Save size={16} aria-hidden="true" />

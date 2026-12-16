@@ -5,10 +5,13 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 ## Uutta
 
 - Toistuvan varauksen yksittäistä aikaa voi nyt muokata tai sen voi perua muuttamatta sarjan muita aikoja. Varauksen sivulla on kunkin ajan kohdalla valinnat ”Muokkaa tätä aikaa” ja ”Peru tämä aika”. Muokattu tai peruttu aika siirtyy omaksi varauksekseen. (#38)
-- Varausmuistutukset: varaaja saa sähköpostimuistutuksen varausta edeltävänä päivänä klo 9. Muistutukset otetaan käyttöön varausasetuksista, ja resurssikohtaisesti ne voi kytkeä päälle tai pois. Viestin sisältöä voi muokata sähköpostipohjissa. (#203)
+- Varausmuistutukset: varaaja saa sähköpostimuistutuksen varausta edeltävänä päivänä klo 9. Muistutukset otetaan käyttöön yleisistä asetuksista, ja resurssikohtaisesti ne voi kytkeä päälle tai pois. Viestin sisältöä voi muokata sähköpostipohjissa. (#203)
+- Vuosittainen tietojen tarkistus: kun käyttäjän edellisestä tarkistuksesta on kulunut asetettu aika (oletuksena 365 päivää), hän tarkistaa ja vahvistaa nimensä, sähköpostinsa, kielensä ja oletusyhteystietonsa ennen kuin pääsee jatkamaan. Ylläpitäjä voi muuttaa väliä tai poistaa tarkistuksen käytöstä yleisistä asetuksista ja pyytää yksittäistä käyttäjää tarkistamaan tietonsa käyttäjän sivulta. Ylläpitäjän toimiessa käyttäjänä tarkistusta ei kysytä. (#35)
+- Varausasetukset-sivu on nyt nimeltään Yleiset asetukset. (#35)
 
 ## Korjattua
 
 ## Huomioitavaa päivitettäessä
 
-- Varausmuistutukset ovat päivityksen jälkeen pois päältä, kunnes ylläpitäjä ottaa ne käyttöön varausasetuksista. (#203)
+- Varausmuistutukset ovat päivityksen jälkeen pois päältä, kunnes ylläpitäjä ottaa ne käyttöön yleisistä asetuksista. (#203)
+- Kaikkia käyttäjiä pyydetään tarkistamaan tietonsa seuraavalla käyntikerralla päivityksen jälkeen. Ylläpitäjäkin tarkistaa ensin omat tietonsa, minkä jälkeen hän voi muuttaa väliä tai poistaa tarkistuksen käytöstä yleisistä asetuksista, jos tarkistusta ei haluta kaikille heti. (#35)

@@ -201,7 +201,7 @@ export function SideBar({
 				},
 				{
 					to: "/admin/settings",
-					label: t("varausasetukset", "Varausasetukset"),
+					label: t("yleisetAsetukset", "Yleiset asetukset"),
 					icon: SlidersHorizontal,
 					access: "admin",
 				},

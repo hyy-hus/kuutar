@@ -12,12 +12,13 @@ import { AuthDialog } from "#/components/AuthPopover";
 import { BugReportDialogHost } from "#/components/BugReportDialog";
 import { Button } from "#/components/Button";
 import { ImpersonationArea } from "#/components/ImpersonationBanner";
+import { ProfileReview } from "#/components/ProfileReview";
 import { SearchBar } from "#/components/SearchBar";
 import { SideBar } from "#/components/SideBar";
 import type { Theme } from "#/components/ThemeSwitcher";
 import { Tooltip } from "#/components/Tooltip";
 import { useAppConfig } from "#/hooks/useAppConfig";
-import { authKeys, fetchMe } from "#/hooks/useAuth";
+import { authKeys, fetchMe, useMe } from "#/hooks/useAuth";
 import { cn } from "#/utils/cn";
 
 export const Route = createFileRoute("/_app")({
@@ -80,6 +81,10 @@ function AppLayout() {
 	);
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 	const { appName } = useAppConfig();
+	// A due profile check (#35) stands in for every page until it is confirmed; the URL is
+	// kept, so the page the user opened appears right after
+	const { data: me } = useMe();
+	const reviewDue = me?.profile_review_due ?? false;
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: close the drawer on navigation
 	useEffect(() => {
@@ -197,7 +202,7 @@ function AppLayout() {
 
 				{/* Main Content Area */}
 				<main className="flex-1 px-4 md:px-8 py-6 overflow-y-auto min-h-0 min-w-0">
-					<Outlet />
+					{reviewDue ? <ProfileReview /> : <Outlet />}
 				</main>
 			</div>
 		</div>
