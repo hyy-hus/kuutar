@@ -94,6 +94,46 @@ async fn insert_row(
     .unwrap()
 }
 
+async fn json_request(
+    app: &Router,
+    method: &str,
+    uri: &str,
+    auth: &str,
+    body: Value,
+) -> (StatusCode, Value) {
+    let request = Request::builder()
+        .method(method)
+        .uri(uri)
+        .header(header::AUTHORIZATION, auth)
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    (
+        status,
+        serde_json::from_slice(&bytes).unwrap_or(Value::Null),
+    )
+}
+
+async fn block(pool: &PgPool, email: &str) {
+    sqlx::query("INSERT INTO email_blocks (email, reason, details) VALUES ($1, 'mailbox_not_found', '553 No such user')")
+        .bind(email)
+        .execute(pool)
+        .await
+        .unwrap();
+}
+
+fn smtp_config(port: u16) -> Config {
+    Config {
+        smtp_host: Some("127.0.0.1".to_string()),
+        smtp_port: port,
+        smtp_tls: SmtpTls::None,
+        ..test_config()
+    }
+}
+
 async fn status_of(pool: &PgPool, id: Uuid) -> (String, Option<String>, bool) {
     sqlx::query_as::<_, (String, Option<String>, bool)>(
         "SELECT status, details, delivered_at IS NOT NULL FROM email_log WHERE id = $1",
@@ -272,7 +312,21 @@ async fn sync_reads_outcomes_from_the_mail_service(pool: PgPool) {
     let report = email_log::tem::sync(&pool, &tem_config(&server), now)
         .await
         .unwrap();
-    assert_eq!((report.delivered, report.failed, report.unknown), (1, 1, 1));
+    assert_eq!(
+        (
+            report.delivered,
+            report.failed,
+            report.unknown,
+            report.blocked
+        ),
+        (1, 1, 1, 1)
+    );
+    // "No such user" means the address does not exist: it is no longer emailed
+    let blocked: Vec<String> = sqlx::query_scalar("SELECT email FROM email_blocks")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(blocked, ["nobody@example.test"]);
 
     assert_eq!(
         status_of(&pool, by_id).await,
@@ -360,4 +414,161 @@ async fn the_summary_counts_outcomes_and_lists_failures(pool: PgPool) {
     // Without the TEM settings a sync is refused
     let (status, _) = request(&app, "POST", "/email/sync", &admin).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test]
+async fn blocked_addresses_are_left_out_except_for_sign_in_codes(pool: PgPool) {
+    block(&pool, "dead@example.test").await;
+    let meta = email_log::Outgoing {
+        kind: "reservation_confirmed",
+        user_id: None,
+        reservation_id: None,
+    };
+
+    // The booker's address is blocked: the contact person still gets the email
+    let config = smtp_config(smtp_server().await);
+    email_log::send(
+        &pool,
+        &config,
+        meta,
+        "Dead@Example.test",
+        Some("contact@example.test"),
+        "Varaus vahvistettu",
+        String::new(),
+        String::new(),
+    )
+    .await
+    .unwrap();
+    let rows = sqlx::query_as::<_, (String, String)>("SELECT recipient, role FROM email_log")
+        .fetch_all(&pool)
+        .await
+        .unwrap();
+    assert_eq!(
+        rows,
+        [("contact@example.test".to_string(), "cc".to_string())]
+    );
+
+    // Nobody left: nothing is sent (no SMTP server is needed) and nothing is logged
+    email_log::send(
+        &pool,
+        &test_config(),
+        meta,
+        "dead@example.test",
+        None,
+        "Varaus vahvistettu",
+        String::new(),
+        String::new(),
+    )
+    .await
+    .unwrap();
+    let (skipped, logged): (i32, i64) =
+        sqlx::query_as("SELECT skipped, (SELECT count(*) FROM email_log) FROM email_blocks")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+    assert_eq!((skipped, logged), (2, 1));
+
+    // A sign-in code is asked for, so it is always tried
+    let config = smtp_config(smtp_server().await);
+    let (_, user_id, _) = setup_user_token(&pool, Role::User).await;
+    email_log::send_sign_in_code(&pool, &config, user_id, "dead@example.test", "123456")
+        .await
+        .unwrap();
+    let codes: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM email_log WHERE kind = 'sign_in_code' AND recipient = 'dead@example.test'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(codes, 1);
+}
+
+#[sqlx::test]
+async fn a_delivered_email_lifts_the_block(pool: PgPool) {
+    let server = MockServer::start().await;
+    let now = Utc::now();
+    block(&pool, "back@example.test").await;
+    insert_row(&pool, "back@example.test", 10, Some(TEM_ID)).await;
+    Mock::given(method("GET"))
+        .and(path("/transactional-email/v1alpha1/regions/fr-par/emails"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "emails": [{
+                "mail_rcpt": "back@example.test",
+                "subject": "Varaus vahvistettu",
+                "status": "sent",
+                "created_at": (now - Duration::minutes(10)).to_rfc3339(),
+                "last_tries": []
+            }]
+        })))
+        .mount(&server)
+        .await;
+    let report = email_log::tem::sync(&pool, &tem_config(&server), now)
+        .await
+        .unwrap();
+    assert_eq!(report.unblocked, 1);
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM email_blocks")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+#[sqlx::test]
+async fn the_owner_is_asked_to_fix_a_blocked_address(pool: PgPool) {
+    let app = app(pool.clone(), test_config());
+    let (member, user_id, _) = setup_user_token(&pool, Role::User).await;
+    let email: String = sqlx::query_scalar("SELECT email FROM users WHERE id = $1")
+        .bind(user_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+
+    let (_, me) = request(&app, "GET", "/users/me", &member).await;
+    assert_eq!(me["email_problem"], Value::Null);
+
+    block(&pool, &email.to_lowercase()).await;
+    let (_, me) = request(&app, "GET", "/users/me", &member).await;
+    assert_eq!(me["email_problem"]["reason"], "mailbox_not_found");
+
+    // Saving the profile confirms the address: it is tried again
+    let (status, me) = json_request(
+        &app,
+        "PATCH",
+        "/users/me",
+        &member,
+        json!({ "email": email }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(me["email_problem"], Value::Null);
+    let left: i64 = sqlx::query_scalar("SELECT count(*) FROM email_blocks")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
+}
+
+#[sqlx::test]
+async fn admins_list_and_remove_blocks(pool: PgPool) {
+    let app = app(pool.clone(), test_config());
+    let admin = setup_admin_token(&pool).await;
+    let (member, _, _) = setup_user_token(&pool, Role::User).await;
+    block(&pool, "dead@example.test").await;
+
+    let (status, _) = request(&app, "GET", "/email/blocks", &member).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, list) = request(&app, "GET", "/email/blocks", &admin).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list[0]["email"], "dead@example.test");
+    assert_eq!(list[0]["contact_reservations"], 0);
+
+    let body = json!({ "email": "Dead@Example.test" });
+    let (status, _) =
+        json_request(&app, "POST", "/email/blocks/remove", &member, body.clone()).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, _) =
+        json_request(&app, "POST", "/email/blocks/remove", &admin, body.clone()).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = json_request(&app, "POST", "/email/blocks/remove", &admin, body).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
 }

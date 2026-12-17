@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE email_blocks SET skipped = skipped + 1, last_skipped_at = $2\n        WHERE email = lower(trim($1))\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "322291e395bc86c5fe64a876f973eceb5db38b271c5e897f3b688acf3ea71f8d"
+}

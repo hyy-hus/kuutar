@@ -391,6 +391,15 @@ function PrivacyReportPage() {
 				title={t("lahetetytSahkopostit", "Lähetetyt sähköpostit")}
 				count={report.emails.total}
 			>
+				{report.emails.blocked_since && (
+					<Callout variant="warning">
+						{t(
+							"osoiteEstettyRaportti",
+							"Osoitteeseen ei lähetetä viestejä {{date}} alkaen, koska sitä ei ole olemassa.",
+							{ date: formatDateOnly(report.emails.blocked_since) },
+						)}
+					</Callout>
+				)}
 				{report.emails.latest.length === 0 ? (
 					<Empty />
 				) : (

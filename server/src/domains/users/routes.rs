@@ -10,6 +10,7 @@ use super::{
     db,
     models::{CreateUser, Impersonator, MeResponse, UpdateUser, User},
 };
+use crate::domains::email_log::blocks as email_blocks;
 use crate::{
     domains::{
         auth::{
@@ -91,11 +92,16 @@ async fn me_response(
         && settings_db::profile_settings(&state.pool)
             .await?
             .review_due(user.profile_reviewed_at, chrono::Utc::now());
+    let email_problem = match impersonator {
+        Some(_) => None,
+        None => email_blocks::problem_for(&state.pool, &user.email).await?,
+    };
     Ok(MeResponse {
         user,
         impersonator,
         moderated_resource_ids,
         profile_review_due,
+        email_problem,
     })
 }
 
@@ -194,6 +200,12 @@ pub async fn update_me(
         auth_user.impersonator_id.is_none(),
     )
     .await?;
+
+    // Saving your own profile confirms the email in it: a blocked address is tried again,
+    // and is blocked again if it still does not exist
+    if auth_user.impersonator_id.is_none() {
+        email_blocks::unblock(&state.pool, &user.email).await?;
+    }
 
     // A password change ends every other session
     if new_password_hash.is_some() {

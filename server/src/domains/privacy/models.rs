@@ -206,6 +206,8 @@ pub struct ReportEmail {
 pub struct ReportEmails {
     pub total: i64,
     pub latest: Vec<ReportEmail>,
+    /// When the address was blocked because it does not exist, if it is
+    pub blocked_since: Option<DateTime<Utc>>,
 }
 
 #[derive(Debug, Serialize, ToSchema)]

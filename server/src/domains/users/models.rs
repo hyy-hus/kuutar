@@ -49,6 +49,10 @@ pub struct MeResponse {
     /// The user has to check their profile before using the app. Never true while an admin
     /// acts as the user.
     pub profile_review_due: bool,
+    /// Emails to the account's address cannot be delivered (it does not exist), so only
+    /// sign-in codes are sent there. The user is asked to fix or confirm it. Never set while
+    /// an admin acts as the user.
+    pub email_problem: Option<crate::domains::email_log::blocks::EmailProblem>,
 }
 
 #[derive(Deserialize, Validate, ToSchema)]

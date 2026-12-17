@@ -1533,5 +1533,21 @@
 	"tilojenPaivitysEpaonnistui": "Toimitustilojen päivittäminen epäonnistui.",
 	"lahetetytSahkopostit": "Lähetetyt sähköpostit",
 	"naytetaanUusimmat": "Näytetään uusimmat {{count}}.",
-	"auditHakiSahkopostienTilat": "Haki sähköpostien toimitustilat"
+	"auditHakiSahkopostienTilat": "Haki sähköpostien toimitustilat",
+	"toimimattomatOsoitteet": "Toimimattomat osoitteet",
+	"toimimattomatOsoitteetKuvaus": "Näihin osoitteisiin ei lähetetä viestejä, koska vastaanottava palvelin ilmoitti, ettei osoitetta ole. Kirjautumiskoodit lähetetään silti. Käyttäjää pyydetään korjaamaan tai vahvistamaan osoitteensa seuraavalla käynnillä, ja esto poistuu, kun viesti menee taas perille.",
+	"eiToimimattomiaOsoitteita": "Ei estettyjä osoitteita.",
+	"estettyPaivays": "Estetty {{date}}",
+	"lahettamattaJaanyt_one": "{{count}} viesti lähettämättä",
+	"lahettamattaJaanyt_other": "{{count}} viestiä lähettämättä",
+	"eiKayttajatilia": "Ei käyttäjätiliä",
+	"yhteyshenkilonaVarauksissa_one": "Yhteyshenkilönä {{count}} varauksessa",
+	"yhteyshenkilonaVarauksissa_other": "Yhteyshenkilönä {{count}} varauksessa",
+	"poistaEsto": "Poista esto",
+	"estojenHakuEpaonnistui": "Toimimattomien osoitteiden hakeminen epäonnistui.",
+	"estonPoistoEpaonnistui": "Eston poistaminen epäonnistui.",
+	"osoiteEstettyRaportti": "Osoitteeseen ei lähetetä viestejä {{date}} alkaen, koska sitä ei ole olemassa.",
+	"sahkopostiEiToimiKuvaus": "Sähköpostiisi {{email}} ei ole voitu toimittaa viestejä: vastaanottava palvelin ilmoitti, ettei osoitetta ole. Emme lähetä siihen varausviestejä ennen kuin korjaat osoitteen tai vahvistat, että se on oikein.",
+	"sahkopostiEiToimi": "Sähköposti ei toimi",
+	"auditPoistiSahkopostiEston": "Poisti sähköpostiosoitteen eston"
 }

@@ -464,6 +464,10 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
         .bind(format!("%{MOCK_DOMAIN}"))
         .execute(&mut *tx)
         .await?;
+    sqlx::query("DELETE FROM email_blocks WHERE email LIKE $1")
+        .bind(format!("%{MOCK_DOMAIN}"))
+        .execute(&mut *tx)
+        .await?;
     // Audit events keep no link to their users; the mock ones come from 192.0.2.0/24
     sqlx::query("DELETE FROM audit_events WHERE ip LIKE '192.0.2.%'")
         .execute(&mut *tx)
@@ -1892,6 +1896,55 @@ async fn seed_email_log(
         .bind(delivered_at)
         .bind(details)
         .bind(now - Duration::hours(3))
+        .execute(&mut **tx)
+        .await?;
+    }
+    // Blocked addresses: the dead contact address, and one member's own address, which the
+    // member is asked to fix at their next visit (never the login accounts used in dev)
+    let member: Option<(Uuid, String)> = sqlx::query_as(
+        "SELECT id, email FROM users WHERE email LIKE $1 AND email NOT IN ($2, $3) \
+         AND role = 'user' ORDER BY email LIMIT 1",
+    )
+    .bind(format!("%@{MOCK_DOMAIN}"))
+    .bind(ADMIN_EMAIL)
+    .bind(USER_EMAIL)
+    .fetch_optional(&mut **tx)
+    .await?;
+    let mut blocked = vec![(DEAD.to_string(), now - Duration::days(9), 3)];
+    if let Some((user_id, email)) = member {
+        let sent_at = now - Duration::days(4);
+        sqlx::query(
+            r#"
+            INSERT INTO email_log
+                (kind, recipient, role, subject, user_id, sent_at, status, details, checked_at)
+            VALUES ('reservation_reminder', $1, 'to', 'Muistutus: varauksesi huomenna', $2, $3,
+                    'failed', '550 5.1.1 The email account that you tried to reach does not exist',
+                    $4)
+            "#,
+        )
+        .bind(&email)
+        .bind(user_id)
+        .bind(sent_at)
+        .bind(now - Duration::hours(3))
+        .execute(&mut **tx)
+        .await?;
+        blocked.push((email, sent_at + Duration::hours(20), 1));
+    }
+    for (email, blocked_at, skipped) in blocked {
+        sqlx::query(
+            r#"
+            INSERT INTO email_blocks (email, reason, details, blocked_at, skipped, last_skipped_at)
+            VALUES ($1, 'mailbox_not_found',
+                    (SELECT details FROM email_log WHERE recipient = $1 AND status = 'failed'
+                     ORDER BY sent_at DESC LIMIT 1),
+                    $2, $3, $4)
+            ON CONFLICT (email) DO NOTHING
+            "#,
+        )
+        .bind(&email)
+        .bind(blocked_at)
+        .bind(skipped)
+        .bind(now - Duration::days(1))
         .execute(&mut **tx)
         .await?;
     }

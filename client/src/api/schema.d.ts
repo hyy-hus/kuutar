@@ -446,6 +446,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/email/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Addresses that are no longer emailed because they do not exist, newest first */
+        get: operations["list_blocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/email/blocks/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Emails the address again. If it still does not exist, the next status sync blocks it again. */
+        post: operations["remove_block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/email/delivery": {
         parameters: {
             query?: never;
@@ -1812,6 +1846,29 @@ export interface components {
             imported_count: number;
             reservation_ids: string[];
         };
+        /** @description A blocked address, for admins */
+        BlockedAddress: {
+            /** Format: date-time */
+            blocked_at: string;
+            /**
+             * Format: int64
+             * @description Bookings that name this address as their contact
+             */
+            contact_reservations: number;
+            details?: string | null;
+            email: string;
+            /** Format: date-time */
+            last_skipped_at?: string | null;
+            reason: string;
+            /** Format: int32 */
+            skipped: number;
+            /**
+             * Format: uuid
+             * @description The account with this email, if any
+             */
+            user_id?: string | null;
+            user_name?: string | null;
+        };
         /**
          * @description Where the feedback on a booking stands
          * @enum {string}
@@ -2252,6 +2309,12 @@ export interface components {
             subject: string;
             text: string;
         };
+        /** @description The block on the signed-in user's email, shown to them */
+        EmailProblem: {
+            reason: string;
+            /** Format: date-time */
+            since: string;
+        };
         EmailTemplate: {
             /** @description Tiptap documents per language code; `{{variables}}` are allowed in text and links. */
             body: {
@@ -2492,6 +2555,7 @@ export interface components {
         };
         /** @description The current user, plus the admin behind the session when an admin is acting as them */
         MeResponse: components["schemas"]["User"] & {
+            email_problem?: null | components["schemas"]["EmailProblem"];
             impersonator?: null | components["schemas"]["Impersonator"];
             /**
              * @description Resources whose reservations this user decides as a moderator (empty for admins,
@@ -2896,6 +2960,11 @@ export interface components {
             subject: string;
         };
         ReportEmails: {
+            /**
+             * Format: date-time
+             * @description When the address was blocked because it does not exist, if it is
+             */
+            blocked_since?: string | null;
             latest: components["schemas"]["ReportEmail"][];
             /** Format: int64 */
             total: number;
@@ -3558,9 +3627,13 @@ export interface components {
         };
         /** @description What one status sync did */
         SyncReport: {
+            /** @description Addresses newly blocked because they do not exist */
+            blocked: number;
             checked: number;
             delivered: number;
             failed: number;
+            /** @description Blocked addresses that received an email after all */
+            unblocked: number;
             unknown: number;
         };
         SyncRunReport: {
@@ -3587,6 +3660,9 @@ export interface components {
             hours: number;
             /** @description First day of the bucket, `YYYY-MM-DD` in Europe/Helsinki */
             start: string;
+        };
+        UnblockRequest: {
+            email: string;
         };
         UnreadNewsCount: {
             /** Format: int64 */
@@ -5042,6 +5118,64 @@ export interface operations {
             };
             /** @description Email sending is not configured */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_blocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedAddress"][];
+                };
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    remove_block: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UnblockRequest"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

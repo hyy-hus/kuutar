@@ -86,6 +86,15 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     assert_eq!(statuses, 4, "not every email status is present");
     assert!(copies >= 5 && dead >= 1 && slow >= 3);
     assert_eq!(outside, 0, "real or expired addresses in the email log");
+    // Blocked addresses: one contact-only address and one member's own address
+    let (blocks, members): (i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*), COUNT(u.id) FROM email_blocks b LEFT JOIN users u ON u.email = b.email \
+         WHERE b.email LIKE '%example.test'",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(blocks >= 2 && members >= 1, "blocked addresses missing");
 
     // All statuses and a recurring, an outlook and a round reservation are present.
     for status in ["pending", "confirmed", "cancelled"] {

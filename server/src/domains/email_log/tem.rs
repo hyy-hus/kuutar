@@ -7,7 +7,7 @@ use chrono::{DateTime, Duration, Utc};
 use serde::Deserialize;
 use sqlx::PgPool;
 
-use super::{db, models::SyncReport};
+use super::{blocks, db, models::SyncReport};
 use crate::{config::Config, errors::AppError};
 
 /// Older rows are no longer asked about, and still-unknown ones become `unknown`
@@ -34,6 +34,9 @@ struct TemEmail {
     #[serde(default)]
     subject: Option<String>,
     status: String,
+    /// Why the service gave up, e.g. a blocklist reason
+    #[serde(default)]
+    status_details: Option<String>,
     created_at: DateTime<Utc>,
     updated_at: Option<DateTime<Utc>>,
     #[serde(default)]
@@ -187,18 +190,20 @@ async fn run(pool: &PgPool, client: &Client, now: DateTime<Utc>) -> Result<SyncR
                 )
                 .await?;
                 report.delivered += 1;
+                // A delivered email (a sign-in code, say) shows the address works again
+                if blocks::unblock(pool, &row.recipient).await? {
+                    report.unblocked += 1;
+                }
             }
             "failed" | "canceled" => {
-                db::set_outcome(
-                    pool,
-                    row.id,
-                    "failed",
-                    None,
-                    email.details().as_deref(),
-                    now,
-                )
-                .await?;
+                let details = email.details();
+                db::set_outcome(pool, row.id, "failed", None, details.as_deref(), now).await?;
                 report.failed += 1;
+                if blocks::is_dead_address(details.as_deref(), email.status_details.as_deref())
+                    && blocks::block(pool, &row.recipient, details.as_deref(), row.id, now).await?
+                {
+                    report.blocked += 1;
+                }
             }
             // Still being delivered: ask again next time
             _ => {}
@@ -230,11 +235,13 @@ pub async fn sync_if_stale(pool: &PgPool, config: &Config, now: DateTime<Utc>) {
     }
     match sync(pool, config, now).await {
         Ok(report) if report != SyncReport::default() => tracing::info!(
-            "Email statuses: {} checked, {} delivered, {} failed, {} unknown",
+            "Email statuses: {} checked, {} delivered, {} failed, {} unknown, {} blocked, {} unblocked",
             report.checked,
             report.delivered,
             report.failed,
-            report.unknown
+            report.unknown,
+            report.blocked,
+            report.unblocked
         ),
         Ok(_) => {}
         Err(err) => tracing::error!("Email status sync failed: {err}"),

@@ -84,4 +84,8 @@ pub struct SyncReport {
     pub delivered: usize,
     pub failed: usize,
     pub unknown: usize,
+    /// Addresses newly blocked because they do not exist
+    pub blocked: usize,
+    /// Blocked addresses that received an email after all
+    pub unblocked: usize,
 }

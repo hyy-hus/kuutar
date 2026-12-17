@@ -84,7 +84,9 @@ function AppLayout() {
 	// A due profile check (#35) stands in for every page until it is confirmed; the URL is
 	// kept, so the page the user opened appears right after
 	const { data: me } = useMe();
-	const reviewDue = me?.profile_review_due ?? false;
+	// An address that does not exist (it is no longer emailed) is asked about the same way
+	const reviewDue =
+		(me?.profile_review_due ?? false) || Boolean(me?.email_problem);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: close the drawer on navigation
 	useEffect(() => {

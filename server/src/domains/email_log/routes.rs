@@ -1,10 +1,12 @@
 use axum::{
     Json,
     extract::{Query, State},
+    http::StatusCode,
 };
 use chrono::{Duration, Utc};
 
 use super::{
+    blocks::{self, BlockedAddress, UnblockRequest},
     db,
     models::{DeliveryQuery, DeliverySummary, MAX_DAYS, SyncReport},
     tem,
@@ -62,4 +64,40 @@ pub async fn sync(
     Ok(Json(
         tem::sync(&state.pool, &state.config, Utc::now()).await?,
     ))
+}
+
+/// Addresses that are no longer emailed because they do not exist, newest first
+#[utoipa::path(
+    get,
+    path = "/email/blocks",
+    tag = "Email",
+    security(("bearer_auth" = [])),
+    responses((status = 200, body = Vec<BlockedAddress>), (status = 403))
+)]
+pub async fn list_blocks(
+    State(state): State<AuthState>,
+    RequireAdmin(_admin): RequireAdmin,
+) -> Result<Json<Vec<BlockedAddress>>, AppError> {
+    Ok(Json(blocks::list(&state.pool).await?))
+}
+
+/// Emails the address again. If it still does not exist, the next status sync blocks it again.
+#[utoipa::path(
+    post,
+    path = "/email/blocks/remove",
+    tag = "Email",
+    request_body = UnblockRequest,
+    security(("bearer_auth" = [])),
+    responses((status = 204), (status = 403), (status = 404))
+)]
+pub async fn remove_block(
+    State(state): State<AuthState>,
+    RequireAdmin(_admin): RequireAdmin,
+    Json(request): Json<UnblockRequest>,
+) -> Result<StatusCode, AppError> {
+    if blocks::unblock(&state.pool, &request.email).await? {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(AppError::NotFound)
+    }
 }
