@@ -91,6 +91,10 @@ pub(crate) fn sanitize_reservation_for_role(
     viewer: &Viewer,
 ) -> ReservationWithOccurrences {
     let viewer_id = viewer.user_id;
+    // Visitors who are not signed in see a booking's title and time, not who booked it
+    if viewer_id.is_none() {
+        res.reservation.user_name = None;
+    }
     let resource_ids: Vec<Uuid> = res.occurrences.iter().map(|o| o.resource_id).collect();
     if !viewer.moderates_any(&resource_ids) {
         res.reservation.user_email = None;

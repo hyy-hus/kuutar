@@ -6,4 +6,6 @@ Muutokset, jotka on yhdistetty `main`-haaraan mutta joita ei ole vielä julkaist
 
 ## Korjattua
 
+- Kirjautumattomat vierailijat eivät enää näe varaajan nimeä kalenterissa eivätkä varauksen sivulla, vain varauksen nimen ja ajan. Kirjautuneet käyttäjät näkevät varaajan kuten ennenkin. (#216)
+
 ## Huomioitavaa päivitettäessä
