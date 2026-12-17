@@ -62,7 +62,8 @@ UI strings live in `client/messages/` (`fi.json`, `sv.json`, `en.json`). Draft n
 - Once the user has said they reviewed a PR and asked for it to be merged, you may merge it (`gh pr merge --merge`), delete its remote and local branch, and update local `main`. Never merge on your own initiative or before that go-ahead.
 - Never push directly to `main` or run/modify the staging deploy. Merging a PR is the only way changes reach `main`; the deploy that follows is automatic, not yours to trigger.
 - Publishing a GitHub release deploys that tag to production (`deploy-production.yml`; staging and production share `deploy.yml`). Never publish a release or run the production workflow yourself.
-- A new required server setting (a `Config` field without a default) must be added to the staging and production containers in Scaleway before the change is merged, or the server exits at startup. The deploy workflow fails when the container does not come up.
+- A new required server setting (a `Config` field without a default) must be added to the staging and production containers in Scaleway before the change is merged, and listed in `docs/deployment.md`, or the server exits at startup. The deploy workflow fails when the container does not come up.
+- Changing a container's settings in Scaleway: an update replaces the *whole* set of plain variables and the *whole* set of secrets, whatever the API docs say. Follow `docs/deployment.md`: dump the container first, have every secret's value at hand (secrets cannot be read back), resend the complete set in one update, get the user's approval for that exact set of names, and check `/health` and a database read afterwards. Never test CLI behaviour against production.
 
 ## Release notes
 
