@@ -175,6 +175,79 @@ async fn test_message_to_admins_hidden_from_public_calendar(pool: PgPool) {
 }
 
 #[sqlx::test]
+async fn test_booker_name_hidden_from_visitors(pool: PgPool) {
+    let (_group_id, booker_id, resource_id, _collection_id, token) =
+        setup_test_environment(&pool, Role::Admin).await;
+    sqlx::query!("UPDATE users SET name = 'Booker Example' WHERE id = $1", booker_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let (other_auth, _, _) = setup_user_token(&pool, Role::User).await;
+    let app = app(pool, test_config());
+
+    let start_time = Utc::now() + Duration::hours(1);
+    let payload = json!({
+        "title": "Open Evening",
+        "status": "confirmed",
+        "occurrences": [{
+            "resource_id": resource_id,
+            "start_time": start_time,
+            "end_time": start_time + Duration::hours(1)
+        }]
+    });
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/reservations")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(payload.to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+    let id = serde_json::from_slice::<Value>(&body).unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    let get = |uri: String, auth: Option<String>| {
+        let app = app.clone();
+        async move {
+            let mut request = Request::builder().method("GET").uri(uri);
+            if let Some(auth) = auth {
+                request = request.header(header::AUTHORIZATION, auth);
+            }
+            let response = app
+                .oneshot(request.body(Body::empty()).unwrap())
+                .await
+                .unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+            serde_json::from_slice::<Value>(&body).unwrap()
+        }
+    };
+    let no_name = |value: &Value| value.get("user_name").is_none_or(Value::is_null);
+
+    // Visitors see the title but not who booked it, in the list and on the booking page
+    let list = get("/reservations".to_string(), None).await;
+    let listed = &list.as_array().unwrap()[0];
+    assert_eq!(listed["title"], "Open Evening");
+    assert!(no_name(listed), "visitor got a name: {listed}");
+    let single = get(format!("/reservations/{id}"), None).await;
+    assert_eq!(single["title"], "Open Evening");
+    assert!(no_name(&single), "visitor got a name: {single}");
+
+    // Signed-in users still see the booker's name
+    let single = get(format!("/reservations/{id}"), Some(other_auth)).await;
+    assert_eq!(single["user_name"], "Booker Example");
+}
+
+#[sqlx::test]
 async fn test_check_reservation_conflicts(pool: PgPool) {
     let (_group_id, _user_id, resource_id, _collection_id, token) =
         setup_test_environment(&pool, Role::Admin).await;
