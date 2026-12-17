@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS (\n            SELECT 1 FROM reservations r\n            WHERE r.anonymized_at IS NULL\n              AND COALESCE(\n                    (SELECT MAX(o.end_time) FROM occurrences o WHERE o.reservation_id = r.id),\n                    r.created_at\n                  ) < $1\n        ) AS \"due!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "due!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "13b5d2877826f575a4cebf2aece2cd22382190442a507cb4e414bf29167d0f96"
+}

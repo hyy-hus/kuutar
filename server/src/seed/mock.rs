@@ -451,6 +451,19 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
             "DELETE FROM outlook_sync_log WHERE graph_message_id LIKE 'mock-%'",
             vec![],
         ),
+        // Anonymized mock bookings belong to the shared placeholder account; they are the
+        // placeholder's bookings on the mock resources
+        (
+            "DELETE FROM reservations WHERE user_id = $1::uuid AND id IN ( \
+             SELECT o.reservation_id FROM occurrences o \
+             JOIN resources r ON r.id = o.resource_id \
+             JOIN collections c ON c.id = r.collection_id \
+             WHERE c.name = ANY(string_to_array($2, '\u{1f}')))",
+            vec![
+                crate::domains::privacy::retention::PLACEHOLDER_USER_ID.to_string(),
+                COLLECTIONS.join("\u{1f}"),
+            ],
+        ),
     ];
     for (sql, binds) in steps {
         let mut q = sqlx::query(sql);
@@ -517,6 +530,15 @@ pub async fn reset(pool: &PgPool) -> Result<()> {
         .bind(&like)
         .execute(&mut *tx)
         .await?;
+    // The placeholder account goes too once no booking is left on it (deleting it would take
+    // its bookings with it)
+    sqlx::query(
+        "DELETE FROM users WHERE id = $1 \
+         AND NOT EXISTS (SELECT 1 FROM reservations WHERE user_id = $1)",
+    )
+    .bind(crate::domains::privacy::retention::PLACEHOLDER_USER_ID)
+    .execute(&mut *tx)
+    .await?;
     sqlx::query("DELETE FROM groups WHERE name = ANY($1)")
         .bind(names(GROUPS))
         .execute(&mut *tx)
@@ -1686,6 +1708,48 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         .bind(format!("anonymized-{erased}@{MOCK_DOMAIN}"))
         .execute(pool)
         .await?;
+
+    // A few bookings from two years back, past the retention period, then the retention rules
+    // the server applies at startup: these end up anonymized under the shared placeholder
+    // account. The run covers the whole database, as the server's does.
+    let old_resources: Vec<Uuid> = sqlx::query_scalar(
+        "SELECT r.id FROM resources r JOIN collections c ON c.id = r.collection_id \
+         WHERE c.name = ANY($1) ORDER BY r.name LIMIT 3",
+    )
+    .bind(names(COLLECTIONS))
+    .fetch_all(pool)
+    .await?;
+    let old_day = NaiveDate::from_ymd_opt(opts.anchor.year() - 2, 3, 10).expect("valid date");
+    for (i, resource_id) in old_resources.iter().enumerate() {
+        let user = &users[1 + i];
+        let day = old_day + Duration::days(i as i64 * 40);
+        let id: Uuid = sqlx::query_scalar(
+            "INSERT INTO reservations (user_id, title, contact_person, contact_email, status, \
+             created_at) VALUES ($1, $2, $3, $4, 'confirmed', $5) RETURNING id",
+        )
+        .bind(user.id)
+        .bind(TITLES[i])
+        .bind(user.contact.as_ref().map(|c| c.0.clone()))
+        .bind(user.contact.as_ref().map(|c| c.1.clone()))
+        .bind(hel(day, 9, 0) - Duration::days(14))
+        .fetch_one(pool)
+        .await?;
+        sqlx::query(
+            "INSERT INTO occurrences (reservation_id, resource_id, start_time, end_time, \
+             created_at) VALUES ($1, $2, $3, $4, $5)",
+        )
+        .bind(id)
+        .bind(resource_id)
+        .bind(hel(day, 17, 0))
+        .bind(hel(day, 20, 0))
+        .bind(hel(day, 9, 0) - Duration::days(14))
+        .execute(pool)
+        .await?;
+    }
+    let mut conn = pool.acquire().await?;
+    crate::domains::privacy::retention::run(&mut conn, now)
+        .await
+        .map_err(|e| anyhow::anyhow!("apply retention rules: {e:?}"))?;
 
     Ok(summary)
 }

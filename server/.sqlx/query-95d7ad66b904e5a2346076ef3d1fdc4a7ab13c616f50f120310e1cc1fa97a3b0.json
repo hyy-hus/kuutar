@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO users (id, name, email, password_hash, deleted_at, anonymized_at,\n                           profile_reviewed_at)\n        VALUES ($1, $2, $3, $4, $5, $5, NULL)\n        ON CONFLICT (id) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Varchar",
+        "Text",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "95d7ad66b904e5a2346076ef3d1fdc4a7ab13c616f50f120310e1cc1fa97a3b0"
+}

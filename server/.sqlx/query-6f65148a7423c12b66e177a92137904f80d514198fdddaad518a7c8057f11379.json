@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE reservations r\n        SET user_id = $2, title = $3,\n            description = NULL, description_rich = NULL, message_to_admins = NULL,\n            admin_notes = NULL, contact_person = NULL, contact_email = NULL,\n            contact_phone = NULL, cancel_reason = NULL, cancelled_by = NULL,\n            anonymized_at = $4\n        WHERE r.anonymized_at IS NULL\n          AND COALESCE(\n                (SELECT MAX(o.end_time) FROM occurrences o WHERE o.reservation_id = r.id),\n                r.created_at\n              ) < $1\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6f65148a7423c12b66e177a92137904f80d514198fdddaad518a7c8057f11379"
+}
