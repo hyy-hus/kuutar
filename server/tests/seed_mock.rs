@@ -16,12 +16,14 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     let s = mock::seed(&pool, &opts(Size::Small)).await.unwrap();
     assert!(s.users >= 20 && s.reservations >= 30 && s.rounds == 3);
 
-    // Only synthetic addresses.
-    let real: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM users WHERE email NOT LIKE '%@example.test'")
-            .fetch_one(&pool)
-            .await
-            .unwrap();
+    // Only synthetic addresses (the retention placeholder's is `.invalid`, never deliverable).
+    let real: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM users WHERE email NOT LIKE '%@example.test' AND id <> $1",
+    )
+    .bind(kuutar::domains::privacy::retention::PLACEHOLDER_USER_ID)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
     assert_eq!(real, 0);
 
     // Profile checks (#35): the dev accounts are up to date, some others never checked theirs
@@ -230,11 +232,12 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     // whose contact is another account's person
     let (removed_with_bookings, contact_of_other): (i64, i64) = sqlx::query_as(
         "SELECT \
-           (SELECT COUNT(*) FROM users u WHERE u.deleted_at IS NOT NULL \
+           (SELECT COUNT(*) FROM users u WHERE u.deleted_at IS NOT NULL AND u.id <> $1 \
               AND EXISTS (SELECT 1 FROM reservations r WHERE r.user_id = u.id)), \
            (SELECT COUNT(*) FROM reservations r JOIN users o \
               ON LOWER(o.email) = LOWER(r.contact_email) AND o.id <> r.user_id)",
     )
+    .bind(kuutar::domains::privacy::retention::PLACEHOLDER_USER_ID)
     .fetch_one(&pool)
     .await
     .unwrap();
@@ -242,7 +245,7 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
 
     // One anonymized account: past bookings and answers kept, nothing that identifies it
     let (anonymized, history, leftovers): (i64, i64, i64) = sqlx::query_as(
-        "WITH a AS (SELECT id FROM users WHERE anonymized_at IS NOT NULL) SELECT \
+        "WITH a AS (SELECT id FROM users WHERE anonymized_at IS NOT NULL AND id <> $1) SELECT \
            (SELECT COUNT(*) FROM a), \
            (SELECT COUNT(*) FROM reservation_feedback WHERE user_id IN (SELECT id FROM a) \
               AND answered_at IS NOT NULL), \
@@ -259,6 +262,7 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
               WHERE r.user_id IN (SELECT id FROM a) AND r.status <> 'cancelled' \
                 AND r.source = 'kuutar' AND o.start_time > now())",
     )
+    .bind(kuutar::domains::privacy::retention::PLACEHOLDER_USER_ID)
     .fetch_one(&pool)
     .await
     .unwrap();
@@ -275,6 +279,26 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
         contact_of_other >= 1,
         "no booking with another account as its contact"
     );
+
+    // Bookings past the retention period are anonymized under the shared placeholder, and
+    // nothing past it is left as it was
+    let (retained, overdue): (i64, i64) = sqlx::query_as(
+        "SELECT \
+           COUNT(*) FILTER (WHERE r.user_id = $1 AND r.title = $2 AND r.anonymized_at IS NOT NULL \
+                            AND r.contact_person IS NULL AND r.contact_email IS NULL), \
+           COUNT(*) FILTER (WHERE r.anonymized_at IS NULL AND o.last_end < \
+                            TIMESTAMPTZ '2025-01-01 00:00 Europe/Helsinki') \
+         FROM reservations r \
+         JOIN (SELECT reservation_id, MAX(end_time) AS last_end FROM occurrences \
+               GROUP BY reservation_id) o ON o.reservation_id = r.id",
+    )
+    .bind(kuutar::domains::privacy::retention::PLACEHOLDER_USER_ID)
+    .bind(kuutar::domains::privacy::retention::ANONYMIZED_TITLE)
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!(retained, 3, "anonymized old bookings missing");
+    assert_eq!(overdue, 0, "bookings past retention were left as they were");
 
     // News covers every visibility level, a draft, a scheduled item and both highlight states,
     // and the dev user has unread news.

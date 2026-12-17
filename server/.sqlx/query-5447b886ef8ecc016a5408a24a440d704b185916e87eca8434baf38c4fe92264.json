@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM bug_reports WHERE handled_at < $1 OR (handled_at IS NULL AND created_at < $2)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5447b886ef8ecc016a5408a24a440d704b185916e87eca8434baf38c4fe92264"
+}

@@ -12,6 +12,7 @@
 pub mod anonymize;
 pub mod db;
 pub mod models;
+pub mod retention;
 pub mod routes;
 
 use axum::{

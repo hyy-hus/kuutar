@@ -417,6 +417,15 @@ pub async fn purge_stale_tokens(pool: &PgPool) -> Result<u64, AppError> {
     Ok(result.rows_affected())
 }
 
+/// Delete sign-in codes that expired more than a day ago (used or not)
+pub async fn purge_old_otp_codes(pool: &PgPool) -> Result<u64, AppError> {
+    let result = sqlx::query!("DELETE FROM otp_codes WHERE expires_at < NOW() - INTERVAL '1 day'")
+        .execute(pool)
+        .await?;
+
+    Ok(result.rows_affected())
+}
+
 /// Checks if an email has exceeded the maximum allowed failed attempts within the 5-minute lockout window.
 pub async fn check_email_lockout(pool: &PgPool, email: &str) -> Result<(), AppError> {
     let fail_count: i64 = sqlx::query_scalar!(

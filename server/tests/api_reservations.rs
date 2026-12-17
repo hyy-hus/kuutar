@@ -178,10 +178,13 @@ async fn test_message_to_admins_hidden_from_public_calendar(pool: PgPool) {
 async fn test_booker_name_hidden_from_visitors(pool: PgPool) {
     let (_group_id, booker_id, resource_id, _collection_id, token) =
         setup_test_environment(&pool, Role::Admin).await;
-    sqlx::query!("UPDATE users SET name = 'Booker Example' WHERE id = $1", booker_id)
-        .execute(&pool)
-        .await
-        .unwrap();
+    sqlx::query!(
+        "UPDATE users SET name = 'Booker Example' WHERE id = $1",
+        booker_id
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     let (other_auth, _, _) = setup_user_token(&pool, Role::User).await;
     let app = app(pool, test_config());
 
