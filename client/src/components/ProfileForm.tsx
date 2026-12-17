@@ -19,6 +19,34 @@ function FieldError({ errors }: { errors: unknown[] }) {
 	);
 }
 
+/** Optional emails the user can turn off, as [key, Finnish] pairs for `t` */
+const EMAIL_PREFERENCES = [
+	{
+		name: "email_reminders",
+		label: ["muistutuksetSahkopostiin", "Muistutukset"],
+		hint: [
+			"muistutuksetSahkopostiinOhje",
+			"Varausta edeltävänä päivänä klo 9.",
+		],
+	},
+	{
+		name: "email_feedback_requests",
+		label: ["palautepyynnotSahkopostiin", "Palautepyynnöt"],
+		hint: [
+			"palautepyynnotSahkopostiinOhje",
+			"Varauksen jälkeen. Palautetta voi antaa myös Kuutarissa.",
+		],
+	},
+	{
+		name: "email_contact_copies",
+		label: ["kopiotYhteyshenkilona", "Kopiot yhteyshenkilönä"],
+		hint: [
+			"kopiotYhteyshenkilonaOhje",
+			"Kun joku merkitsee sähköpostisi varauksensa yhteyshenkilöksi.",
+		],
+	},
+] as const;
+
 export interface ProfileFormProps {
 	/** Label of the submit button */
 	submitLabel: string;
@@ -29,8 +57,9 @@ export interface ProfileFormProps {
 }
 
 /**
- * The signed-in user's own details: name, email, language and the default contact details
- * for new bookings. Saving it also counts as checking the profile (#35).
+ * The signed-in user's own details: name, email, language, the default contact details for
+ * new bookings and which optional emails they get. Saving it also counts as checking the
+ * profile (#35).
  */
 export function ProfileForm({
 	submitLabel,
@@ -53,6 +82,9 @@ export function ProfileForm({
 			default_contact_person: user?.default_contact_person ?? "",
 			default_contact_email: user?.default_contact_email ?? "",
 			default_contact_phone: user?.default_contact_phone ?? "",
+			email_reminders: user?.email_reminders ?? true,
+			email_feedback_requests: user?.email_feedback_requests ?? true,
+			email_contact_copies: user?.email_contact_copies ?? true,
 		},
 		onSubmit: async ({ value }) => {
 			setSaved(false);
@@ -235,6 +267,39 @@ export function ProfileForm({
 						)}
 					</form.Field>
 				</div>
+			</FormSection>
+
+			<FormSection
+				title={t("sahkopostiIlmoitukset", "Sähköposti-ilmoitukset")}
+				description={t(
+					"sahkopostiIlmoituksetKuvaus",
+					"Viestit varauksen vastaanottamisesta, vahvistamisesta ja perumisesta sekä kirjautumiskoodit lähetetään aina.",
+				)}
+			>
+				{EMAIL_PREFERENCES.map(({ name, label, hint }) => (
+					<form.Field key={name} name={name}>
+						{(field) => (
+							<label
+								htmlFor={field.name}
+								className="flex items-start gap-2 text-sm font-medium"
+							>
+								<input
+									id={field.name}
+									type="checkbox"
+									checked={field.state.value}
+									onChange={(e) => field.handleChange(e.target.checked)}
+									className="mt-0.5 h-4 w-4 cursor-pointer accent-purple-600"
+								/>
+								<span>
+									{t(...label)}
+									<span className="block text-xs font-normal text-stone-600 dark:text-stone-400">
+										{t(...hint)}
+									</span>
+								</span>
+							</label>
+						)}
+					</form.Field>
+				))}
 			</FormSection>
 
 			{withPassword && ownAccount && (

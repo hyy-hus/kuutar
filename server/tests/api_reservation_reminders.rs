@@ -313,3 +313,16 @@ async fn admins_switch_reminders_globally_and_per_resource(pool: PgPool) {
     .await;
     assert!(status.is_client_error());
 }
+
+#[sqlx::test]
+async fn bookers_who_turned_reminders_off_get_none(pool: PgPool) {
+    let (_, user_id, _) = setup_user_token(&pool, Role::User).await;
+    let room = resource(&pool, "on").await;
+    reservation(&pool, user_id, usual(&[room])).await;
+    sqlx::query("UPDATE users SET email_reminders = false WHERE id = $1")
+        .bind(user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    assert!(reminded(&pool).await.is_empty());
+}

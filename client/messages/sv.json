@@ -1549,5 +1549,15 @@
 	"osoiteEstettyRaportti": "Inga meddelanden skickas till adressen sedan {{date}}, eftersom den inte finns.",
 	"sahkopostiEiToimiKuvaus": "Meddelanden till din e-post {{email}} har inte kunnat levereras: den mottagande servern meddelade att adressen inte finns. Vi skickar inga bokningsmeddelanden dit förrän du rättar adressen eller bekräftar att den är rätt.",
 	"sahkopostiEiToimi": "E-posten fungerar inte",
-	"auditPoistiSahkopostiEston": "Tog bort spärren av en e-postadress"
+	"auditPoistiSahkopostiEston": "Tog bort spärren av en e-postadress",
+	"sahkopostiIlmoitukset": "E-postaviseringar",
+	"sahkopostiIlmoituksetKuvaus": "Meddelanden om att en bokning tagits emot, bekräftats eller avbokats samt inloggningskoder skickas alltid.",
+	"muistutuksetSahkopostiin": "Påminnelser",
+	"muistutuksetSahkopostiinOhje": "Dagen före bokningen kl. 9.",
+	"palautepyynnotSahkopostiin": "Begäran om respons",
+	"palautepyynnotSahkopostiinOhje": "Efter bokningen. Du kan också ge respons i Kuutar.",
+	"kopiotYhteyshenkilona": "Kopior som kontaktperson",
+	"kopiotYhteyshenkilonaOhje": "När någon anger din e-post som kontaktperson för sin bokning.",
+	"poisKaytostaSahkopostit": "Avstängda",
+	"kaikkiSahkopostitKaytossa": "Alla e-postmeddelanden på"
 }

@@ -512,3 +512,42 @@ async fn test_create_user_non_existent_group(pool: PgPool) {
 
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
 }
+
+#[sqlx::test]
+async fn test_update_me_saves_email_preferences(pool: PgPool) {
+    let (_user_id, _group_id, token) = setup_authenticated_user(&pool).await;
+    let app = app(pool.clone(), test_config());
+    let patch = |body: Value| {
+        Request::builder()
+            .method("PATCH")
+            .uri("/users/me")
+            .header("Authorization", format!("Bearer {token}"))
+            .header("Content-Type", "application/json")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    };
+
+    // Everything is on by default; one change leaves the others as they are
+    let response = app
+        .clone()
+        .oneshot(patch(json!({ "email_reminders": false })))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body: Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap();
+    assert_eq!(body["email_reminders"], false);
+    assert_eq!(body["email_feedback_requests"], true);
+    assert_eq!(body["email_contact_copies"], true);
+
+    let response = app
+        .oneshot(patch(
+            json!({ "name": "Aino", "email_contact_copies": false }),
+        ))
+        .await
+        .unwrap();
+    let body: Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), usize::MAX).await.unwrap()).unwrap();
+    assert_eq!(body["email_reminders"], false);
+    assert_eq!(body["email_contact_copies"], false);
+}

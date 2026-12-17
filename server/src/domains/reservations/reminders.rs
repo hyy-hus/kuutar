@@ -148,7 +148,8 @@ pub async fn claim_due(
         SELECT o.reservation_id, o.start_time, r.user_id, $5
         FROM occurrences o
         JOIN reservations r ON r.id = o.reservation_id
-        JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL
+        -- Bookers who turned reminders off are never claimed
+        JOIN users u ON u.id = r.user_id AND u.deleted_at IS NULL AND u.email_reminders
         JOIN resources res ON res.id = o.resource_id
         WHERE r.status = 'confirmed' AND r.deleted_at IS NULL AND r.source = 'kuutar'
           AND o.start_time >= $2 AND o.start_time < $3

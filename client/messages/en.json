@@ -1549,5 +1549,15 @@
 	"osoiteEstettyRaportti": "No emails have been sent to this address since {{date}}, because it does not exist.",
 	"sahkopostiEiToimiKuvaus": "Emails to your address {{email}} could not be delivered: the receiving server said the address does not exist. We won't send booking emails there until you fix the address or confirm it is correct.",
 	"sahkopostiEiToimi": "Email not working",
-	"auditPoistiSahkopostiEston": "Removed an email address block"
+	"auditPoistiSahkopostiEston": "Removed an email address block",
+	"sahkopostiIlmoitukset": "Email notifications",
+	"sahkopostiIlmoituksetKuvaus": "Emails about a booking being received, confirmed or cancelled, and sign-in codes, are always sent.",
+	"muistutuksetSahkopostiin": "Reminders",
+	"muistutuksetSahkopostiinOhje": "The day before a booking, at 9:00.",
+	"palautepyynnotSahkopostiin": "Feedback requests",
+	"palautepyynnotSahkopostiinOhje": "After a booking. You can also give feedback in Kuutar.",
+	"kopiotYhteyshenkilona": "Copies as contact person",
+	"kopiotYhteyshenkilonaOhje": "When someone names your email as the contact for their booking.",
+	"poisKaytostaSahkopostit": "Turned off",
+	"kaikkiSahkopostitKaytossa": "All emails on"
 }

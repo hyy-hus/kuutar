@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS \"group_ids!\", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS \"role: Role\", u.profile_reviewed_at, u.created_at, u.updated_at\n        FROM users u\n        WHERE u.id = $1 AND u.deleted_at IS NULL\n        ",
+  "query": "\n        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS \"group_ids!\", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS \"role: Role\", u.profile_reviewed_at, u.email_reminders, u.email_feedback_requests, u.email_contact_copies, u.created_at, u.updated_at\n        FROM users u\n        WHERE u.id = $1 AND u.deleted_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -120,6 +120,39 @@
       },
       {
         "ordinal": 10,
+        "name": "email_reminders",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email_reminders"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "email_feedback_requests",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email_feedback_requests"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "email_contact_copies",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email_contact_copies"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -130,7 +163,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 14,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -158,8 +191,11 @@
       false,
       true,
       false,
+      false,
+      false,
+      false,
       false
     ]
   },
-  "hash": "74177944f3e988c8c2d863f5f9fe823c0023c5a37a8bd77e168d218de2e34474"
+  "hash": "a765c706a586c626fdbae21f1ab5308bb38983db65a0e04014c757081db921d0"
 }

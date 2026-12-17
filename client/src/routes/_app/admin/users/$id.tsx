@@ -246,6 +246,22 @@ function ViewUserPage() {
 							? formatDateOnly(user.profile_reviewed_at)
 							: t("eiTarkistettu", "Ei tarkistettu")}
 					</dd>
+					<dt className="text-stone-600 dark:text-stone-400">
+						{t("poisKaytostaSahkopostit", "Pois käytöstä")}
+					</dt>
+					<dd>
+						{[
+							!user.email_reminders &&
+								t("muistutuksetSahkopostiin", "Muistutukset"),
+							!user.email_feedback_requests &&
+								t("palautepyynnotSahkopostiin", "Palautepyynnöt"),
+							!user.email_contact_copies &&
+								t("kopiotYhteyshenkilona", "Kopiot yhteyshenkilönä"),
+						]
+							.filter(Boolean)
+							.join(", ") ||
+							t("kaikkiSahkopostitKaytossa", "Kaikki sähköpostit käytössä")}
+					</dd>
 				</dl>
 				{user.profile_reviewed_at && (
 					<Button
