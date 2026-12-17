@@ -215,6 +215,10 @@ const BY_ROUTE: Record<string, AuditLabel> = {
 		key: "auditAntoiPalautetta",
 		fallback: "Antoi palautetta varauksesta",
 	},
+	"POST /email/blocks/remove": {
+		key: "auditPoistiSahkopostiEston",
+		fallback: "Poisti sähköpostiosoitteen eston",
+	},
 	"POST /email/sync": {
 		key: "auditHakiSahkopostienTilat",
 		fallback: "Haki sähköpostien toimitustilat",

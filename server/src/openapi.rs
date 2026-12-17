@@ -211,6 +211,8 @@ impl Modify for SecurityAddon {
         outlook_sync::routes::run_sync,
         crate::domains::email_log::routes::delivery,
         crate::domains::email_log::routes::sync,
+        crate::domains::email_log::routes::list_blocks,
+        crate::domains::email_log::routes::remove_block,
 
         // Stats
         stats::routes::get_stats,
@@ -357,6 +359,9 @@ impl Modify for SecurityAddon {
             crate::domains::email_log::models::KindCounts,
             crate::domains::email_log::models::DomainCounts,
             crate::domains::email_log::models::FailedEmail,
+            crate::domains::email_log::blocks::BlockedAddress,
+            crate::domains::email_log::blocks::UnblockRequest,
+            crate::domains::email_log::blocks::EmailProblem,
             crate::domains::email_log::models::SyncReport,
             stats::models::StatsResponse,
             stats::models::Bucket,

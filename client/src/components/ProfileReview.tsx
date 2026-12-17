@@ -1,6 +1,7 @@
 import { LogOut } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "#/components/Button";
+import { Callout } from "#/components/Callout";
 import { Chip } from "#/components/Chip";
 import { FormLayout } from "#/components/FormLayout";
 import { FormSection } from "#/components/FormSection";
@@ -11,8 +12,10 @@ import { useGroups } from "#/hooks/useGroups";
 import { useDateFormatter } from "#/utils/date";
 
 /**
- * Shown in place of every page while the signed-in user's profile check is due (#35).
- * Confirming saves the profile, which ends the check, and the page they opened appears.
+ * Shown in place of every page while the signed-in user's profile check is due (#35), or
+ * while their email address is blocked because emails to it bounce. Confirming saves the
+ * profile, which ends the check and tries the address again, and the page they opened
+ * appears.
  */
 export function ProfileReview() {
 	const { t } = useTranslation();
@@ -38,6 +41,15 @@ export function ProfileReview() {
 						: undefined
 				}
 			/>
+			{user.email_problem && (
+				<Callout variant="danger">
+					{t(
+						"sahkopostiEiToimiKuvaus",
+						"Sähköpostiisi {{email}} ei ole voitu toimittaa viestejä: vastaanottava palvelin ilmoitti, ettei osoitetta ole. Emme lähetä siihen varausviestejä ennen kuin korjaat osoitteen tai vahvistat, että se on oikein.",
+						{ email: user.email },
+					)}
+				</Callout>
+			)}
 			<p className="text-sm text-stone-700 dark:text-stone-300">
 				{t(
 					"tarkistaTietosiKuvaus",

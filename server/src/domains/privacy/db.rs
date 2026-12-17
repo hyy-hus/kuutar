@@ -314,7 +314,14 @@ pub async fn emails(pool: &PgPool, id: Uuid, email: &str) -> Result<ReportEmails
     )
     .fetch_all(pool)
     .await?;
-    Ok(ReportEmails { total, latest })
+    let blocked_since = crate::domains::email_log::blocks::problem_for(pool, email)
+        .await?
+        .map(|problem| problem.since);
+    Ok(ReportEmails {
+        total,
+        latest,
+        blocked_since,
+    })
 }
 
 pub async fn news_read_count(pool: &PgPool, id: Uuid) -> Result<i64, AppError> {

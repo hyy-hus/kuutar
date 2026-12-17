@@ -3,6 +3,7 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "#/components/Button";
 import { Callout } from "#/components/Callout";
+import { BlockedAddressList } from "#/components/email/BlockedAddressList";
 import { DeliveryTable } from "#/components/email/DeliveryTable";
 import { EmailFailureList } from "#/components/email/EmailFailureList";
 import { emailKindLabel } from "#/components/email/emailLabels";
@@ -10,7 +11,12 @@ import { PageContainer } from "#/components/PageContainer";
 import { PageHeader } from "#/components/PageHeader";
 import { SegmentedControl } from "#/components/SegmentedControl";
 import { Panel, StatCard } from "#/components/stats/StatsPanel";
-import { useEmailDelivery, useSyncEmailStatus } from "#/hooks/useEmailDelivery";
+import {
+	useEmailBlocks,
+	useEmailDelivery,
+	useRemoveEmailBlock,
+	useSyncEmailStatus,
+} from "#/hooks/useEmailDelivery";
 import { requireAdminGuard } from "#/utils/authGuard";
 import { useDateFormatter } from "#/utils/date";
 import { formatDeliveryTime, percentOf } from "#/utils/deliveryTime";
@@ -37,6 +43,8 @@ function EmailDeliveryPage() {
 	const period = Route.useSearch().days ?? "30";
 	const { data, isLoading, isError } = useEmailDelivery(Number(period));
 	const sync = useSyncEmailStatus();
+	const blocks = useEmailBlocks();
+	const removeBlock = useRemoveEmailBlock();
 
 	const header = (
 		<PageHeader
@@ -219,6 +227,37 @@ function EmailDeliveryPage() {
 					/>
 				)}
 			</Panel>
+
+			<section className="space-y-3">
+				<h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">
+					{t("toimimattomatOsoitteet", "Toimimattomat osoitteet")}{" "}
+					<span className="text-sm font-normal tabular-nums text-stone-600 dark:text-stone-400">
+						({blocks.data?.length ?? 0})
+					</span>
+				</h2>
+				<p className="text-sm text-stone-600 dark:text-stone-400">
+					{t(
+						"toimimattomatOsoitteetKuvaus",
+						"Näihin osoitteisiin ei lähetetä viestejä, koska vastaanottava palvelin ilmoitti, ettei osoitetta ole. Kirjautumiskoodit lähetetään silti. Käyttäjää pyydetään korjaamaan tai vahvistamaan osoitteensa seuraavalla käynnillä, ja esto poistuu, kun viesti menee taas perille.",
+					)}
+				</p>
+				{removeBlock.isError && (
+					<Callout variant="danger">{removeBlock.error.message}</Callout>
+				)}
+				{blocks.isError ? (
+					<Callout variant="danger">{blocks.error.message}</Callout>
+				) : (blocks.data?.length ?? 0) === 0 ? (
+					<p className="text-sm text-stone-600 dark:text-stone-400">
+						{t("eiToimimattomiaOsoitteita", "Ei estettyjä osoitteita.")}
+					</p>
+				) : (
+					<BlockedAddressList
+						blocks={blocks.data ?? []}
+						onRemove={(email) => removeBlock.mutate(email)}
+						removing={removeBlock.isPending ? removeBlock.variables : undefined}
+					/>
+				)}
+			</section>
 
 			<section className="space-y-3">
 				<h2 className="text-lg font-semibold text-stone-900 dark:text-stone-100">

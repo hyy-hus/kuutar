@@ -1533,5 +1533,21 @@
 	"tilojenPaivitysEpaonnistui": "Det gick inte att uppdatera leveransstatus.",
 	"lahetetytSahkopostit": "Skickade e-postmeddelanden",
 	"naytetaanUusimmat": "Visar de {{count}} senaste.",
-	"auditHakiSahkopostienTilat": "Hämtade e-postens leveransstatus"
+	"auditHakiSahkopostienTilat": "Hämtade e-postens leveransstatus",
+	"toimimattomatOsoitteet": "Adresser som inte fungerar",
+	"toimimattomatOsoitteetKuvaus": "Inga meddelanden skickas till de här adresserna, eftersom den mottagande servern meddelade att adressen inte finns. Inloggningskoder skickas ändå. Användaren ombeds rätta eller bekräfta sin adress vid nästa besök, och spärren tas bort när ett meddelande åter kommer fram.",
+	"eiToimimattomiaOsoitteita": "Inga spärrade adresser.",
+	"estettyPaivays": "Spärrad {{date}}",
+	"lahettamattaJaanyt_one": "{{count}} meddelande har inte skickats",
+	"lahettamattaJaanyt_other": "{{count}} meddelanden har inte skickats",
+	"eiKayttajatilia": "Inget användarkonto",
+	"yhteyshenkilonaVarauksissa_one": "Kontaktperson i {{count}} bokning",
+	"yhteyshenkilonaVarauksissa_other": "Kontaktperson i {{count}} bokningar",
+	"poistaEsto": "Ta bort spärren",
+	"estojenHakuEpaonnistui": "Det gick inte att hämta adresserna som inte fungerar.",
+	"estonPoistoEpaonnistui": "Det gick inte att ta bort spärren.",
+	"osoiteEstettyRaportti": "Inga meddelanden skickas till adressen sedan {{date}}, eftersom den inte finns.",
+	"sahkopostiEiToimiKuvaus": "Meddelanden till din e-post {{email}} har inte kunnat levereras: den mottagande servern meddelade att adressen inte finns. Vi skickar inga bokningsmeddelanden dit förrän du rättar adressen eller bekräftar att den är rätt.",
+	"sahkopostiEiToimi": "E-posten fungerar inte",
+	"auditPoistiSahkopostiEston": "Tog bort spärren av en e-postadress"
 }

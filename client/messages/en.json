@@ -1533,5 +1533,21 @@
 	"tilojenPaivitysEpaonnistui": "Could not update delivery statuses.",
 	"lahetetytSahkopostit": "Emails sent",
 	"naytetaanUusimmat": "Showing the latest {{count}}.",
-	"auditHakiSahkopostienTilat": "Fetched email delivery statuses"
+	"auditHakiSahkopostienTilat": "Fetched email delivery statuses",
+	"toimimattomatOsoitteet": "Addresses that don't work",
+	"toimimattomatOsoitteetKuvaus": "No emails are sent to these addresses, because the receiving server said the address does not exist. Sign-in codes are still sent. The user is asked to fix or confirm their address at their next visit, and the block ends once an email gets through again.",
+	"eiToimimattomiaOsoitteita": "No blocked addresses.",
+	"estettyPaivays": "Blocked {{date}}",
+	"lahettamattaJaanyt_one": "{{count}} email not sent",
+	"lahettamattaJaanyt_other": "{{count}} emails not sent",
+	"eiKayttajatilia": "No user account",
+	"yhteyshenkilonaVarauksissa_one": "Contact in {{count}} booking",
+	"yhteyshenkilonaVarauksissa_other": "Contact in {{count}} bookings",
+	"poistaEsto": "Remove block",
+	"estojenHakuEpaonnistui": "Could not load the addresses that don't work.",
+	"estonPoistoEpaonnistui": "Could not remove the block.",
+	"osoiteEstettyRaportti": "No emails have been sent to this address since {{date}}, because it does not exist.",
+	"sahkopostiEiToimiKuvaus": "Emails to your address {{email}} could not be delivered: the receiving server said the address does not exist. We won't send booking emails there until you fix the address or confirm it is correct.",
+	"sahkopostiEiToimi": "Email not working",
+	"auditPoistiSahkopostiEston": "Removed an email address block"
 }

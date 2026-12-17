@@ -95,3 +95,26 @@ export const FirstCheck: Story = {
 		await expect(await canvas.findByText("Tiedot tallennettu.")).toBeVisible();
 	},
 };
+
+/** Emails to the address bounce: the user fixes or confirms it */
+export const EmailNotWorking: Story = {
+	render: () => (
+		<SignedIn
+			me={makeMe({
+				email: "aino.vanha@example.test",
+				email_problem: {
+					reason: "mailbox_not_found",
+					since: "2026-11-10T09:00:00Z",
+				},
+			})}
+		>
+			<ProfileReview />
+		</SignedIn>
+	),
+	play: async ({ canvasElement }) => {
+		const canvas = within(canvasElement);
+		await expect(canvas.getByRole("alert")).toHaveTextContent(
+			"aino.vanha@example.test",
+		);
+	},
+};

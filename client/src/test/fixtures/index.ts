@@ -16,6 +16,7 @@ type AuditPerson = components["schemas"]["AuditPerson"];
 type DeliverySummary = components["schemas"]["DeliverySummary"];
 type DeliveryCounts = components["schemas"]["DeliveryCounts"];
 type FailedEmail = components["schemas"]["FailedEmail"];
+type BlockedAddress = components["schemas"]["BlockedAddress"];
 
 const NOW = "2026-11-11T09:00:00.000Z";
 
@@ -86,6 +87,7 @@ export function makeMe(overrides: Partial<Me> = {}): Me {
 		default_contact_phone: "+358 40 555 0101",
 		profile_reviewed_at: NOW,
 		profile_review_due: false,
+		email_problem: null,
 		moderated_resource_ids: [],
 		impersonator: null,
 		created_at: NOW,
@@ -363,6 +365,23 @@ export function makeDeliverySummary(
 			},
 		],
 		failures: [makeFailedEmail()],
+		...overrides,
+	};
+}
+
+export function makeBlockedAddress(
+	overrides: Partial<BlockedAddress> = {},
+): BlockedAddress {
+	return {
+		email: "vanha.osoite@example.test",
+		reason: "mailbox_not_found",
+		details: "553 5.3.0 <vanha.osoite@example.test>... No such user",
+		blocked_at: NOW,
+		skipped: 3,
+		last_skipped_at: NOW,
+		user_id: null,
+		user_name: null,
+		contact_reservations: 2,
 		...overrides,
 	};
 }

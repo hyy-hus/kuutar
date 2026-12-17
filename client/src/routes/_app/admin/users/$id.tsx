@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
 	ClipboardCheck,
+	MailX,
 	ScrollText,
 	Shield,
 	ShieldAlert,
@@ -19,6 +20,7 @@ import { LANGUAGE_LABELS } from "#/components/LanguageSelect";
 import { SessionList } from "#/components/SessionList";
 import { StatusChip } from "#/components/StatusChip";
 import { useImpersonation } from "#/hooks/useAuth";
+import { useEmailBlocks } from "#/hooks/useEmailDelivery";
 import { useGroups } from "#/hooks/useGroups";
 import {
 	useRevokeAllUserSessions,
@@ -56,6 +58,7 @@ function ViewUserPage() {
 	const revokeSession = useRevokeUserSession(id);
 	const revokeAllSessions = useRevokeAllUserSessions(id);
 	const impersonation = useImpersonation();
+	const { data: emailBlocks } = useEmailBlocks();
 	const [impersonating, setImpersonating] = useState(false);
 	const [impersonateError, setImpersonateError] = useState<string | null>(null);
 
@@ -122,6 +125,9 @@ function ViewUserPage() {
 	};
 
 	const hasSessions = (sessions?.length ?? 0) > 0;
+	const emailBlocked = (emailBlocks ?? []).some(
+		(block) => block.email === user.email.toLowerCase(),
+	);
 
 	return (
 		<DetailLayout
@@ -133,10 +139,19 @@ function ViewUserPage() {
 			title={user.name || user.email}
 			subtitle={user.name ? user.email : undefined}
 			status={
-				user.role === "admin" ? (
-					<StatusChip variant="info" icon={Shield}>
-						{t("admin", "Ylläpitäjä")}
-					</StatusChip>
+				user.role === "admin" || emailBlocked ? (
+					<>
+						{user.role === "admin" && (
+							<StatusChip variant="info" icon={Shield}>
+								{t("admin", "Ylläpitäjä")}
+							</StatusChip>
+						)}
+						{emailBlocked && (
+							<StatusChip variant="danger" icon={MailX}>
+								{t("sahkopostiEiToimi", "Sähköposti ei toimi")}
+							</StatusChip>
+						)}
+					</>
 				) : undefined
 			}
 			actions={

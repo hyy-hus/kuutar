@@ -59,3 +59,52 @@ export function useSyncEmailStatus() {
 		},
 	});
 }
+
+export type BlockedAddress = components["schemas"]["BlockedAddress"];
+
+export const emailBlockKeys = { all: ["email-blocks"] as const };
+
+/** Addresses that are no longer emailed because they do not exist (admins only) */
+export function useEmailBlocks() {
+	return useQuery({
+		queryKey: emailBlockKeys.all,
+		queryFn: async () => {
+			const { data, error } = await api.GET("/email/blocks");
+			if (error || !data) {
+				throw new Error(
+					i18next.t(
+						"estojenHakuEpaonnistui",
+						"Toimimattomien osoitteiden hakeminen epäonnistui.",
+					),
+				);
+			}
+			return data;
+		},
+	});
+}
+
+/** Emails a blocked address again; the next status sync blocks it again if it still fails */
+export function useRemoveEmailBlock() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (email: string) => {
+			const { error } = await api.POST("/email/blocks/remove", {
+				body: { email },
+			});
+			if (error) {
+				throw new Error(
+					apiErrorMessage(
+						error,
+						i18next.t(
+							"estonPoistoEpaonnistui",
+							"Eston poistaminen epäonnistui.",
+						),
+					),
+				);
+			}
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: emailBlockKeys.all });
+		},
+	});
+}

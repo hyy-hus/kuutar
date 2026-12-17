@@ -108,4 +108,31 @@ describe("ProfileReview", () => {
 		expect(post).toHaveBeenCalledWith("/auth/logout", expect.anything());
 		expect(patch).not.toHaveBeenCalled();
 	});
+
+	it("explains a blocked address and tries it again once confirmed", async () => {
+		responses["/users/me"] = makeMe({
+			email: "aino@example.test",
+			profile_review_due: false,
+			email_problem: {
+				reason: "mailbox_not_found",
+				since: "2026-11-10T09:00:00Z",
+			},
+		});
+		patch.mockImplementation(
+			async (_path: string, { body }: { body: Record<string, unknown> }) =>
+				ok({
+					...(responses["/users/me"] as object),
+					...body,
+					email_problem: null,
+				}),
+		);
+		renderWithProviders(<ProfileReview />);
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"aino@example.test",
+		);
+		await userEvent.click(
+			screen.getByRole("button", { name: "Confirm details" }),
+		);
+		expect(patch).toHaveBeenCalled();
+	});
 });

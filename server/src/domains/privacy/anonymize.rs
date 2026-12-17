@@ -166,6 +166,9 @@ pub async fn anonymize(
     )
     .execute(&mut *tx)
     .await?;
+    sqlx::query!("DELETE FROM email_blocks WHERE email = LOWER($1)", email)
+        .execute(&mut *tx)
+        .await?;
     sqlx::query!("DELETE FROM news_reads WHERE user_id = $1", id)
         .execute(&mut *tx)
         .await?;

@@ -446,6 +446,10 @@ async fn anonymizing_removes_identity_and_cancels_only_what_is_ahead(pool: PgPoo
     .execute(&pool)
     .await
     .unwrap();
+    sqlx::query("INSERT INTO email_blocks (email, reason) VALUES ('aino@example.test', 'mailbox_not_found')")
+        .execute(&pool)
+        .await
+        .unwrap();
 
     let uri = format!("/privacy/users/{aino_id}/anonymize");
     let (status, _) = post(
@@ -545,6 +549,7 @@ async fn anonymizing_removes_identity_and_cancels_only_what_is_ahead(pool: PgPoo
            (SELECT COUNT(*) FROM moderators WHERE user_id = $1) + \
            (SELECT COUNT(*) FROM otp_fails) + \
            (SELECT COUNT(*) FROM email_log) + \
+           (SELECT COUNT(*) FROM email_blocks) + \
            (SELECT COUNT(*) FROM auth_attempts WHERE LOWER(key) = 'aino@example.test')",
     )
     .bind(aino_id)
