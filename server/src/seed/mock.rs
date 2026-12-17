@@ -1628,6 +1628,25 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         seed_reservation_feedback(&mut tx, &mut rng, &users, now, prod).await?;
     summary.reminders = seed_reminders(&mut tx, now).await?;
     summary.audit_events = seed_audit_events(&mut tx, &mut rng, &users, now, prod).await?;
+    // Some members have turned optional emails off (never the dev login accounts)
+    sqlx::query(
+        r#"
+        WITH ranked AS (
+            SELECT id, row_number() OVER (ORDER BY email) AS n FROM users
+            WHERE email LIKE $1 AND email NOT IN ($2, $3)
+        )
+        UPDATE users u
+        SET email_reminders = ranked.n % 9 <> 1,
+            email_feedback_requests = ranked.n % 5 <> 2,
+            email_contact_copies = ranked.n % 11 <> 3
+        FROM ranked WHERE ranked.id = u.id
+        "#,
+    )
+    .bind(format!("%@{MOCK_DOMAIN}"))
+    .bind(ADMIN_EMAIL)
+    .bind(USER_EMAIL)
+    .execute(&mut *tx)
+    .await?;
     summary.email_log = seed_email_log(&mut tx, &mut rng, now).await?;
 
     // One account was removed (soft-deleted) a month ago; its bookings and answers remain,

@@ -671,3 +671,35 @@ async fn switching_on_and_off_is_admin_only(pool: PgPool) {
     .await;
     assert_eq!(settings["reservation_feedback_started_at"], Value::Null);
 }
+
+#[sqlx::test]
+async fn no_email_when_feedback_requests_are_turned_off(pool: PgPool) {
+    let (_, user_id, _) = setup_user_token(&pool, Role::User).await;
+    let room = resource(&pool, "Room").await;
+    let booking = reservation(
+        &pool,
+        user_id,
+        "confirmed",
+        "kuutar",
+        &[room],
+        &[(helsinki(13, 18, 0), helsinki(13, 21, 0))],
+    )
+    .await;
+    sqlx::query("UPDATE users SET email_feedback_requests = false WHERE id = $1")
+        .bind(user_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    create_requests(&pool, helsinki(14, 8, 30), helsinki(1, 0, 0))
+        .await
+        .unwrap();
+
+    // The request is there to answer in the app, but it is not emailed
+    assert_eq!(request_count(&pool, booking).await, 1);
+    assert!(
+        claim_due_emails(&pool, helsinki(14, 9, 0))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}

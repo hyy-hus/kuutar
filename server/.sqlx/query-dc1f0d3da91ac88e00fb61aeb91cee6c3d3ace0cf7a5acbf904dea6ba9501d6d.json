@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT EXISTS (\n            SELECT 1 FROM users\n            WHERE lower(email) = lower($1) AND deleted_at IS NULL AND NOT email_contact_copies\n        ) AS \"opted_out!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "opted_out!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "dc1f0d3da91ac88e00fb61aeb91cee6c3d3ace0cf7a5acbf904dea6ba9501d6d"
+}

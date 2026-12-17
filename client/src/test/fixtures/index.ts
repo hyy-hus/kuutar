@@ -71,10 +71,21 @@ export function makeReservation(
 }
 
 /** The signed-in user (`/users/me`): a fictional member with default contact details */
+/**
+ * An address for a fake person. Names can have letters like ä or é, which an email field
+ * rejects, so they are spelled in plain ASCII.
+ */
+export function mockEmail(first: string, last: string) {
+	return `${first}.${last}@example.test`
+		.normalize("NFD")
+		.replace(/[^A-Za-z0-9.@-]/g, "")
+		.toLowerCase();
+}
+
 export function makeMe(overrides: Partial<Me> = {}): Me {
 	const first = faker.person.firstName();
 	const last = faker.person.lastName();
-	const email = `${first}.${last}@example.test`.toLowerCase();
+	const email = mockEmail(first, last);
 	return {
 		id: faker.string.uuid(),
 		name: `${first} ${last}`,
@@ -88,6 +99,9 @@ export function makeMe(overrides: Partial<Me> = {}): Me {
 		profile_reviewed_at: NOW,
 		profile_review_due: false,
 		email_problem: null,
+		email_reminders: true,
+		email_feedback_requests: true,
+		email_contact_copies: true,
 		moderated_resource_ids: [],
 		impersonator: null,
 		created_at: NOW,
@@ -223,7 +237,7 @@ export function makeAuditPerson(
 	return {
 		id: faker.string.uuid(),
 		name: `${first} ${last}`,
-		email: `${first}.${last}@example.test`.toLowerCase(),
+		email: mockEmail(first, last),
 		...overrides,
 	};
 }

@@ -8,7 +8,7 @@ pub async fn list_users(pool: &PgPool) -> Result<Vec<User>, AppError> {
     let users = sqlx::query_as!(
         User,
         r#"
-        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.profile_reviewed_at, u.created_at, u.updated_at
+        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.profile_reviewed_at, u.email_reminders, u.email_feedback_requests, u.email_contact_copies, u.created_at, u.updated_at
         FROM users u
         WHERE u.deleted_at IS NULL
         ORDER BY u.name ASC, u.email ASC
@@ -31,7 +31,7 @@ where
     sqlx::query_as!(
         User,
         r#"
-        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.profile_reviewed_at, u.created_at, u.updated_at
+        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.profile_reviewed_at, u.email_reminders, u.email_feedback_requests, u.email_contact_copies, u.created_at, u.updated_at
         FROM users u
         WHERE u.id = $1 AND u.deleted_at IS NULL
         "#,
@@ -142,6 +142,9 @@ pub async fn update_user(
             default_contact_phone = CASE WHEN $6::text IS NULL THEN default_contact_phone ELSE NULLIF($6, '') END,
             language = COALESCE($7, language),
             profile_reviewed_at = CASE WHEN $9 THEN NOW() ELSE profile_reviewed_at END,
+            email_reminders = COALESCE($10, email_reminders),
+            email_feedback_requests = COALESCE($11, email_feedback_requests),
+            email_contact_copies = COALESCE($12, email_contact_copies),
             updated_at = NOW()
         WHERE id = $8 AND deleted_at IS NULL
         "#,
@@ -153,7 +156,10 @@ pub async fn update_user(
         payload.default_contact_phone,
         payload.language,
         id,
-        mark_reviewed
+        mark_reviewed,
+        payload.email_reminders,
+        payload.email_feedback_requests,
+        payload.email_contact_copies,
     )
     .execute(&mut *tx)
     .await?
@@ -344,6 +350,9 @@ mod tests {
                 default_contact_email: Some("Contact@Example.com".to_string()),
                 default_contact_phone: Some("+358401234567".to_string()),
                 language: None,
+                email_reminders: None,
+                email_feedback_requests: None,
+                email_contact_copies: None,
             },
             None,
             false,
@@ -377,6 +386,9 @@ mod tests {
                 default_contact_email: None,
                 default_contact_phone: None,
                 language: None,
+                email_reminders: None,
+                email_feedback_requests: None,
+                email_contact_copies: None,
             },
             None,
             true,

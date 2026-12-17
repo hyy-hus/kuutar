@@ -3839,6 +3839,10 @@ export interface components {
             /** @description Empty string clears the value; omitted leaves it unchanged. */
             default_contact_phone?: string | null;
             email?: string | null;
+            email_contact_copies?: boolean | null;
+            email_feedback_requests?: boolean | null;
+            /** @description Omitted leaves the setting unchanged */
+            email_reminders?: boolean | null;
             /** @description Replaces the user's groups when given */
             group_ids?: string[] | null;
             /** @description Preferred language code: `fi`, `sv` or `en`. */
@@ -3891,6 +3895,12 @@ export interface components {
             default_contact_person?: string | null;
             default_contact_phone?: string | null;
             email: string;
+            /** @description Copies of booking emails when someone names this user's email as the contact */
+            email_contact_copies: boolean;
+            /** @description Emails asking for feedback after a booking (the request can still be answered in the app) */
+            email_feedback_requests: boolean;
+            /** @description Reminder emails the day before a booking */
+            email_reminders: boolean;
             /** @description Groups the user belongs to (any number, including none) */
             group_ids: string[];
             /** Format: uuid */

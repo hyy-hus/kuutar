@@ -179,7 +179,9 @@ pub async fn claim_due_emails(pool: &PgPool, now: DateTime<Utc>) -> Result<Vec<U
             SELECT DISTINCT ON (f.reservation_id) f.id
             FROM reservation_feedback f
             JOIN reservations r ON r.id = f.reservation_id
+            -- Without the email the request is still there to answer in the app
             JOIN users u ON u.id = f.user_id AND u.deleted_at IS NULL
+                AND u.email_feedback_requests
             WHERE f.emailed_at IS NULL AND f.answered_at IS NULL AND f.dismissed_at IS NULL
               AND r.status = 'confirmed' AND r.deleted_at IS NULL
               AND f.end_time < $2

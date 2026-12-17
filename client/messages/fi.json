@@ -1549,5 +1549,15 @@
 	"osoiteEstettyRaportti": "Osoitteeseen ei lähetetä viestejä {{date}} alkaen, koska sitä ei ole olemassa.",
 	"sahkopostiEiToimiKuvaus": "Sähköpostiisi {{email}} ei ole voitu toimittaa viestejä: vastaanottava palvelin ilmoitti, ettei osoitetta ole. Emme lähetä siihen varausviestejä ennen kuin korjaat osoitteen tai vahvistat, että se on oikein.",
 	"sahkopostiEiToimi": "Sähköposti ei toimi",
-	"auditPoistiSahkopostiEston": "Poisti sähköpostiosoitteen eston"
+	"auditPoistiSahkopostiEston": "Poisti sähköpostiosoitteen eston",
+	"sahkopostiIlmoitukset": "Sähköposti-ilmoitukset",
+	"sahkopostiIlmoituksetKuvaus": "Viestit varauksen vastaanottamisesta, vahvistamisesta ja perumisesta sekä kirjautumiskoodit lähetetään aina.",
+	"muistutuksetSahkopostiin": "Muistutukset",
+	"muistutuksetSahkopostiinOhje": "Varausta edeltävänä päivänä klo 9.",
+	"palautepyynnotSahkopostiin": "Palautepyynnöt",
+	"palautepyynnotSahkopostiinOhje": "Varauksen jälkeen. Palautetta voi antaa myös Kuutarissa.",
+	"kopiotYhteyshenkilona": "Kopiot yhteyshenkilönä",
+	"kopiotYhteyshenkilonaOhje": "Kun joku merkitsee sähköpostisi varauksensa yhteyshenkilöksi.",
+	"poisKaytostaSahkopostit": "Pois käytöstä",
+	"kaikkiSahkopostitKaytossa": "Kaikki sähköpostit käytössä"
 }

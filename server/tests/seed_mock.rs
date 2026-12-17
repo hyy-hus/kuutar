@@ -96,6 +96,24 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     .unwrap();
     assert!(blocks >= 2 && members >= 1, "blocked addresses missing");
 
+    // Email preferences: each one turned off by someone, never by the dev login accounts
+    let (reminders, feedback, copies, logins): (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE NOT email_reminders), \
+            COUNT(*) FILTER (WHERE NOT email_feedback_requests), \
+            COUNT(*) FILTER (WHERE NOT email_contact_copies), \
+            COUNT(*) FILTER (WHERE email IN ('admin@example.test', 'user@example.test') \
+                AND NOT (email_reminders AND email_feedback_requests AND email_contact_copies)) \
+         FROM users",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert!(
+        reminders >= 1 && feedback >= 1 && copies >= 1,
+        "no preferences turned off"
+    );
+    assert_eq!(logins, 0);
+
     // All statuses and a recurring, an outlook and a round reservation are present.
     for status in ["pending", "confirmed", "cancelled"] {
         let n: i64 = sqlx::query_scalar(

@@ -70,9 +70,31 @@ async fn send_reservation_email(
         .as_deref()
         .map(str::trim)
         .filter(|cc| !cc.is_empty() && !cc.eq_ignore_ascii_case(&recipient.email));
+    // Unless the contact's own account has turned copies off
+    let cc = match cc {
+        Some(cc) if wants_contact_copies(pool, cc).await? => Some(cc),
+        _ => None,
+    };
 
     let about = (Some(reservation.reservation.user_id), Some(reservation_id));
     deliver(pool, config, key, lang, &recipient.email, cc, &vars, about).await
+}
+
+/// Whether an address named as a booking's contact gets copies: yes, unless it is an
+/// account's email and that account has turned them off
+async fn wants_contact_copies(pool: &PgPool, email: &str) -> Result<bool, AppError> {
+    let opted_out = sqlx::query_scalar!(
+        r#"
+        SELECT EXISTS (
+            SELECT 1 FROM users
+            WHERE lower(email) = lower($1) AND deleted_at IS NULL AND NOT email_contact_copies
+        ) AS "opted_out!"
+        "#,
+        email
+    )
+    .fetch_one(pool)
+    .await?;
+    Ok(!opted_out)
 }
 
 /// Queues the welcome email for a newly created user without blocking the request.
@@ -483,6 +505,33 @@ fn format_occurrence(occurrence: &Occurrence, resource: &str, lang: &str) -> Str
 mod tests {
     use super::*;
     use chrono::TimeZone;
+
+    #[sqlx::test]
+    async fn contact_copies_stop_only_for_accounts_that_turned_them_off(pool: PgPool) {
+        sqlx::query(
+            "INSERT INTO users (name, email, password_hash, email_contact_copies) VALUES \
+             ('Off', 'off@example.test', 'x', false), ('On', 'on@example.test', 'x', true)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        assert!(
+            !wants_contact_copies(&pool, "Off@Example.test")
+                .await
+                .unwrap()
+        );
+        assert!(
+            wants_contact_copies(&pool, "on@example.test")
+                .await
+                .unwrap()
+        );
+        // An address with no account always gets them
+        assert!(
+            wants_contact_copies(&pool, "someone@example.test")
+                .await
+                .unwrap()
+        );
+    }
 
     #[test]
     fn test_format_occurrence_uses_finnish_local_time() {

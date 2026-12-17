@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeMe } from "#/test/fixtures";
@@ -134,5 +134,27 @@ describe("ProfileReview", () => {
 			screen.getByRole("button", { name: "Confirm details" }),
 		);
 		expect(patch).toHaveBeenCalled();
+		expect(await screen.findByText("Changes saved.")).toBeVisible();
+	});
+
+	it("saves the optional emails the user turns off", async () => {
+		const user = userEvent.setup();
+		renderWithProviders(<ProfileReview />);
+		await user.click(
+			await screen.findByRole("checkbox", { name: /^Feedback requests/ }),
+		);
+		await user.click(screen.getByRole("button", { name: "Confirm details" }));
+		await waitFor(() =>
+			expect(patch).toHaveBeenCalledWith(
+				"/users/me",
+				expect.objectContaining({
+					body: expect.objectContaining({
+						email_reminders: true,
+						email_feedback_requests: false,
+						email_contact_copies: true,
+					}),
+				}),
+			),
+		);
 	});
 });

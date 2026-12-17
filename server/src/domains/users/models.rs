@@ -25,6 +25,12 @@ pub struct User {
     pub language: String,
     /// When the user last checked and confirmed their profile; null if never
     pub profile_reviewed_at: Option<DateTime<Utc>>,
+    /// Reminder emails the day before a booking
+    pub email_reminders: bool,
+    /// Emails asking for feedback after a booking (the request can still be answered in the app)
+    pub email_feedback_requests: bool,
+    /// Copies of booking emails when someone names this user's email as the contact
+    pub email_contact_copies: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -111,6 +117,14 @@ pub struct UpdateUser {
     /// Preferred language code: `fi`, `sv` or `en`.
     #[validate(custom(function = "crate::utils::lang::validate_language"))]
     pub language: Option<String>,
+
+    /// Omitted leaves the setting unchanged
+    #[serde(default)]
+    pub email_reminders: Option<bool>,
+    #[serde(default)]
+    pub email_feedback_requests: Option<bool>,
+    #[serde(default)]
+    pub email_contact_copies: Option<bool>,
 }
 
 // Hand-written so passwords never reach the logs
@@ -137,6 +151,9 @@ impl fmt::Debug for UpdateUser {
             .field("default_contact_email", &self.default_contact_email)
             .field("default_contact_phone", &self.default_contact_phone)
             .field("language", &self.language)
+            .field("email_reminders", &self.email_reminders)
+            .field("email_feedback_requests", &self.email_feedback_requests)
+            .field("email_contact_copies", &self.email_contact_copies)
             .finish()
     }
 }
@@ -179,6 +196,9 @@ mod tests {
             default_contact_email: None,
             default_contact_phone: None,
             language: None,
+            email_reminders: None,
+            email_feedback_requests: None,
+            email_contact_copies: None,
         };
         let out = format!("{create:?} {update:?}");
         assert!(!out.contains("hunter2-secret"), "{out}");
