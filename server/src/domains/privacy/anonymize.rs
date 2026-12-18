@@ -7,7 +7,7 @@
 //! person is not touched automatically; the admin clears it field by field from the search.
 
 use chrono::{DateTime, Utc};
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::models::{
@@ -30,17 +30,7 @@ pub async fn anonymize(
 ) -> Result<AnonymizeResult, AppError> {
     let mut tx = pool.begin().await?;
 
-    let user = sqlx::query!(
-        r#"
-        SELECT email, role::text AS "role!", anonymized_at
-        FROM users WHERE id = $1
-        FOR UPDATE
-        "#,
-        id
-    )
-    .fetch_optional(&mut *tx)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    let user = lock_account(&mut tx, id).await?.ok_or(AppError::NotFound)?;
     if id == admin_id {
         return Err(AppError::BadRequest(
             "Omaa tiliä ei voi anonymisoida.".to_string(),
@@ -62,7 +52,51 @@ pub async fn anonymize(
             "Vahvistukseksi kirjoitettu sähköposti ei vastaa käyttäjän sähköpostia.".to_string(),
         ));
     }
-    let email = user.email;
+
+    let result = anonymize_locked(&mut tx, id, &user.email, Some(admin_id), now).await?;
+    tx.commit().await?;
+    Ok(result)
+}
+
+/// The account row, locked for the rest of the transaction
+pub(crate) struct LockedAccount {
+    pub email: String,
+    pub role: String,
+    pub anonymized_at: Option<DateTime<Utc>>,
+    pub deleted_at: Option<DateTime<Utc>>,
+    pub last_seen_at: DateTime<Utc>,
+    pub inactivity_warned_at: Option<DateTime<Utc>>,
+}
+
+pub(crate) async fn lock_account(
+    conn: &mut PgConnection,
+    id: Uuid,
+) -> Result<Option<LockedAccount>, AppError> {
+    Ok(sqlx::query_as!(
+        LockedAccount,
+        r#"
+        SELECT email, role::text AS "role!", anonymized_at, deleted_at, last_seen_at,
+               inactivity_warned_at
+        FROM users WHERE id = $1
+        FOR UPDATE
+        "#,
+        id
+    )
+    .fetch_optional(&mut *conn)
+    .await?)
+}
+
+/// Anonymizes the account `id` (whose current email is `email`) inside the caller's
+/// transaction, after the caller has locked the row and checked that it may be anonymized.
+/// `cancelled_by` is recorded on the bookings this cancels: the admin, or `None` when the
+/// system does it.
+pub(crate) async fn anonymize_locked(
+    tx: &mut PgConnection,
+    id: Uuid,
+    email: &str,
+    cancelled_by: Option<Uuid>,
+    now: DateTime<Utc>,
+) -> Result<AnonymizeResult, AppError> {
     let mut result = AnonymizeResult::default();
 
     // Bookings still ahead: cancel them, splitting off the remaining times of a series that
@@ -96,12 +130,12 @@ pub async fn anonymize(
         let to_cancel = if booking.started == 0 {
             booking.id
         } else {
-            reservations_db::split_in_tx(&mut tx, booking.id, booking.ahead, None).await?
+            reservations_db::split_in_tx(&mut *tx, booking.id, booking.ahead, None).await?
         };
         reservations_db::cancel_in_tx(
-            &mut tx,
+            &mut *tx,
             to_cancel,
-            admin_id,
+            cancelled_by,
             Some(ANONYMIZED_CANCEL_REASON.to_string()),
         )
         .await?;
@@ -215,7 +249,6 @@ pub async fn anonymize(
     .execute(&mut *tx)
     .await?;
 
-    tx.commit().await?;
     Ok(result)
 }
 

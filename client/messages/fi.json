@@ -1559,5 +1559,9 @@
 	"kopiotYhteyshenkilona": "Kopiot yhteyshenkilönä",
 	"kopiotYhteyshenkilonaOhje": "Kun joku merkitsee sähköpostisi varauksensa yhteyshenkilöksi.",
 	"poisKaytostaSahkopostit": "Pois käytöstä",
-	"kaikkiSahkopostitKaytossa": "Kaikki sähköpostit käytössä"
+	"kaikkiSahkopostitKaytossa": "Kaikki sähköpostit käytössä",
+	"kayttamattomanTilinVaroitus": "Käyttämättömän tilin varoitus",
+	"kayttamattomanTilinVaroitusKuvaus": "Lähetetään klo 9, kun käyttäjä ei ole kirjautunut lähes kolmeen vuoteen: tili anonymisoidaan 30 päivän kuluttua, ellei hän kirjaudu.",
+	"emailKayttamatonTili": "Käyttämätön tili",
+	"viimeksiKirjautunut": "Viimeksi kirjautunut"
 }

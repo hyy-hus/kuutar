@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS \"group_ids!\", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS \"role: Role\", u.profile_reviewed_at, u.email_reminders, u.email_feedback_requests, u.email_contact_copies, u.created_at, u.updated_at\n        FROM users u\n        WHERE u.id = $1 AND u.deleted_at IS NULL\n        ",
+  "query": "\n        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS \"group_ids!\", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS \"role: Role\", u.profile_reviewed_at, u.email_reminders, u.email_feedback_requests, u.email_contact_copies, u.last_seen_at, u.created_at, u.updated_at\n        FROM users u\n        WHERE u.deleted_at IS NULL\n        ORDER BY u.name ASC, u.email ASC\n        ",
   "describe": {
     "columns": [
       {
@@ -153,6 +153,17 @@
       },
       {
         "ordinal": 13,
+        "name": "last_seen_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "last_seen_at"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -163,7 +174,7 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 15,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -175,9 +186,7 @@
       }
     ],
     "parameters": {
-      "Left": [
-        "Uuid"
-      ]
+      "Left": []
     },
     "nullable": [
       false,
@@ -194,8 +203,9 @@
       false,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "a765c706a586c626fdbae21f1ab5308bb38983db65a0e04014c757081db921d0"
+  "hash": "d88ae46a02d02340580a77d20961cb4f58826b0e9ec165177ffdf1daa066f8ff"
 }

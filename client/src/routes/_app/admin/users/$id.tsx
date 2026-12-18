@@ -247,6 +247,10 @@ function ViewUserPage() {
 							: t("eiTarkistettu", "Ei tarkistettu")}
 					</dd>
 					<dt className="text-stone-600 dark:text-stone-400">
+						{t("viimeksiKirjautunut", "Viimeksi kirjautunut")}
+					</dt>
+					<dd>{formatDateOnly(user.last_seen_at)}</dd>
+					<dt className="text-stone-600 dark:text-stone-400">
 						{t("poisKaytostaSahkopostit", "Pois käytöstä")}
 					</dt>
 					<dd>

@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT u.id FROM users u\n        WHERE u.anonymized_at IS NULL AND u.role <> 'admin' AND u.id <> $3\n          AND u.last_seen_at < $1\n          AND (u.deleted_at IS NOT NULL OR u.inactivity_warned_at <= $2)\n          -- An active account with a booking ahead is in use; a deleted one is not\n          AND (u.deleted_at IS NOT NULL OR NOT EXISTS (\n              SELECT 1 FROM reservations r JOIN occurrences o ON o.reservation_id = r.id\n              WHERE r.user_id = u.id AND r.deleted_at IS NULL AND r.status <> 'cancelled'\n                AND o.start_time > $4\n          ))\n        ORDER BY u.last_seen_at\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "209698713adc8f3c50bc213085d0f71afbbd38104db02ef0483d1e6fb9e1ae1c"
+}

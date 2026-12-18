@@ -179,6 +179,10 @@ pub async fn send_feedback_request(
         ("title", request.title),
         ("occurrences", occurrences),
         (
+            "date",
+            format_moment(Utc::now() + chrono::Duration::days(30), lang).0,
+        ),
+        (
             "feedback_url",
             format!(
                 "{base}/reservations/{}?feedback={feedback_id}",
@@ -245,6 +249,48 @@ pub async fn send_reminder(
         None,
         &vars,
         (Some(booking.user_id), Some(reservation_id)),
+    )
+    .await
+}
+
+/// Warns the account `user_id` that it will be anonymized at `anonymize_at` unless the user
+/// signs in. Sent whatever the user's email preferences say: it is a notice, not a reminder.
+/// Awaited by the inactivity run, which has already recorded the warning.
+pub async fn send_inactivity_warning(
+    pool: &PgPool,
+    config: &Config,
+    user_id: Uuid,
+    anonymize_at: DateTime<Utc>,
+) -> Result<(), AppError> {
+    let user = sqlx::query!(
+        r#"SELECT name, email, language FROM users WHERE id = $1 AND deleted_at IS NULL"#,
+        user_id
+    )
+    .fetch_optional(pool)
+    .await?
+    .ok_or(AppError::NotFound)?;
+
+    let lang = normalize_language(&user.language);
+    let vars = Variables::from([
+        ("app_name", config.app_name.clone()),
+        ("user_name", user.name),
+        ("email", user.email.clone()),
+        (
+            "app_url",
+            config.app_base_url.trim_end_matches('/').to_string(),
+        ),
+        ("date", format_moment(anonymize_at, lang).0),
+    ]);
+
+    deliver(
+        pool,
+        config,
+        EmailTemplateKey::AccountInactivityWarning,
+        lang,
+        &user.email,
+        None,
+        &vars,
+        (Some(user_id), None),
     )
     .await
 }

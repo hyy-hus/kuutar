@@ -21,7 +21,9 @@ use uuid::Uuid;
 
 use crate::{
     config::Config,
-    domains::{email_log, email_templates::notify, settings::db as settings_db},
+    domains::{
+        email_log, email_templates::notify, privacy::inactivity, settings::db as settings_db,
+    },
     errors::AppError,
 };
 
@@ -104,6 +106,12 @@ pub async fn run_cycle(
     // Statuses first, once a day, so the morning's emails are sent knowing yesterday's
     email_log::tem::sync_if_stale(pool, config, now).await;
     let result = send_due(pool, config, now).await;
+    // Inactive accounts' warnings go out at the same time (privacy notice, section 6)
+    match inactivity::send_warnings(pool, config, now).await {
+        Ok(0) => {}
+        Ok(n) => tracing::info!("Sent {n} inactive account warnings"),
+        Err(err) => tracing::error!("Inactive account warnings failed: {err}"),
+    }
 
     if let Err(err) = sqlx::query!("SELECT pg_advisory_unlock($1)", LOCK_KEY)
         .fetch_one(&mut *lock_conn)

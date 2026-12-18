@@ -31,6 +31,9 @@ pub struct User {
     pub email_feedback_requests: bool,
     /// Copies of booking emails when someone names this user's email as the contact
     pub email_contact_copies: bool,
+    /// The last sign-in (at day precision), or the account's creation if never signed in.
+    /// Inactive accounts are anonymized three years after it.
+    pub last_seen_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }

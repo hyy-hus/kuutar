@@ -11,6 +11,7 @@
 
 pub mod anonymize;
 pub mod db;
+pub mod inactivity;
 pub mod models;
 pub mod retention;
 pub mod routes;

@@ -2336,7 +2336,7 @@ export interface components {
          * @description The events that trigger a notification email.
          * @enum {string}
          */
-        EmailTemplateKey: "reservation_created" | "reservation_confirmed" | "reservation_cancelled" | "user_welcome" | "reservation_feedback_request" | "reservation_reminder";
+        EmailTemplateKey: "reservation_created" | "reservation_confirmed" | "reservation_cancelled" | "user_welcome" | "reservation_feedback_request" | "reservation_reminder" | "account_inactivity_warning";
         FailedEmail: {
             /** @description The mail service's or SMTP server's reply */
             details?: string | null;
@@ -3907,6 +3907,12 @@ export interface components {
             id: string;
             /** @description Preferred language code (`fi`, `sv` or `en`), used for emails. */
             language: string;
+            /**
+             * Format: date-time
+             * @description The last sign-in (at day precision), or the account's creation if never signed in.
+             *     Inactive accounts are anonymized three years after it.
+             */
+            last_seen_at: string;
             name: string;
             /**
              * Format: date-time

@@ -19,16 +19,19 @@ pub enum EmailTemplateKey {
     ReservationFeedbackRequest,
     /// At 09:00 the day before a booking
     ReservationReminder,
+    /// 30 days before an inactive account is anonymized
+    AccountInactivityWarning,
 }
 
 impl EmailTemplateKey {
-    pub const ALL: [EmailTemplateKey; 6] = [
+    pub const ALL: [EmailTemplateKey; 7] = [
         EmailTemplateKey::ReservationCreated,
         EmailTemplateKey::ReservationConfirmed,
         EmailTemplateKey::ReservationCancelled,
         EmailTemplateKey::UserWelcome,
         EmailTemplateKey::ReservationFeedbackRequest,
         EmailTemplateKey::ReservationReminder,
+        EmailTemplateKey::AccountInactivityWarning,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -39,6 +42,7 @@ impl EmailTemplateKey {
             EmailTemplateKey::UserWelcome => "user_welcome",
             EmailTemplateKey::ReservationFeedbackRequest => "reservation_feedback_request",
             EmailTemplateKey::ReservationReminder => "reservation_reminder",
+            EmailTemplateKey::AccountInactivityWarning => "account_inactivity_warning",
         }
     }
 }

@@ -1559,5 +1559,9 @@
 	"kopiotYhteyshenkilona": "Copies as contact person",
 	"kopiotYhteyshenkilonaOhje": "When someone names your email as the contact for their booking.",
 	"poisKaytostaSahkopostit": "Turned off",
-	"kaikkiSahkopostitKaytossa": "All emails on"
+	"kaikkiSahkopostitKaytossa": "All emails on",
+	"kayttamattomanTilinVaroitus": "Unused account warning",
+	"kayttamattomanTilinVaroitusKuvaus": "Sent at 9:00 when the user hasn't signed in for almost three years: the account is anonymized 30 days later unless they sign in.",
+	"emailKayttamatonTili": "Unused account",
+	"viimeksiKirjautunut": "Last signed in"
 }

@@ -67,6 +67,13 @@ function EmailTemplatesPage() {
 				"Lähetetään varaajalle vahvistettua varausta edeltävänä päivänä klo 9, kun muistutukset ovat käytössä.",
 			),
 		},
+		account_inactivity_warning: {
+			title: t("kayttamattomanTilinVaroitus", "Käyttämättömän tilin varoitus"),
+			hint: t(
+				"kayttamattomanTilinVaroitusKuvaus",
+				"Lähetetään klo 9, kun käyttäjä ei ole kirjautunut lähes kolmeen vuoteen: tili anonymisoidaan 30 päivän kuluttua, ellei hän kirjaudu.",
+			),
+		},
 	};
 
 	if (isLoading) {

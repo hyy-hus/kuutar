@@ -193,7 +193,12 @@ async fn issue_token_pair(
 
     let raw_refresh_token = format!("{}{}", Uuid::new_v4(), Uuid::new_v4());
 
+    // An admin acting as the user does not count as the user being active
+    let impersonated = session.impersonator_id.is_some();
     db::create_refresh_token(&state.pool, user.id, &raw_refresh_token, session, meta).await?;
+    if !impersonated {
+        db::touch_last_seen(&state.pool, user.id).await?;
+    }
 
     Ok(AuthTokens {
         access_token,

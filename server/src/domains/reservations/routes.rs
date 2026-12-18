@@ -958,7 +958,7 @@ pub async fn split_reservation(
         db::update_in_tx(&mut tx, new_id, changes, !acts_as_admin).await?;
     }
     if let Some(cancel) = &cancel {
-        db::cancel_in_tx(&mut tx, new_id, auth_user.id, cancel.reason.clone()).await?;
+        db::cancel_in_tx(&mut tx, new_id, Some(auth_user.id), cancel.reason.clone()).await?;
     }
     tx.commit().await?;
 

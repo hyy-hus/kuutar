@@ -589,17 +589,18 @@ pub async fn cancel(
     reason: Option<String>,
 ) -> Result<ReservationWithOccurrences, AppError> {
     let mut conn = pool.acquire().await?;
-    cancel_in_tx(&mut conn, id, cancelled_by, reason).await?;
+    cancel_in_tx(&mut conn, id, Some(cancelled_by), reason).await?;
     drop(conn);
 
     find_by_id(pool, id, true).await
 }
 
-/// [`cancel`] inside the caller's transaction
+/// [`cancel`] inside the caller's transaction. `cancelled_by` is `None` when the system
+/// cancels (an inactive account being anonymized).
 pub async fn cancel_in_tx(
     conn: &mut sqlx::PgConnection,
     id: Uuid,
-    cancelled_by: Uuid,
+    cancelled_by: Option<Uuid>,
     reason: Option<String>,
 ) -> Result<(), AppError> {
     let reason = reason

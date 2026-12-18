@@ -300,6 +300,29 @@ async fn mock_seed_is_valid_synthetic_and_resettable(pool: PgPool) {
     assert_eq!(retained, 3, "anonymized old bookings missing");
     assert_eq!(overdue, 0, "bookings past retention were left as they were");
 
+    // Inactive accounts (privacy notice, section 6): one was warned and one is about to be,
+    // nobody is overdue, and nobody signed in before their account existed
+    let (warned, nearly, before_created): (i64, i64, i64) = sqlx::query_as(
+        "SELECT \
+           COUNT(*) FILTER (WHERE inactivity_warned_at IS NOT NULL), \
+           COUNT(*) FILTER (WHERE inactivity_warned_at IS NULL \
+                            AND last_seen_at < TIMESTAMPTZ '2024-06-01 00:00 Europe/Helsinki'), \
+           COUNT(*) FILTER (WHERE last_seen_at < created_at) \
+         FROM users WHERE anonymized_at IS NULL",
+    )
+    .fetch_one(&pool)
+    .await
+    .unwrap();
+    assert_eq!((warned, nearly, before_created), (1, 1, 0));
+    let now = "2026-11-11T12:00:00Z".parse().unwrap();
+    assert_eq!(
+        kuutar::domains::privacy::inactivity::anonymize_inactive(&pool, now)
+            .await
+            .unwrap(),
+        0,
+        "an inactive account is already past its time"
+    );
+
     // News covers every visibility level, a draft, a scheduled item and both highlight states,
     // and the dev user has unread news.
     assert_eq!(s.news, 12);

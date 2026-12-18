@@ -657,11 +657,35 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
             _ if i % 25 == 19 => Some(now - Duration::days(400 + i as i64)),
             _ => Some(now - Duration::days(i as i64 * 7 % 330)),
         };
+        // Last sign-in: within the last half year for most. Two old accounts have not signed in
+        // for almost three years: one was warned 20 days ago and is anonymized in ten days,
+        // the other is warned in ten days (privacy notice, section 6).
+        let three_years = Duration::days(3 * 365);
+        let (created_at, last_seen_at, warned_at) = if i == user_total - 2 {
+            let seen = now - three_years + Duration::days(10);
+            (
+                seen - Duration::days(200),
+                seen,
+                Some(now - Duration::days(20)),
+            )
+        } else if i == user_total - 3 {
+            let seen = now - three_years + Duration::days(40);
+            (seen - Duration::days(300), seen, None)
+        } else {
+            // Accounts predate the seeded news, so news counts as unread for them
+            let created = now - Duration::days(400 - i as i64 % 300);
+            let seen = match i {
+                0..=3 => now,
+                _ => now - Duration::days(i as i64 * 5 % 200),
+            };
+            (created, seen, None)
+        };
         let id: Uuid = sqlx::query_scalar(
             "WITH u AS (INSERT INTO users (email, password_hash, role, name, default_contact_person, \
              default_contact_email, default_contact_phone, language, created_at, \
-             profile_reviewed_at) \
-             VALUES ($2, $3, $4::text::user_role, $5, $6, $7, $8, $9, $10, $11) RETURNING id), \
+             profile_reviewed_at, last_seen_at, inactivity_warned_at) \
+             VALUES ($2, $3, $4::text::user_role, $5, $6, $7, $8, $9, $10, $11, $12, $13) \
+             RETURNING id), \
              m AS (INSERT INTO user_groups (user_id, group_id) SELECT id, $1 FROM u) \
              SELECT id FROM u",
         )
@@ -674,9 +698,10 @@ pub async fn seed(pool: &PgPool, opts: &MockOptions) -> Result<Summary> {
         .bind(contact.as_ref().map(|c| c.1.clone()))
         .bind(contact.as_ref().map(|c| c.2.clone()))
         .bind(language)
-        // Accounts predate the seeded news, so news counts as unread for them
-        .bind(now - Duration::days(400 - i as i64 % 300))
+        .bind(created_at)
         .bind(reviewed_at)
+        .bind(last_seen_at)
+        .bind(warned_at)
         .fetch_one(&mut *tx)
         .await?;
         users.push(UserRec {

@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE users u SET inactivity_warned_at = $2\n        WHERE u.deleted_at IS NULL AND u.anonymized_at IS NULL AND u.role <> 'admin'\n          AND u.inactivity_warned_at IS NULL AND u.last_seen_at < $1\n          AND NOT EXISTS (\n              SELECT 1 FROM reservations r JOIN occurrences o ON o.reservation_id = r.id\n              WHERE r.user_id = u.id AND r.deleted_at IS NULL AND r.status <> 'cancelled'\n                AND o.start_time > $2\n          )\n        RETURNING u.id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "296cb7efa95360f191398ace05a9519c608f7d61d837b8fc0570e7c7eeb18ed1"
+}

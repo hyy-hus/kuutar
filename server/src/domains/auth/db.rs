@@ -146,6 +146,23 @@ pub struct ActiveSession {
     pub impersonator_id: Option<Uuid>,
 }
 
+/// Records that the user signed in or refreshed their session, for the inactivity rule
+/// ([`crate::domains::privacy::inactivity`]). Writes at most once a day per user, and always
+/// when a warning is pending, which signing in cancels.
+pub async fn touch_last_seen(pool: &PgPool, user_id: Uuid) -> Result<(), AppError> {
+    sqlx::query!(
+        r#"
+        UPDATE users SET last_seen_at = now(), inactivity_warned_at = NULL
+        WHERE id = $1
+          AND (last_seen_at < now() - INTERVAL '1 day' OR inactivity_warned_at IS NOT NULL)
+        "#,
+        user_id
+    )
+    .execute(pool)
+    .await?;
+    Ok(())
+}
+
 /// Insert a new refresh token (hashed) belonging to `session`
 pub async fn create_refresh_token(
     pool: &PgPool,

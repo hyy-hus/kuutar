@@ -36,12 +36,15 @@ const REMINDER_VARIABLES: [&str; 5] = [
     "reservation_url",
 ];
 
+const INACTIVITY_VARIABLES: [&str; 5] = ["app_name", "user_name", "email", "app_url", "date"];
+
 /// Placeholders that can be used in a template's subject and body.
 pub fn variables(key: EmailTemplateKey) -> &'static [&'static str] {
     match key {
         EmailTemplateKey::UserWelcome => &USER_VARIABLES,
         EmailTemplateKey::ReservationFeedbackRequest => &FEEDBACK_VARIABLES,
         EmailTemplateKey::ReservationReminder => &REMINDER_VARIABLES,
+        EmailTemplateKey::AccountInactivityWarning => &INACTIVITY_VARIABLES,
         _ => &RESERVATION_VARIABLES,
     }
 }
@@ -102,6 +105,14 @@ pub fn default_subject(key: EmailTemplateKey) -> HashMap<String, String> {
             ("fi", "Muistutus: {{title}} huomenna"),
             ("sv", "Påminnelse: {{title}} i morgon"),
             ("en", "Reminder: {{title}} tomorrow"),
+        ],
+        EmailTemplateKey::AccountInactivityWarning => [
+            ("fi", "{{app_name}}: käyttäjätilisi anonymisoidaan {{date}}"),
+            ("sv", "{{app_name}}: ditt konto anonymiseras {{date}}"),
+            (
+                "en",
+                "{{app_name}}: your account will be anonymized on {{date}}",
+            ),
         ],
     };
     pairs
@@ -207,9 +218,47 @@ fn feedback_body() -> LocalizedRichText {
     .collect()
 }
 
+fn inactivity_body() -> LocalizedRichText {
+    [
+        (
+            "fi",
+            welcome_doc(
+                "Hei {{user_name}},",
+                "Et ole kirjautunut palveluun {{app_name}} lähes kolmeen vuoteen. Käyttämättömät käyttäjätilit anonymisoidaan tietosuojaselosteen mukaisesti, joten tilisi {{email}} anonymisoidaan {{date}}: nimesi, sähköpostiosoitteesi ja yhteystietosi poistetaan pysyvästi.",
+                "Jos haluat säilyttää tilisi, kirjaudu sisään ennen sitä. Muuta sinun ei tarvitse tehdä.",
+                "Kirjaudu palveluun {{app_name}}",
+            ),
+        ),
+        (
+            "sv",
+            welcome_doc(
+                "Hej {{user_name}},",
+                "Du har inte loggat in i {{app_name}} på nästan tre år. Oanvända konton anonymiseras enligt dataskyddsbeskrivningen, så ditt konto {{email}} anonymiseras {{date}}: ditt namn, din e-postadress och dina kontaktuppgifter raderas permanent.",
+                "Om du vill behålla ditt konto, logga in före det. Du behöver inte göra något annat.",
+                "Logga in i {{app_name}}",
+            ),
+        ),
+        (
+            "en",
+            welcome_doc(
+                "Hello {{user_name}},",
+                "You have not signed in to {{app_name}} for almost three years. Unused accounts are anonymized as described in the privacy notice, so your account {{email}} will be anonymized on {{date}}: your name, email address and contact details will be removed for good.",
+                "If you want to keep your account, sign in before then. You don't need to do anything else.",
+                "Sign in to {{app_name}}",
+            ),
+        ),
+    ]
+    .into_iter()
+    .map(|(lang, document)| (lang.to_string(), document))
+    .collect()
+}
+
 pub fn default_body(key: EmailTemplateKey) -> LocalizedRichText {
     if key == EmailTemplateKey::UserWelcome {
         return welcome_body();
+    }
+    if key == EmailTemplateKey::AccountInactivityWarning {
+        return inactivity_body();
     }
     if key == EmailTemplateKey::ReservationFeedbackRequest {
         return feedback_body();
@@ -296,7 +345,9 @@ pub fn default_body(key: EmailTemplateKey) -> LocalizedRichText {
                 "View reservation",
             ),
         ],
-        EmailTemplateKey::UserWelcome | EmailTemplateKey::ReservationFeedbackRequest => {
+        EmailTemplateKey::UserWelcome
+        | EmailTemplateKey::ReservationFeedbackRequest
+        | EmailTemplateKey::AccountInactivityWarning => {
             unreachable!("handled above")
         }
     };

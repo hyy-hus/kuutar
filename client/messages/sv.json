@@ -1559,5 +1559,9 @@
 	"kopiotYhteyshenkilona": "Kopior som kontaktperson",
 	"kopiotYhteyshenkilonaOhje": "När någon anger din e-post som kontaktperson för sin bokning.",
 	"poisKaytostaSahkopostit": "Avstängda",
-	"kaikkiSahkopostitKaytossa": "Alla e-postmeddelanden på"
+	"kaikkiSahkopostitKaytossa": "Alla e-postmeddelanden på",
+	"kayttamattomanTilinVaroitus": "Varning om oanvänt konto",
+	"kayttamattomanTilinVaroitusKuvaus": "Skickas kl. 9 när användaren inte har loggat in på nästan tre år: kontot anonymiseras efter 30 dagar om användaren inte loggar in.",
+	"emailKayttamatonTili": "Oanvänt konto",
+	"viimeksiKirjautunut": "Senast inloggad"
 }

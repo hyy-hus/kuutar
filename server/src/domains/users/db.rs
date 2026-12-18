@@ -8,7 +8,7 @@ pub async fn list_users(pool: &PgPool) -> Result<Vec<User>, AppError> {
     let users = sqlx::query_as!(
         User,
         r#"
-        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.profile_reviewed_at, u.email_reminders, u.email_feedback_requests, u.email_contact_copies, u.created_at, u.updated_at
+        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.profile_reviewed_at, u.email_reminders, u.email_feedback_requests, u.email_contact_copies, u.last_seen_at, u.created_at, u.updated_at
         FROM users u
         WHERE u.deleted_at IS NULL
         ORDER BY u.name ASC, u.email ASC
@@ -31,7 +31,7 @@ where
     sqlx::query_as!(
         User,
         r#"
-        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.profile_reviewed_at, u.email_reminders, u.email_feedback_requests, u.email_contact_copies, u.created_at, u.updated_at
+        SELECT u.id, COALESCE(ARRAY(SELECT ug.group_id FROM user_groups ug WHERE ug.user_id = u.id ORDER BY ug.group_id), '{}') AS "group_ids!", u.name, u.email, u.default_contact_person, u.default_contact_email, u.default_contact_phone, u.language, u.role AS "role: Role", u.profile_reviewed_at, u.email_reminders, u.email_feedback_requests, u.email_contact_copies, u.last_seen_at, u.created_at, u.updated_at
         FROM users u
         WHERE u.id = $1 AND u.deleted_at IS NULL
         "#,

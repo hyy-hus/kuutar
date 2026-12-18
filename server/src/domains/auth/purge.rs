@@ -4,13 +4,17 @@ use sqlx::PgPool;
 
 use super::{db, rate_limit};
 use crate::{
-    domains::{audit::db as audit_db, email_log::db as email_log_db, privacy::retention},
+    domains::{
+        audit::db as audit_db,
+        email_log::db as email_log_db,
+        privacy::{inactivity, retention},
+    },
     errors::AppError,
 };
 
 /// Starts a background loop that daily deletes long-expired and long-revoked refresh tokens,
 /// old sign-in codes, rate limit counters and audit events, and applies the retention rules
-/// for bookings and feedback ([`retention`]).
+/// for bookings and feedback ([`retention`]) and inactive accounts ([`inactivity`]).
 pub fn spawn(pool: PgPool) {
     tokio::spawn(async move {
         loop {
@@ -48,6 +52,11 @@ pub fn spawn(pool: PgPool) {
                     r.booking_feedback_deleted
                 ),
                 Err(err) => tracing::error!("Retention run failed: {err}"),
+            }
+            match inactivity::anonymize_inactive(&pool, chrono::Utc::now()).await {
+                Ok(0) => {}
+                Ok(n) => tracing::info!("Anonymized {n} inactive accounts"),
+                Err(err) => tracing::error!("Inactive account run failed: {err}"),
             }
             tokio::time::sleep(Duration::from_secs(24 * 60 * 60)).await;
         }

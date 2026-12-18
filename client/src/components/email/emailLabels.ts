@@ -15,6 +15,8 @@ export function emailKindLabel(t: TFunction, kind: string): string {
 			return t("emailPalautepyynto", "Palautepyyntö");
 		case "reservation_reminder":
 			return t("emailMuistutus", "Muistutus");
+		case "account_inactivity_warning":
+			return t("emailKayttamatonTili", "Käyttämätön tili");
 		case "sign_in_code":
 			return t("emailKirjautumiskoodi", "Kirjautumiskoodi");
 		case "template_test":

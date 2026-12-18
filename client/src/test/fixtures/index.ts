@@ -102,6 +102,7 @@ export function makeMe(overrides: Partial<Me> = {}): Me {
 		email_reminders: true,
 		email_feedback_requests: true,
 		email_contact_copies: true,
+		last_seen_at: NOW,
 		moderated_resource_ids: [],
 		impersonator: null,
 		created_at: NOW,
